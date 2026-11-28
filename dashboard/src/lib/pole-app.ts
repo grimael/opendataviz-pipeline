@@ -26,10 +26,39 @@ function poleIndicators() {
 async function main() {
   DATA = await loadDashboardData();
   kpiPicks = poleIndicators().slice(0, 6);
+  initYearRange();
 
   initCountryPicker();
   initFilters();
   render();
+}
+
+function latestAvailableYear(): number {
+  const observed = Object.values(DATA.profiles)
+    .flatMap((profile) =>
+      Object.values(profile.trends || {}).flat()
+    )
+    .map((point) => point.year);
+  const projected = Object.values(DATA.projections)
+    .flatMap((byIndicator) =>
+      Object.values(byIndicator).flat()
+    )
+    .filter((point) => point.is_reliable === true)
+    .map((point) => point.year);
+  return Math.max(2000, ...observed, ...projected);
+}
+
+function initYearRange() {
+  const endYear = latestAvailableYear();
+  const fromInput = document.getElementById(
+    "pole-year-from"
+  ) as HTMLInputElement;
+  const toInput = document.getElementById(
+    "pole-year-to"
+  ) as HTMLInputElement;
+  fromInput.max = String(endYear);
+  toInput.max = String(endYear);
+  toInput.value = String(endYear);
 }
 
 // KPIs always reflect the current selection: the Africa-wide average from
@@ -138,7 +167,13 @@ function currentSelection() {
     shortName: (document.getElementById("pole-indicator") as HTMLSelectElement).value,
     countries: selectedCountries.slice(0, MAX_COUNTRIES),
     yearFrom: parseInt((document.getElementById("pole-year-from") as HTMLInputElement).value, 10) || 2000,
-    yearTo: parseInt((document.getElementById("pole-year-to") as HTMLInputElement).value, 10) || 2029,
+    yearTo:
+      parseInt(
+        (document.getElementById(
+          "pole-year-to"
+        ) as HTMLInputElement).value,
+        10,
+      ) || latestAvailableYear(),
     showImputed: (document.getElementById("toggle-imputed") as HTMLInputElement).checked,
     showProjected: (document.getElementById("toggle-projected") as HTMLInputElement).checked,
   };
@@ -175,7 +210,7 @@ function africaAverageProjection(shortName: string, yearTo: number) {
   const byYear: Record<number, number[]> = {};
   Object.values(DATA.projections).forEach((byIndicator) => {
     (byIndicator[shortName] || []).forEach((p) => {
-      if (p.year > yearTo) return;
+      if (p.year > yearTo || p.is_reliable !== true) return;
       (byYear[p.year] ||= []).push(p.value);
     });
   });
@@ -240,7 +275,13 @@ function renderTrendChart(sel: ReturnType<typeof currentSelection>) {
     });
 
     if (sel.showProjected && trend.length) {
-      const proj = (DATA.projections[iso3]?.[sel.shortName] || []).filter((p) => p.year <= sel.yearTo);
+      const proj = (
+        DATA.projections[iso3]?.[sel.shortName] || []
+      ).filter(
+        (p) =>
+          p.year <= sel.yearTo
+          && p.is_reliable === true
+      );
       if (proj.length) {
         const lastReal = trend[trend.length - 1];
         datasets.push({

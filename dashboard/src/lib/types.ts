@@ -65,6 +65,11 @@ export interface ProjectionPoint {
   value: number;
   method: string;
   confidence: number | null;
+  mase: number | null;
+  n_backtest: number | null;
+  is_reliable: boolean;
+  was_clipped: boolean;
+  base_year: number | null;
 }
 
 export type Projections = Record<string, Record<string, ProjectionPoint[]>>;

@@ -346,27 +346,79 @@ def _export_summary_stats(conn: duckdb.DuckDBPyConnection) -> None:
     logger.info("Exported summary statistics")
 
 def _export_projections(conn: duckdb.DuckDBPyConnection) -> None:
-    """Export 5-year forecasts, keyed the same way as country_profiles trends
-    (iso3 -> short_name -> [{year, value, ...}]) so the dashboard can append
-    a projected segment onto the same trend chart with one lookup."""
+    """Export forecast metadata used by the dashboard.
+
+    Intervals remain available only in DuckDB and the API.
+    """
     rows = conn.execute("""
-        SELECT dc.iso3_code, di.short_name, p.year, p.projected_value, p.method, p.confidence
+        SELECT
+            dc.iso3_code,
+            di.short_name,
+            p.year,
+            p.projected_value,
+            p.method,
+            p.confidence,
+            p.mase,
+            p.n_backtest,
+            p.is_reliable,
+            p.was_clipped,
+            p.base_year
         FROM projections p
-        JOIN dim_country dc ON p.country_key = dc.country_key
-        JOIN dim_indicator di ON p.indicator_key = di.indicator_key
+        JOIN dim_country dc
+            ON p.country_key = dc.country_key
+        JOIN dim_indicator di
+            ON p.indicator_key = di.indicator_key
         ORDER BY dc.iso3_code, di.short_name, p.year
     """).fetchall()
 
     by_country: dict[str, dict[str, list[dict]]] = {}
-    for iso3, short_name, year, value, method, confidence in rows:
-        by_country.setdefault(iso3, {}).setdefault(short_name, []).append({
+    for (
+        iso3,
+        short_name,
+        year,
+        value,
+        method,
+        confidence,
+        mase,
+        n_backtest,
+        is_reliable,
+        was_clipped,
+        base_year,
+    ) in rows:
+        by_country.setdefault(
+            iso3,
+            {},
+        ).setdefault(
+            short_name,
+            [],
+        ).append({
             "year": year,
             "value": round(value, 2),
             "method": method,
-            "confidence": round(confidence, 3) if confidence is not None else None,
+            "confidence": (
+                round(confidence, 3)
+                if confidence is not None
+                else None
+            ),
+            "mase": (
+                round(mase, 4)
+                if mase is not None
+                else None
+            ),
+            "n_backtest": n_backtest,
+            "is_reliable": is_reliable,
+            "was_clipped": was_clipped,
+            "base_year": base_year,
         })
 
     path = DASHBOARD_DATA_DIR / "projections.json"
-    with open(path, "w") as f:
-        json.dump(by_country, f, separators=(",", ":"))
-    logger.info(f"Exported projections for {len(by_country)} countries")
+    with open(path, "w") as output:
+        json.dump(
+            by_country,
+            output,
+            separators=(",", ":"),
+        )
+    logger.info(
+        "Exported projections for %s countries",
+        len(by_country),
+    )

@@ -185,3 +185,66 @@ def test_summary_export_reports_latest_cross_section_provenance(
 
     assert "observed_pct" not in summary
     assert "imputed_pct" not in summary
+
+
+def test_projection_export_is_compact_and_auditable(
+    export_conn,
+    tmp_path,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        export_module,
+        "DASHBOARD_DATA_DIR",
+        tmp_path,
+    )
+    export_conn.executemany(
+        """
+        INSERT INTO projections (
+            country_key,
+            indicator_key,
+            year,
+            projected_value,
+            method,
+            confidence,
+            lower_80,
+            upper_80,
+            lower_95,
+            upper_95,
+            mase,
+            n_backtest,
+            is_reliable,
+            was_clipped,
+            base_year
+        )
+        VALUES (
+            ?, 1, 2025, ?, ?, NULL,
+            ?, ?, ?, ?, ?, 3, ?, FALSE, 2024
+        )
+        """,
+        [
+            [
+                1, 10.0, "linear",
+                9.0, 11.0, 8.0, 12.0,
+                0.123456, True,
+            ],
+            [
+                2, 20.0, "naive",
+                18.0, 22.0, 17.0, 23.0,
+                1.0, False,
+            ],
+        ],
+    )
+
+    export_module._export_projections(export_conn)
+    payload = json.loads(
+        (tmp_path / "projections.json").read_text()
+    )
+
+    reliable = payload["KEN"][GDP_SHORT][0]
+    unreliable = payload["NGA"][GDP_SHORT][0]
+
+    assert reliable["mase"] == 0.1235
+    assert reliable["is_reliable"] is True
+    assert unreliable["is_reliable"] is False
+    assert "lower_80" not in reliable
+    assert "upper_95" not in reliable

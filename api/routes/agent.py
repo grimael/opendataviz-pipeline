@@ -5,6 +5,7 @@ function calling, so every figure it states traces back to a real /data,
 
 import json
 import logging
+from typing import Literal
 
 import duckdb
 import openai
@@ -45,7 +46,7 @@ rend que ce sous-ensemble simple.
 
 
 class ChatMessage(BaseModel):
-    role: str
+    role: Literal["user", "assistant"]
     content: str = Field(max_length=MAX_MESSAGE_LENGTH)
 
 

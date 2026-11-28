@@ -40,19 +40,27 @@ def _select_provider() -> str:
     return "groq"
 
 
+def get_llm_config() -> tuple[str, str, bool]:
+    """Return provider, model and key presence without creating a client."""
+    provider = _select_provider()
+    cfg = _PROVIDERS[provider]
+    model = os.getenv("LLM_MODEL") or cfg["default_model"]
+    configured = bool(os.getenv(cfg["key_env"]))
+    return provider, model, configured
+
+
 @lru_cache(maxsize=1)
 def get_llm() -> tuple[OpenAI, str]:
     """Returns (client, model_name) for the configured provider. Cached — one
     client per process. Raises 503 (not 500) when no key is configured, since
     this is a missing-config problem, not a server bug."""
-    provider = _select_provider()
+    provider, model, configured = get_llm_config()
     cfg = _PROVIDERS[provider]
     api_key = os.getenv(cfg["key_env"])
-    if not api_key:
+    if not configured:
         raise HTTPException(
             status_code=503,
             detail=f"Agent IA indisponible : {cfg['key_env']} n'est pas configurée (voir .env.example).",
         )
-    model = os.getenv("LLM_MODEL") or cfg["default_model"]
     client = OpenAI(api_key=api_key, base_url=cfg["base_url"], timeout=30.0, max_retries=1)
     return client, model

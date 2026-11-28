@@ -46,5 +46,8 @@ class HealthStatus(BaseModel):
     total_facts: int
     total_imputed: int
     total_projections: int
+    llm_provider: str
+    llm_configured: bool
+    llm_model: str
     last_quality_score: float | None = None
     last_quality_run: str | None = None

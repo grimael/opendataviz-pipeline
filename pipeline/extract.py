@@ -6,8 +6,9 @@ import logging
 from typing import Any
 
 from .config import (
-    WB_BASE_URL, WB_FORMAT, WB_DATE_RANGE, WB_PER_PAGE,
+    WB_BASE_URL, WB_FORMAT, WB_PER_PAGE,
     INDICATORS, AFRICAN_COUNTRIES,
+    get_wb_date_range,
 )
 
 logger = logging.getLogger(__name__)
@@ -16,12 +17,16 @@ MAX_RETRIES = 3
 BASE_DELAY = 2  # seconds
 
 
-def _build_url(indicator_code: str) -> str:
+def _build_url(
+    indicator_code: str,
+    date_range: str | None = None,
+) -> str:
     """Build World Bank API URL for all African countries and one indicator."""
     country_codes = ";".join(AFRICAN_COUNTRIES.keys())
+    resolved_range = date_range or get_wb_date_range()
     return (
         f"{WB_BASE_URL}/country/{country_codes}/indicator/{indicator_code}"
-        f"?format={WB_FORMAT}&date={WB_DATE_RANGE}&per_page={WB_PER_PAGE}"
+        f"?format={WB_FORMAT}&date={resolved_range}&per_page={WB_PER_PAGE}"
     )
 
 

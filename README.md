@@ -55,7 +55,7 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
 | Pipeline ETL | Extrait ~80K enregistrements depuis l'API World Bank v2, avec retry + backoff exponentiel |
 | Modèle en étoile | Modèle dimensionnel dans DuckDB (table de faits + 3 dimensions + projections) |
 | Imputation ML | Imputation multivariée KNN / itérative, entièrement flaguée et auditable |
-| Projections | Prévisions à 5 ans (ElasticNet) par pays/indicateur, avec R² in-sample |
+| Projections | Prévisions à 5 ans par sélection déterministe entre quatre modèles, backtest rolling-origin et filtre de fiabilité |
 | Qualité des données | Score automatisé sur complétude, validité, fraîcheur + transparence sur l'imputation |
 | API REST | Service FastAPI, doc Swagger, limitation de débit, export CSV / Excel / Stata / SPSS / Parquet |
 | Dashboard | Astro + Chart.js, design en bento-grid, 4 pages pôle + une vue d'ensemble globale |
@@ -84,7 +84,7 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
      ┌─────┴─────┐
      ▼           ▼
 ┌─────────┐  ┌───────────┐
-│ Imputer │  │ Projeter  │  KNN / Itérative        ElasticNet, horizon 5 ans
+│ Imputer │  │ Projeter  │  KNN / Itérative        sélection multi-modèle, horizon 5 ans
 │ (ML)    │  │ (ML)      │
 └─────────┘  └───────────┘
            │
@@ -104,7 +104,7 @@ En développement, le serveur Vite du dashboard fait proxy de `/api/*` (et `/ope
 
 ## Couverture des données
 
-**60 indicateurs** répartis en 4 pôles (15 chacun) · **54 pays** · **2000–2024 observé/imputé, 2025–2029 projeté**
+**60 indicateurs** répartis en 4 pôles (15 chacun) · **54 pays** · **historique depuis 2000, fenêtre d’extraction et années projetées calculées dynamiquement**
 
 | Pôle | Exemples |
 |---|---|
@@ -194,7 +194,7 @@ FastAPI, documentée en direct sur `/docs` (Swagger) et `/redoc`. Chaque route l
 | `GET /indicators` | Liste les 60 indicateurs, groupés par pôle |
 | `GET /countries` | Liste les 54 pays avec métadonnées région/revenu |
 | `GET /data/{indicator}` | Série complète observée + imputée pour un indicateur |
-| `GET /projections/{indicator}` | Prévision 2025–2029 pour un indicateur |
+| `GET /projections/{indicator}` | Projections disponibles pour un indicateur ; `reliable_only=true` limite la réponse aux lignes fiables |
 | `GET /export/{indicator}` | Téléchargement d'un indicateur en CSV / Excel / Stata / SPSS / Parquet |
 | `GET /health` | Connectivité de l'entrepôt, comptes de lignes, dernier score qualité et état de configuration du LLM |
 | `POST /agent/chat` | Assistant conversationnel (voir ci-dessous) |
@@ -219,7 +219,7 @@ opendataviz-pipeline/
 │   ├── transform.py            # Transformation des données & calcul YoY
 │   ├── load.py                 # Chargement du modèle en étoile DuckDB
 │   ├── imputation.py           # Comblement ML des lacunes (KNN/Itérative), par pôle
-│   ├── projection.py           # Prévisions 5 ans (ElasticNet)
+│   ├── projection.py           # Prévisions 5 ans, backtest rolling-origin
 │   ├── quality.py              # Framework qualité (complétude/validité/fraîcheur/imputation)
 │   ├── export.py               # Export JSON pour le dashboard
 │   └── main.py                 # Point d'entrée CLI
@@ -262,7 +262,7 @@ dim_region         dim_date              (4 pôles)
 - **dim_country** : 54 pays africains avec métadonnées (niveau de revenu, coordonnées, capitale)
 - **dim_indicator** : 60 indicateurs répartis en 4 pôles, avec catégories et unités
 - **dim_date** : 25 années (2000–2024)
-- **projections** : prévision 2025–2029 par pays/indicateur, méthode + R² in-sample
+- **projections** : prévision à cinq ans, méthode, MASE-style, intervalles, fiabilité, clip et année de base
 
 ## Accès aux données
 
@@ -282,6 +282,8 @@ L'onglet **Ressources** (`/resources/`) documente le pipeline, les sources et la
 ## Qualité des données
 
 Framework qualité automatisé qui note quatre dimensions — la complétude est mesurée uniquement sur les données **réellement observées** ; les valeurs imputées sont suivies séparément pour la transparence, jamais comptées dans la complétude :
+
+Le champ `mase` est un ratio de MAE rolling-origin par rapport à la baseline naïve, de style MASE, et non le MASE canonique. Une projection est affichée uniquement si elle améliore cette baseline d’au moins 5 %, dispose d’un historique suffisant et récent, et n’a pas été clippée. Les intervalles sont heuristiques, construits à partir des erreurs de backtest. Lorsqu’un point est clippé, l’intervalle reste centré sur ce point et peut sortir des bornes de qualité.
 
 | Dimension | Ce qui est vérifié |
 |---|---|
@@ -305,7 +307,8 @@ python -m pytest              # pipeline, imputation, projection, API
 - **Python 3.12** — pipeline ETL
 - **httpx** — client HTTP avec support retry
 - **DuckDB** — base analytique in-process
-- **scikit-learn** — imputation KNN/Itérative, projections ElasticNet
+- **scikit-learn** — imputation KNN/Itérative
+- **NumPy** — modèles de projection déterministes et backtests
 - **pandas** — manipulation de données pour les étapes ML
 - **openpyxl / pyreadstat** — export Excel et Stata/SPSS
 - **openai SDK** — client unifié pour Groq/Gemini (endpoints compatibles OpenAI), alimente l'Assistant IA

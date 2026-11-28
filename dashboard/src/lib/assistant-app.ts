@@ -21,7 +21,7 @@ const TOOL_LABELS: Record<string, string> = {
   list_countries: "Liste des pays",
   get_indicator_timeseries: "Série temporelle",
   get_indicator_ranking: "Classement",
-  get_projections: "Projections 2025-2029",
+  get_projections: "Projections fiables",
   get_country_profile: "Fiche pays",
   compare_countries: "Comparaison de pays",
   get_data_quality: "Qualité des données",

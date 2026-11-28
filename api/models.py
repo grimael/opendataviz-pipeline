@@ -37,7 +37,17 @@ class ProjectionPoint(BaseModel):
     year: int
     projected_value: float
     method: str
+    # Legacy field. New projections store NULL.
     confidence: float | None = None
+    lower_80: float | None = None
+    upper_80: float | None = None
+    lower_95: float | None = None
+    upper_95: float | None = None
+    mase: float | None = None
+    n_backtest: int | None = None
+    is_reliable: bool | None = None
+    was_clipped: bool | None = None
+    base_year: int | None = None
 
 
 class HealthStatus(BaseModel):
@@ -46,6 +56,7 @@ class HealthStatus(BaseModel):
     total_facts: int
     total_imputed: int
     total_projections: int
+    total_reliable_projections: int
     llm_provider: str
     llm_configured: bool
     llm_model: str

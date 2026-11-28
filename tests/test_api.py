@@ -113,7 +113,7 @@ def _seed(db_path: str) -> None:
                     ],
                 )
 
-    conn.execute(
+    conn.executemany(
         """
         INSERT INTO projections (
             country_key,
@@ -121,11 +121,34 @@ def _seed(db_path: str) -> None:
             year,
             projected_value,
             method,
-            confidence
+            confidence,
+            lower_80,
+            upper_80,
+            lower_95,
+            upper_95,
+            mase,
+            n_backtest,
+            is_reliable,
+            was_clipped,
+            base_year
         )
-        VALUES (?, ?, ?, ?, ?, ?)
+        VALUES (
+            ?, 1, 2024, ?, ?, NULL,
+            ?, ?, ?, ?, ?, 3, ?, FALSE, 2023
+        )
         """,
-        [1, 1, 2024, 999.0, "elasticnet", 0.9],
+        [
+            [
+                1, 999.0, "linear",
+                990.0, 1008.0, 980.0, 1018.0,
+                0.5, True,
+            ],
+            [
+                2, 1999.0, "naive",
+                1990.0, 2008.0, 1980.0, 2018.0,
+                1.0, False,
+            ],
+        ],
     )
 
     conn.execute(
@@ -174,7 +197,8 @@ def test_health(client):
     body = response.json()
     assert body["status"] == "ok"
     assert body["total_facts"] == 8
-    assert body["total_projections"] == 1
+    assert body["total_projections"] == 2
+    assert body["total_reliable_projections"] == 1
     assert "llm_provider" in body
     assert "llm_configured" in body
     assert "llm_model" in body
@@ -369,13 +393,79 @@ def test_data_unknown_indicator_is_404(client):
     assert response.status_code == 404
 
 
-def test_projections_endpoint(client):
+def test_projections_endpoint_exposes_new_fields(client):
     response = client.get(f"/projections/{GDP_CODE}")
 
     assert response.status_code == 200
     body = response.json()
+    assert len(body) == 2
+
+    expected = {
+        "confidence",
+        "lower_80",
+        "upper_80",
+        "lower_95",
+        "upper_95",
+        "mase",
+        "n_backtest",
+        "is_reliable",
+        "was_clipped",
+        "base_year",
+    }
+    assert expected.issubset(body[0])
+    assert body[0]["confidence"] is None
+
+
+def test_projections_reliable_only_filter(client):
+    response = client.get(
+        f"/projections/{GDP_CODE}",
+        params={"reliable_only": "true"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
     assert len(body) == 1
-    assert body[0]["method"] == "elasticnet"
+    assert body[0]["country_iso3"] == "KEN"
+    assert body[0]["is_reliable"] is True
+
+
+def test_agent_tool_returns_only_reliable_projections(
+    tmp_path,
+):
+    from api.agent_tools import get_projections
+
+    db_path = str(tmp_path / "agent.duckdb")
+    _seed(db_path)
+    conn = duckdb.connect(db_path, read_only=True)
+    result = get_projections(
+        conn,
+        GDP_CODE,
+        ["KEN", "NGA"],
+    )
+    conn.close()
+
+    assert set(result["projections"]) == {
+        "Kenya (KEN)"
+    }
+
+
+def test_agent_tool_notes_missing_reliable_projection(
+    tmp_path,
+):
+    from api.agent_tools import get_projections
+
+    db_path = str(tmp_path / "agent-note.duckdb")
+    _seed(db_path)
+    conn = duckdb.connect(db_path, read_only=True)
+    result = get_projections(
+        conn,
+        GDP_CODE,
+        ["NGA"],
+    )
+    conn.close()
+
+    assert result["projections"] == {}
+    assert "fiable" in result["note"].lower()
 
 
 def test_export_csv(client):

@@ -17,7 +17,16 @@ def health(conn: duckdb.DuckDBPyConnection = Depends(get_connection)):
     total_facts, total_imputed = conn.execute(
         "SELECT COUNT(*), COUNT(CASE WHEN is_imputed THEN 1 END) FROM fact_indicators"
     ).fetchone()
-    total_projections = conn.execute("SELECT COUNT(*) FROM projections").fetchone()[0]
+    total_projections, total_reliable_projections = conn.execute(
+        """
+        SELECT
+            COUNT(*),
+            COUNT(*) FILTER (
+                WHERE is_reliable = TRUE
+            )
+        FROM projections
+        """
+    ).fetchone()
     llm_provider, llm_model, llm_configured = get_llm_config()
 
     last_score, last_run = None, None
@@ -33,6 +42,7 @@ def health(conn: duckdb.DuckDBPyConnection = Depends(get_connection)):
         total_facts=total_facts,
         total_imputed=total_imputed,
         total_projections=total_projections,
+        total_reliable_projections=total_reliable_projections,
         llm_provider=llm_provider,
         llm_configured=llm_configured,
         llm_model=llm_model,

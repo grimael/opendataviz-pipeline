@@ -174,36 +174,105 @@ def get_indicator_ranking(
     return {"indicator": {"code": code, "name": name, "short_name": short}, "ranking": ranking}
 
 
-def get_projections(conn: duckdb.DuckDBPyConnection, indicator: str, countries: list[str]) -> dict:
+def get_projections(
+    conn: duckdb.DuckDBPyConnection,
+    indicator: str,
+    countries: list[str],
+) -> dict:
+    """Return reliable projections for the requested countries."""
     ind = _resolve_indicator(conn, indicator)
     if not ind:
-        return {"error": f"Indicateur inconnu : {indicator!r}"}
+        return {
+            "error": f"Indicateur inconnu : {indicator!r}"
+        }
     code, name, short = ind
 
-    resolved = [r for c in countries[:6] if (r := _resolve_country(conn, c))]
+    resolved = [
+        row
+        for country in countries[:6]
+        if (
+            row := _resolve_country(conn, country)
+        )
+    ]
     if not resolved:
-        return {"error": f"Aucun des pays {countries!r} n'a été reconnu."}
-    iso3s = [r[0] for r in resolved]
+        return {
+            "error": (
+                f"Aucun des pays {countries!r} "
+                "n'a été reconnu."
+            )
+        }
+
+    iso3s = [row[0] for row in resolved]
     placeholders = ",".join("?" for _ in iso3s)
 
     query = f"""
-        SELECT dc.iso3_code, dc.country_name, p.year, p.projected_value, p.method, p.confidence
+        SELECT
+            dc.iso3_code,
+            dc.country_name,
+            p.year,
+            p.projected_value,
+            p.method,
+            p.mase,
+            p.n_backtest,
+            p.base_year
         FROM projections p
-        JOIN dim_country dc ON p.country_key = dc.country_key
-        JOIN dim_indicator di ON p.indicator_key = di.indicator_key
-        WHERE di.indicator_code = ? AND dc.iso3_code IN ({placeholders})
+        JOIN dim_country dc
+            ON p.country_key = dc.country_key
+        JOIN dim_indicator di
+            ON p.indicator_key = di.indicator_key
+        WHERE di.indicator_code = ?
+            AND dc.iso3_code IN ({placeholders})
+            AND p.is_reliable = TRUE
         ORDER BY dc.country_name, p.year
     """
-    rows = conn.execute(query, [code, *iso3s]).fetchall()
+    rows = conn.execute(
+        query,
+        [code, *iso3s],
+    ).fetchall()
+
+    indicator_payload = {
+        "code": code,
+        "name": name,
+        "short_name": short,
+    }
     if not rows:
-        return {"indicator": {"code": code, "name": name}, "projections": {}, "note": "Aucune projection disponible (série trop courte ou pays non couvert)."}
+        return {
+            "indicator": indicator_payload,
+            "projections": {},
+            "note": (
+                "Aucune projection fiable disponible "
+                "pour les pays demandés."
+            ),
+        }
 
     projections: dict[str, list[dict]] = {}
-    for iso3, cname, year, value, method, confidence in rows:
-        projections.setdefault(f"{cname} ({iso3})", []).append(
-            {"year": year, "value": value, "method": method, "confidence_r2": confidence}
-        )
-    return {"indicator": {"code": code, "name": name, "short_name": short}, "projections": projections}
+    for (
+        iso3,
+        country_name,
+        year,
+        value,
+        method,
+        mase,
+        n_backtest,
+        base_year,
+    ) in rows:
+        projections.setdefault(
+            f"{country_name} ({iso3})",
+            [],
+        ).append({
+            "year": year,
+            "value": value,
+            "method": method,
+            "mase": mase,
+            "n_backtest": n_backtest,
+            "base_year": base_year,
+            "nature": "projetée fiable",
+        })
+
+    return {
+        "indicator": indicator_payload,
+        "projections": projections,
+    }
 
 
 def get_country_profile(conn: duckdb.DuckDBPyConnection, country: str) -> dict:
@@ -364,7 +433,7 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "get_projections",
-            "description": "Projections 2025-2029 (ElasticNet) d'un indicateur pour un ou plusieurs pays, avec indice de confiance R².",
+            "description": "Projections disponibles et fiables uniquement pour un indicateur et un ou plusieurs pays. La réponse inclut la méthode, l'année de base et la métrique MASE-style.",
             "parameters": {
                 "type": "object",
                 "properties": {

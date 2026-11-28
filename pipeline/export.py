@@ -47,12 +47,28 @@ def _export_indicators_meta(conn: duckdb.DuckDBPyConnection) -> None:
 
 
 def export_quality_report(report: dict) -> None:
-    """Write quality report JSON to dashboard data directory."""
+    """Write a compact quality report without country-level detail."""
+
+    def without_country_details(value: Any) -> Any:
+        """Return a copy with every by_country field removed."""
+        if isinstance(value, dict):
+            return {
+                key: without_country_details(child)
+                for key, child in value.items()
+                if key != "by_country"
+            }
+        if isinstance(value, list):
+            return [
+                without_country_details(child)
+                for child in value
+            ]
+        return value
+
+    exported_report = without_country_details(report)
     path = DASHBOARD_DATA_DIR / "quality_report.json"
     with open(path, "w") as f:
-        json.dump(report, f, indent=2, default=str)
+        json.dump(exported_report, f, indent=2, default=str)
     logger.info(f"Quality report exported to {path}")
-
 
 def _export_country_profiles(conn: duckdb.DuckDBPyConnection) -> None:
     """Export comprehensive country profiles with latest values and trends."""
@@ -106,7 +122,7 @@ def _export_country_profiles(conn: duckdb.DuckDBPyConnection) -> None:
         if value is not None:
             profiles[iso3]["trends"][short_name].append({
                 "year": year,
-                "value": round(value, 2) if value else None,
+                "value": round(value, 2) if value is not None else None,
                 "is_imputed": bool(is_imputed),
             })
 
@@ -127,125 +143,207 @@ def _export_country_profiles(conn: duckdb.DuckDBPyConnection) -> None:
 
 
 def _export_rankings(conn: duckdb.DuckDBPyConnection) -> None:
-    """Export country rankings for each indicator (most recent year with data)."""
-    rankings: dict[str, list] = {}
-    
+    """Export country rankings using each country's latest non-null point."""
+    rankings: dict[str, list[dict]] = {}
+
     for code, meta in INDICATORS.items():
         short = meta["short"]
-        rows = conn.execute("""
+        rows = conn.execute(
+            """
             WITH latest AS (
-                SELECT 
+                SELECT
                     dc.iso3_code,
                     dc.country_name,
                     f.value,
                     dd.year,
-                    ROW_NUMBER() OVER (PARTITION BY dc.iso3_code ORDER BY dd.year DESC) as rn
+                    COALESCE(f.is_imputed, FALSE) AS is_imputed,
+                    f.imputation_method,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY dc.iso3_code
+                        ORDER BY dd.year DESC
+                    ) AS rn
                 FROM fact_indicators f
-                JOIN dim_country dc ON f.country_key = dc.country_key
-                JOIN dim_indicator di ON f.indicator_key = di.indicator_key
-                JOIN dim_date dd ON f.date_key = dd.date_key
-                WHERE di.indicator_code = ? AND f.value IS NOT NULL
+                JOIN dim_country dc
+                    ON f.country_key = dc.country_key
+                JOIN dim_indicator di
+                    ON f.indicator_key = di.indicator_key
+                JOIN dim_date dd
+                    ON f.date_key = dd.date_key
+                WHERE di.indicator_code = ?
+                    AND f.value IS NOT NULL
             )
-            SELECT iso3_code, country_name, value, year
+            SELECT
+                iso3_code,
+                country_name,
+                value,
+                year,
+                is_imputed,
+                imputation_method
             FROM latest
             WHERE rn = 1
             ORDER BY value DESC
-        """, [code]).fetchall()
-        
+            """,
+            [code],
+        ).fetchall()
+
         ranked = []
-        for rank, (iso3, name, value, year) in enumerate(rows, 1):
-            ranked.append({
-                "rank": rank,
-                "country": name,
-                "iso3": iso3,
-                "value": round(value, 2),
-                "year": year,
-            })
+        for rank, (
+            iso3,
+            name,
+            value,
+            year,
+            is_imputed,
+            imputation_method,
+        ) in enumerate(rows, 1):
+            ranked.append(
+                {
+                    "rank": rank,
+                    "country": name,
+                    "iso3": iso3,
+                    "value": round(value, 2),
+                    "year": year,
+                    "is_imputed": bool(is_imputed),
+                    "imputation_method": imputation_method,
+                }
+            )
+
         rankings[short] = ranked
-    
+
     path = DASHBOARD_DATA_DIR / "rankings.json"
     with open(path, "w") as f:
         json.dump(rankings, f, separators=(",", ":"))
     logger.info(f"Exported rankings for {len(rankings)} indicators")
 
-
 def _export_summary_stats(conn: duckdb.DuckDBPyConnection) -> None:
-    """Export aggregate summary statistics."""
-    summary = {}
-    
+    """Export aggregate statistics for each indicator's latest cross-section."""
+    summary: dict[str, dict] = {}
+
     for code, meta in INDICATORS.items():
         short = meta["short"]
-        row = conn.execute("""
+        row = conn.execute(
+            """
             WITH latest AS (
-                SELECT 
+                SELECT
                     f.value,
-                    dd.year,
-                    ROW_NUMBER() OVER (PARTITION BY dc.iso3_code ORDER BY dd.year DESC) as rn
+                    COALESCE(f.is_imputed, FALSE) AS is_imputed,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY dc.iso3_code
+                        ORDER BY dd.year DESC
+                    ) AS rn
                 FROM fact_indicators f
-                JOIN dim_country dc ON f.country_key = dc.country_key
-                JOIN dim_indicator di ON f.indicator_key = di.indicator_key
-                JOIN dim_date dd ON f.date_key = dd.date_key
-                WHERE di.indicator_code = ? AND f.value IS NOT NULL
+                JOIN dim_country dc
+                    ON f.country_key = dc.country_key
+                JOIN dim_indicator di
+                    ON f.indicator_key = di.indicator_key
+                JOIN dim_date dd
+                    ON f.date_key = dd.date_key
+                WHERE di.indicator_code = ?
+                    AND f.value IS NOT NULL
             )
-            SELECT 
-                AVG(value) as avg_val,
-                MIN(value) as min_val,
-                MAX(value) as max_val,
-                MEDIAN(value) as median_val,
-                COUNT(*) as country_count
-            FROM latest WHERE rn = 1
-        """, [code]).fetchone()
-        
+            SELECT
+                AVG(value) AS avg_val,
+                MIN(value) AS min_val,
+                MAX(value) AS max_val,
+                MEDIAN(value) AS median_val,
+                COUNT(*) AS country_count,
+                COUNT(CASE WHEN NOT is_imputed THEN 1 END)
+                    AS observed_count,
+                COUNT(CASE WHEN is_imputed THEN 1 END)
+                    AS imputed_count
+            FROM latest
+            WHERE rn = 1
+            """,
+            [code],
+        ).fetchone()
+
+        country_count = row[4]
+        observed_count = row[5]
+        imputed_count = row[6]
+
         summary[short] = {
             "name": meta["name"],
             "category": meta["category"],
             "unit": meta["unit"],
-            "avg": round(row[0], 2) if row[0] else None,
-            "min": round(row[1], 2) if row[1] else None,
-            "max": round(row[2], 2) if row[2] else None,
-            "median": round(row[3], 2) if row[3] else None,
-            "countries": row[4],
+            "avg": round(row[0], 2) if row[0] is not None else None,
+            "min": round(row[1], 2) if row[1] is not None else None,
+            "max": round(row[2], 2) if row[2] is not None else None,
+            "median": round(row[3], 2) if row[3] is not None else None,
+            "countries": country_count,
+            "observed_count": observed_count,
+            "imputed_count": imputed_count,
+            "observed_pct_latest": (
+                round(observed_count * 100.0 / country_count, 1)
+                if country_count
+                else 0.0
+            ),
+            "imputed_pct_latest": (
+                round(imputed_count * 100.0 / country_count, 1)
+                if country_count
+                else 0.0
+            ),
         }
-    
-    # Total Africa GDP
-    total_gdp = conn.execute("""
+
+    total_gdp = conn.execute(
+        """
         WITH latest AS (
-            SELECT f.value,
-                ROW_NUMBER() OVER (PARTITION BY dc.iso3_code ORDER BY dd.year DESC) as rn
+            SELECT
+                f.value,
+                ROW_NUMBER() OVER (
+                    PARTITION BY dc.iso3_code
+                    ORDER BY dd.year DESC
+                ) AS rn
             FROM fact_indicators f
-            JOIN dim_country dc ON f.country_key = dc.country_key
-            JOIN dim_indicator di ON f.indicator_key = di.indicator_key
-            JOIN dim_date dd ON f.date_key = dd.date_key
-            WHERE di.indicator_code = 'NY.GDP.MKTP.CD' AND f.value IS NOT NULL
+            JOIN dim_country dc
+                ON f.country_key = dc.country_key
+            JOIN dim_indicator di
+                ON f.indicator_key = di.indicator_key
+            JOIN dim_date dd
+                ON f.date_key = dd.date_key
+            WHERE di.indicator_code = 'NY.GDP.MKTP.CD'
+                AND f.value IS NOT NULL
         )
-        SELECT SUM(value) FROM latest WHERE rn = 1
-    """).fetchone()[0]
-    
-    total_pop = conn.execute("""
+        SELECT SUM(value)
+        FROM latest
+        WHERE rn = 1
+        """
+    ).fetchone()[0]
+
+    total_pop = conn.execute(
+        """
         WITH latest AS (
-            SELECT f.value,
-                ROW_NUMBER() OVER (PARTITION BY dc.iso3_code ORDER BY dd.year DESC) as rn
+            SELECT
+                f.value,
+                ROW_NUMBER() OVER (
+                    PARTITION BY dc.iso3_code
+                    ORDER BY dd.year DESC
+                ) AS rn
             FROM fact_indicators f
-            JOIN dim_country dc ON f.country_key = dc.country_key
-            JOIN dim_indicator di ON f.indicator_key = di.indicator_key
-            JOIN dim_date dd ON f.date_key = dd.date_key
-            WHERE di.indicator_code = 'SP.POP.TOTL' AND f.value IS NOT NULL
+            JOIN dim_country dc
+                ON f.country_key = dc.country_key
+            JOIN dim_indicator di
+                ON f.indicator_key = di.indicator_key
+            JOIN dim_date dd
+                ON f.date_key = dd.date_key
+            WHERE di.indicator_code = 'SP.POP.TOTL'
+                AND f.value IS NOT NULL
         )
-        SELECT SUM(value) FROM latest WHERE rn = 1
-    """).fetchone()[0]
-    
+        SELECT SUM(value)
+        FROM latest
+        WHERE rn = 1
+        """
+    ).fetchone()[0]
+
     summary["_africa_totals"] = {
         "total_gdp": round(total_gdp, 0) if total_gdp else 0,
         "total_population": round(total_pop, 0) if total_pop else 0,
         "countries_tracked": len(AFRICAN_COUNTRIES),
         "indicators_tracked": len(INDICATORS),
     }
-    
+
     path = DASHBOARD_DATA_DIR / "summary_stats.json"
     with open(path, "w") as f:
         json.dump(summary, f, indent=2)
     logger.info("Exported summary statistics")
-
 
 def _export_projections(conn: duckdb.DuckDBPyConnection) -> None:
     """Export 5-year forecasts, keyed the same way as country_profiles trends

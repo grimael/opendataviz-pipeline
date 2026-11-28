@@ -1,7 +1,6 @@
 """Load transformed data into DuckDB with a star schema."""
 
 import logging
-from typing import Any
 
 import duckdb
 
@@ -89,6 +88,7 @@ def create_schema(conn: duckdb.DuckDBPyConnection) -> None:
             mase DOUBLE,
             n_backtest INTEGER,
             is_reliable BOOLEAN DEFAULT FALSE,
+            is_plausible BOOLEAN DEFAULT TRUE,
             was_clipped BOOLEAN DEFAULT FALSE,
             base_year INTEGER,
             generated_at TIMESTAMP DEFAULT current_timestamp,
@@ -107,6 +107,10 @@ def create_schema(conn: duckdb.DuckDBPyConnection) -> None:
         """
         ALTER TABLE projections
         ADD COLUMN IF NOT EXISTS is_reliable BOOLEAN DEFAULT FALSE
+        """,
+        """
+        ALTER TABLE projections
+        ADD COLUMN IF NOT EXISTS is_plausible BOOLEAN DEFAULT TRUE
         """,
         """
         ALTER TABLE projections

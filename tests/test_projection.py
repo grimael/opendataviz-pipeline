@@ -150,6 +150,7 @@ def test_linear_series_selects_linear_and_is_reliable(
     assert result.countries_projected == 1
     assert result.countries_skipped == 0
     assert result.countries_unreliable == 0
+    assert result.countries_implausible == 0
 
     conn = duckdb.connect(linear_db, read_only=True)
     rows = conn.execute(
@@ -160,6 +161,7 @@ def test_linear_series_selects_linear_and_is_reliable(
             mase,
             n_backtest,
             is_reliable,
+            is_plausible,
             was_clipped,
             base_year,
             confidence
@@ -181,9 +183,10 @@ def test_linear_series_selects_linear_and_is_reliable(
     )
     assert all(row[3] == 3 for row in rows)
     assert all(row[4] is True for row in rows)
-    assert all(row[5] is False for row in rows)
-    assert all(row[6] == 2011 for row in rows)
-    assert all(row[7] is None for row in rows)
+    assert all(row[5] is True for row in rows)
+    assert all(row[6] is False for row in rows)
+    assert all(row[7] == 2011 for row in rows)
+    assert all(row[8] is None for row in rows)
 
 
 def test_flat_series_is_perfectly_reliable(tmp_path):
@@ -312,6 +315,20 @@ def test_non_finite_series_is_skipped_and_next_country_continues(
     assert "indicator=NY.GDP.MKTP.CD" in caplog.text
     assert "country=ZZZ" in caplog.text
     assert "year=" in caplog.text
+    error_records = [
+        record
+        for record in caplog.records
+        if (
+            record.levelno == logging.ERROR
+            and "Skipping projection series"
+            in record.getMessage()
+        )
+    ]
+    assert error_records
+    assert all(
+        record.exc_info is not None
+        for record in error_records
+    )
 
 
 def test_short_series_produces_no_rows(tmp_path):
@@ -531,6 +548,7 @@ def test_projection_schema_migration_is_additive_and_idempotent(
             method,
             confidence,
             is_reliable,
+            is_plausible,
             was_clipped
         FROM projections
         """
@@ -545,6 +563,7 @@ def test_projection_schema_migration_is_additive_and_idempotent(
         "mase",
         "n_backtest",
         "is_reliable",
+        "is_plausible",
         "was_clipped",
         "base_year",
     }.issubset(columns)
@@ -553,5 +572,6 @@ def test_projection_schema_migration_is_additive_and_idempotent(
         "legacy",
         0.8,
         False,
+        True,
         False,
     )

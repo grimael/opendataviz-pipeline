@@ -95,17 +95,24 @@ def run_projection() -> None:
     table.add_column("Countries Projected", justify="right", style="green")
     table.add_column("Skipped", justify="right", style="dim")
     table.add_column("Unreliable", justify="right", style="yellow")
+    table.add_column("Implausible", justify="right", style="red")
     for r in results:
         table.add_row(
             r.short_name,
             str(r.countries_projected),
             str(r.countries_skipped),
             str(r.countries_unreliable),
+            str(r.countries_implausible),
         )
     console.print(table)
 
     total_projected = sum(r.countries_projected for r in results)
+    total_implausible = sum(r.countries_implausible for r in results)
     console.print(f"\n[bold green]✅ Generated projections for {total_projected} country/indicator pairs[/]")
+    console.print(
+        f"[yellow]{total_implausible} series flagged implausible "
+        "(kept in base, hidden from publication)[/]"
+    )
 
 
 def run_quality() -> dict:

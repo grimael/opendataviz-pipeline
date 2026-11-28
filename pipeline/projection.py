@@ -25,6 +25,11 @@ Z_80 = 1.2816
 Z_95 = 1.96
 MIN_SIGMA = 1e-9
 
+# A forecast may not leave a factor-3 envelope around the last real
+# observation without losing both plausibility and reliability.
+MAX_PLAUSIBLE_RATIO = 3.0
+MIN_PLAUSIBLE_RATIO = 1.0 / MAX_PLAUSIBLE_RATIO
+
 MODEL_NAMES = (
     "naive",
     "drift",
@@ -56,6 +61,7 @@ class ProjectionResult:
     countries_projected: int
     countries_skipped: int
     countries_unreliable: int
+    countries_implausible: int
     method: str
 
 
@@ -344,6 +350,65 @@ class Projector:
             )
         return max(sigma, MIN_SIGMA)
 
+    @staticmethod
+    def _is_series_plausible(
+        observed_values: np.ndarray,
+        predicted_values: np.ndarray,
+    ) -> bool:
+        """Return whether every horizon point stays in a factor-3 envelope.
+
+        The ratio is signed: a forecast that crosses zero relative to a
+        negative last observation is implausible even when its absolute
+        ratio would look acceptable. Every point in the forecast horizon
+        is checked.
+
+        The zero-last-observation branch compares the absolute forecast
+        to the observed amplitude (max absolute history). It is
+        defensive: the current deterministic models are anchored on the
+        last value, so this branch is not expected to fire on real data.
+        """
+        observed_values = np.asarray(observed_values, dtype=float)
+        predicted_values = np.asarray(predicted_values, dtype=float)
+
+        if observed_values.size == 0 or predicted_values.size == 0:
+            return True
+
+        last_observed = float(observed_values[-1])
+
+        if last_observed == 0.0:
+            scale = float(np.max(np.abs(observed_values)))
+            limit = MAX_PLAUSIBLE_RATIO * scale
+            return bool(
+                np.all(np.abs(predicted_values) <= limit)
+            )
+
+        if last_observed > 0.0:
+            lower = (
+                last_observed
+                * MIN_PLAUSIBLE_RATIO
+            )
+            upper = (
+                last_observed
+                * MAX_PLAUSIBLE_RATIO
+            )
+        else:
+            # Multiplying by 3 makes a negative bound more negative.
+            lower = (
+                last_observed
+                * MAX_PLAUSIBLE_RATIO
+            )
+            upper = (
+                last_observed
+                * MIN_PLAUSIBLE_RATIO
+            )
+
+        return bool(
+            np.all(
+                (predicted_values >= lower)
+                & (predicted_values <= upper)
+            )
+        )
+
     def project_indicator(
         self,
         indicator_code: str,
@@ -392,6 +457,7 @@ class Projector:
             projected = 0
             skipped = 0
             unreliable = 0
+            implausible = 0
             rows_to_insert: list[list[object]] = []
 
             for iso3, group in data.groupby(
@@ -459,6 +525,10 @@ class Projector:
                         and base_year
                         >= warehouse_base_year
                         - MAX_RELIABLE_LAG
+                    )
+                    series_plausible = self._is_series_plausible(
+                        values,
+                        raw_predictions,
                     )
 
                     country_key = int(
@@ -530,6 +600,7 @@ class Projector:
 
                         row_reliable = bool(
                             series_reliable
+                            and series_plausible
                             and not was_clipped
                         )
                         country_has_unreliable_row |= (
@@ -556,6 +627,7 @@ class Projector:
                             ),
                             n_backtest,
                             row_reliable,
+                            series_plausible,
                             was_clipped,
                             base_year,
                         ])
@@ -564,6 +636,8 @@ class Projector:
                     projected += 1
                     if country_has_unreliable_row:
                         unreliable += 1
+                    if not series_plausible:
+                        implausible += 1
 
                 except Exception as exc:
                     skipped += 1
@@ -572,7 +646,7 @@ class Projector:
                         "target_year",
                         failure_year,
                     )
-                    logger.warning(
+                    logger.exception(
                         "Skipping projection series "
                         "indicator=%s country=%s year=%s: %s",
                         indicator_code,
@@ -608,13 +682,14 @@ class Projector:
                             mase,
                             n_backtest,
                             is_reliable,
+                            is_plausible,
                             was_clipped,
                             base_year
                         )
                         VALUES (
                             ?, ?, ?, ?, ?, ?,
                             ?, ?, ?, ?, ?, ?,
-                            ?, ?, ?
+                            ?, ?, ?, ?
                         )
                         """,
                         rows_to_insert,
@@ -630,6 +705,7 @@ class Projector:
                 countries_projected=projected,
                 countries_skipped=skipped,
                 countries_unreliable=unreliable,
+                countries_implausible=implausible,
                 method=method,
             )
         finally:
@@ -650,11 +726,12 @@ class Projector:
             results.append(result)
             logger.info(
                 "%s: projected=%s skipped=%s "
-                "unreliable=%s duration=%.2fs",
+                "unreliable=%s implausible=%s duration=%.2fs",
                 result.short_name,
                 result.countries_projected,
                 result.countries_skipped,
                 result.countries_unreliable,
+                result.countries_implausible,
                 monotonic() - started_at,
             )
         return results

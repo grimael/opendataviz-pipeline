@@ -55,7 +55,7 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
 | Pipeline ETL | Extrait ~80K enregistrements depuis l'API World Bank v2, avec retry + backoff exponentiel |
 | Modèle en étoile | Modèle dimensionnel dans DuckDB (table de faits + 3 dimensions + projections) |
 | Imputation ML | Imputation multivariée KNN / itérative, entièrement flaguée et auditable |
-| Projections | Prévisions à 5 ans par sélection déterministe entre quatre modèles, backtest rolling-origin et filtre de fiabilité |
+| Projections | Prévisions à 5 ans par sélection déterministe entre quatre modèles, backtest rolling-origin, filtre de fiabilité et garde-fou de plausibilité vérifié sur chaque point de l’horizon |
 | Qualité des données | Score automatisé sur complétude, validité, fraîcheur + transparence sur l'imputation |
 | API REST | Service FastAPI, doc Swagger, limitation de débit, export CSV / Excel / Stata / SPSS / Parquet |
 | Dashboard | Astro + Chart.js, design en bento-grid, 4 pages pôle + une vue d'ensemble globale |
@@ -137,6 +137,15 @@ python -m pipeline.main quality    # Vérifications qualité seules
 python -m pipeline.main export     # Export JSON pour le dashboard seul
 ```
 
+> **Base antérieure à CS-01c** — La migration qui ajoute la colonne `projections.is_plausible` est appliquée par l’étape de projection. Avant d’exécuter un export seul sur une telle base, lancer :
+>
+> ```bash
+> python -m pipeline.main project
+> python -m pipeline.main export
+> ```
+>
+> `export` ouvre l’entrepôt en lecture seule et ne peut pas appliquer cette migration. Le chemin nominal `python -m pipeline.main all` exécute déjà les étapes dans le bon ordre.
+
 Cela remplit `data/warehouse.duckdb` et les fichiers JSON que le dashboard lit depuis `dashboard/public/data/`.
 
 ### 2. API
@@ -194,7 +203,7 @@ FastAPI, documentée en direct sur `/docs` (Swagger) et `/redoc`. Chaque route l
 | `GET /indicators` | Liste les 60 indicateurs, groupés par pôle |
 | `GET /countries` | Liste les 54 pays avec métadonnées région/revenu |
 | `GET /data/{indicator}` | Série complète observée + imputée pour un indicateur |
-| `GET /projections/{indicator}` | Projections disponibles pour un indicateur ; `reliable_only=true` limite la réponse aux lignes fiables |
+| `GET /projections/{indicator}` | Projections disponibles pour un indicateur ; `reliable_only=true` limite la réponse aux lignes fiables ; chaque point expose `is_plausible` |
 | `GET /export/{indicator}` | Téléchargement d'un indicateur en CSV / Excel / Stata / SPSS / Parquet |
 | `GET /health` | Connectivité de l'entrepôt, comptes de lignes, dernier score qualité et état de configuration du LLM |
 | `POST /agent/chat` | Assistant conversationnel (voir ci-dessous) |
@@ -262,7 +271,7 @@ dim_region         dim_date              (4 pôles)
 - **dim_country** : 54 pays africains avec métadonnées (niveau de revenu, coordonnées, capitale)
 - **dim_indicator** : 60 indicateurs répartis en 4 pôles, avec catégories et unités
 - **dim_date** : 25 années (2000–2024)
-- **projections** : prévision à cinq ans, méthode, MASE-style, intervalles, fiabilité, clip et année de base
+- **projections** : prévision à cinq ans, méthode, MASE-style, intervalles, fiabilité, plausibilité (`is_plausible`), clip et année de base
 
 ## Accès aux données
 
@@ -285,6 +294,8 @@ Framework qualité automatisé qui note quatre dimensions — la complétude est
 
 Le champ `mase` est un ratio de MAE rolling-origin par rapport à la baseline naïve, de style MASE, et non le MASE canonique. Une projection est affichée uniquement si elle améliore cette baseline d’au moins 5 %, dispose d’un historique suffisant et récent, et n’a pas été clippée. Les intervalles sont heuristiques, construits à partir des erreurs de backtest. Lorsqu’un point est clippé, l’intervalle reste centré sur ce point et peut sortir des bornes de qualité.
 
+Un second garde-fou, indépendant du backtest, vérifie chaque point de l’horizon. Si le ratio signé `projection / dernière_observation` sort de `[1/3 ; 3]` pour au moins une année, toute la série est marquée `is_plausible = false` et `is_reliable = false`. Quand la dernière observation vaut exactement 0, chaque projection est comparée à l’amplitude observée (`3 × max|valeur observée|`). Aucune ligne n’est supprimée : ces séries restent en base et dans l’API pour l’audit, mais ne sont ni affichées ni renvoyées par `reliable_only=true`.
+
 | Dimension | Ce qui est vérifié |
 |---|---|
 | Complétude | % de valeurs non nulles, non imputées par indicateur |
@@ -298,7 +309,10 @@ Scores en direct : `GET /health` sur l'API, ou le badge qualité présent dans l
 
 ```bash
 python -m pytest              # pipeline, imputation, projection, API
+ruff check .                  # lint minimal (E4, E7, E9, F)
 ```
+
+La CI GitHub Actions (`.github/workflows/ci.yml`) exécute `ruff` et `pytest` sur Python 3.12, puis `npm ci && npm run build` sur Node 22. Les dépendances de développement sont dans `requirements-dev.txt` ; elles ne font pas partie du runtime.
 
 `tests/test_api.py` démarre l'app FastAPI contre un fichier DuckDB temporaire pré-rempli via `TestClient`, en surchargeant la dépendance `get_connection` — aucun appel réseau, aucun entrepôt réel nécessaire. `tests/test_imputation.py` requiert les extensions compilées de scikit-learn ; sur une machine où une politique de contrôle applicatif bloque les DLL natives, ce fichier est celui qui a le plus de chances d'échouer pour des raisons sans rapport avec le code.
 

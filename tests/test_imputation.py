@@ -4,7 +4,7 @@ import duckdb
 import pytest
 
 from pipeline.load import create_schema
-from pipeline.imputation import DataImputer, MIN_ROWS_FOR_IMPUTATION
+from pipeline.imputation import DataImputer
 from pipeline.config import INDICATORS
 
 ECONOMY_CODES = ["NY.GDP.MKTP.CD", "SP.POP.TOTL", "FP.CPI.TOTL.ZG"]

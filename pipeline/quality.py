@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from statistics import median
 from typing import Any
 
-from .config import DB_PATH, INDICATORS, DQ_THRESHOLDS, AFRICAN_COUNTRIES
+from .config import DB_PATH, INDICATORS, DQ_THRESHOLDS
 
 logger = logging.getLogger(__name__)
 

@@ -55,6 +55,8 @@ Thumbs.db
 
 # Testing
 .pytest_cache/
+pytest-cache-files-*/
+.ruff_cache/
 htmlcov/
 .coverage
 

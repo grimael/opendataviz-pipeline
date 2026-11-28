@@ -14,7 +14,7 @@ import pytest
 
 pytest.importorskip("fastapi")
 
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient  # noqa: E402
 
 from pipeline.config import INDICATORS
 from pipeline.load import create_schema
@@ -129,24 +129,25 @@ def _seed(db_path: str) -> None:
             mase,
             n_backtest,
             is_reliable,
+            is_plausible,
             was_clipped,
             base_year
         )
         VALUES (
             ?, 1, 2024, ?, ?, NULL,
-            ?, ?, ?, ?, ?, 3, ?, FALSE, 2023
+            ?, ?, ?, ?, ?, 3, ?, ?, FALSE, 2023
         )
         """,
         [
             [
                 1, 999.0, "linear",
                 990.0, 1008.0, 980.0, 1018.0,
-                0.5, True,
+                0.5, True, True,
             ],
             [
                 2, 1999.0, "naive",
                 1990.0, 2008.0, 1980.0, 2018.0,
-                1.0, False,
+                1.0, False, False,
             ],
         ],
     )
@@ -409,11 +410,21 @@ def test_projections_endpoint_exposes_new_fields(client):
         "mase",
         "n_backtest",
         "is_reliable",
+        "is_plausible",
         "was_clipped",
         "base_year",
     }
     assert expected.issubset(body[0])
     assert body[0]["confidence"] is None
+
+    by_country = {
+        point["country_iso3"]: point
+        for point in body
+    }
+    assert by_country["KEN"]["is_reliable"] is True
+    assert by_country["KEN"]["is_plausible"] is True
+    assert by_country["NGA"]["is_reliable"] is False
+    assert by_country["NGA"]["is_plausible"] is False
 
 
 def test_projections_reliable_only_filter(client):
@@ -427,6 +438,7 @@ def test_projections_reliable_only_filter(client):
     assert len(body) == 1
     assert body[0]["country_iso3"] == "KEN"
     assert body[0]["is_reliable"] is True
+    assert body[0]["is_plausible"] is True
 
 
 def test_agent_tool_returns_only_reliable_projections(

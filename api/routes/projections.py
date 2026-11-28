@@ -46,7 +46,8 @@ def get_indicator_projections(
             p.n_backtest,
             p.is_reliable,
             p.was_clipped,
-            p.base_year
+            p.base_year,
+            p.is_plausible
         FROM projections p
         JOIN dim_country dc
             ON p.country_key = dc.country_key
@@ -86,6 +87,7 @@ def get_indicator_projections(
             is_reliable=row[12],
             was_clipped=row[13],
             base_year=row[14],
+            is_plausible=row[15],
         )
         for row in rows
     ]

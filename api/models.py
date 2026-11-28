@@ -46,6 +46,7 @@ class ProjectionPoint(BaseModel):
     mase: float | None = None
     n_backtest: int | None = None
     is_reliable: bool | None = None
+    is_plausible: bool | None = None
     was_clipped: bool | None = None
     base_year: int | None = None
 

@@ -85,9 +85,17 @@ const kpiPicks = poleIndicators.slice(0, 6);
         <div id="trend-chart-title" class="font-display font-bold text-[15px]"></div>
       </div>
       <div class="h-72"><canvas id="chart-trend"></canvas></div>
+      <p
+        id="projection-unavailable"
+        role="status"
+        class="hidden text-[11px] text-muted mt-2"
+      >
+        Aucune projection fiable disponible pour cet indicateur
+        (série trop courte, obsolète ou non validée par le backtest).
+      </p>
       <p class="flex items-start gap-1.5 text-[11px] text-muted mt-2">
         <svg width="12" height="12" class="mt-0.5 shrink-0"><use href="#ic-node"/></svg>
-        <span>Point plein = donnée observée · point clair = valeur imputée (ML) · ligne pointillée = projection jugée fiable</span>
+        <span>Point plein = donnée observée · point clair = valeur imputée (ML) · ligne pointillée = projection jugée fiable et plausible</span>
       </p>
     </BentoCard>
 

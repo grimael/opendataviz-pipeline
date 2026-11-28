@@ -26,7 +26,7 @@ const pipelineSteps = [
     icon: "ic-trend",
     accent: "education",
     title: "Projection à 5 ans",
-    text: "Quatre modèles déterministes sont comparés par backtest rolling-origin. Une projection n’est affichée que si elle améliore la baseline naïve d’au moins 5 %, avec un historique suffisant et récent. Des intervalles heuristiques restent disponibles dans l’API.",
+    text: "Quatre modèles déterministes sont comparés par backtest rolling-origin. Une projection n’est affichée que si elle améliore la baseline naïve d’au moins 5 %, avec un historique suffisant et récent, et si chaque point de l’horizon reste dans un facteur 3 signé de la dernière observation réelle. Des intervalles heuristiques restent disponibles dans l’API.",
   },
   {
     icon: "ic-check",
@@ -46,7 +46,7 @@ const stepAccentClass: Record<string, string> = {
 const glossary = [
   { term: "Observée", def: "Valeur publiée telle quelle par la Banque Mondiale, sans aucune modification." },
   { term: "Imputée", def: "Valeur manquante comblée par un modèle de Machine Learning (KNN ou imputation itérative), à partir des autres indicateurs du même pôle et des pays voisins." },
-  { term: "Projetée", def: "Valeur future estimée par le modèle sélectionné en backtest. Les projections non fiables restent auditables en base mais ne sont pas affichées." },
+  { term: "Projetée", def: "Valeur future estimée par le modèle sélectionné en backtest. Chaque point de l’horizon doit aussi rester plausible (facteur signé maximal ×3 par rapport à la dernière observation) ; les projections non fiables ou non plausibles restent auditables en base mais ne sont pas affichées." },
   { term: "Pôle", def: "Regroupement thématique des indicateurs : Économie, Santé, Éducation ou Infrastructure — 15 indicateurs chacun." },
   { term: "Score qualité", def: "Note sur 100 combinant complétude, validité et fraîcheur des données, recalculée à chaque exécution du pipeline." },
 ];

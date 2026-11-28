@@ -68,6 +68,8 @@ export interface ProjectionPoint {
   mase: number | null;
   n_backtest: number | null;
   is_reliable: boolean;
+  // Optional until projections.json is regenerated after CS-01c.
+  is_plausible?: boolean;
   was_clipped: boolean;
   base_year: number | null;
 }

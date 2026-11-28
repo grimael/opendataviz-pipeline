@@ -32,7 +32,7 @@ const pipelineSteps = [
     icon: "ic-check",
     accent: "infrastructure",
     title: "Contrôle qualité",
-    text: "Trois dimensions sont mesurées après chaque exécution : complétude, validité (bornes plausibles par indicateur) et fraîcheur — combinées en un score global sur 100.",
+    text: "Trois dimensions sont mesurées après chaque exécution : complétude observée, validité (bornes plausibles par indicateur) et fraîcheur des observations réelles par pays — combinées en un score global sur 100. L'imputation est suivie séparément.",
   },
 ];
 
@@ -141,7 +141,7 @@ const glossary = [
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
         <div class="bg-surface-2 border border-border rounded-xl p-3.5">
           <div class="font-bold text-[13px] mb-1">Complétude</div>
-          <p class="text-muted leading-relaxed">Part des valeurs disponibles (observées ou imputées) sur l'ensemble pays × indicateurs × années attendu.</p>
+          <p class="text-muted leading-relaxed">Part des valeurs réellement observées sur l'ensemble pays × indicateurs × années attendu. Les valeurs imputées sont suivies séparément.</p>
         </div>
         <div class="bg-surface-2 border border-border rounded-xl p-3.5">
           <div class="font-bold text-[13px] mb-1">Validité</div>
@@ -149,7 +149,7 @@ const glossary = [
         </div>
         <div class="bg-surface-2 border border-border rounded-xl p-3.5">
           <div class="font-bold text-[13px] mb-1">Fraîcheur</div>
-          <p class="text-muted leading-relaxed">Ancienneté de la dernière valeur observée par indicateur, par rapport à la dernière exécution du pipeline.</p>
+          <p class="text-muted leading-relaxed">Ancienneté médiane de la dernière valeur réellement observée pour chaque pays, par rapport à l'année civile précédente. Les imputations ne rendent jamais une série plus fraîche.</p>
         </div>
       </div>
     </BentoCard>

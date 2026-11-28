@@ -196,7 +196,7 @@ FastAPI, documentée en direct sur `/docs` (Swagger) et `/redoc`. Chaque route l
 | `GET /data/{indicator}` | Série complète observée + imputée pour un indicateur |
 | `GET /projections/{indicator}` | Prévision 2025–2029 pour un indicateur |
 | `GET /export/{indicator}` | Téléchargement d'un indicateur en CSV / Excel / Stata / SPSS / Parquet |
-| `GET /health` | Connectivité de l'entrepôt + comptes de lignes + dernier score qualité |
+| `GET /health` | Connectivité de l'entrepôt, comptes de lignes, dernier score qualité et état de configuration du LLM |
 | `POST /agent/chat` | Assistant conversationnel (voir ci-dessous) |
 
 Tous les paramètres de requête qui sélectionnent un format, un scope ou un pôle sont validés par FastAPI lui-même via une regex/enum fixe (`Query(pattern=...)`), et chaque requête SQL de chaque route est paramétrée — aucune requête construite par concaténation n'inclut jamais directement une valeur fournie par le client.
@@ -270,7 +270,9 @@ Chaque téléchargement — brut ou corrigé par ML, dans n'importe quel format 
 
 - Choisis un **pôle** et un **indicateur** pour prévisualiser la série complète 54 pays × 25 ans (observé vs imputé clairement indiqué).
 - Télécharge la **série brute World Bank** (`scope=observed`, avec les trous) ou la **série corrigée ML** (`scope=all`, trous comblés et flagués) en **CSV, Excel (.xlsx), Stata (.dta), SPSS (.sav) ou Parquet**.
-- Les deux scopes et tous les formats sont servis par le même endpoint : `GET /export/{indicator_code}?format=csv|xlsx|dta|sav|parquet&scope=observed|all`.
+- Dans `summary_stats.json`, `observed_pct_latest` et `imputed_pct_latest` décrivent uniquement la provenance des derniers points non nuls utilisés dans les agrégats. Leur dénominateur est le nombre de pays disposant d'un tel point, et non l'ensemble de l'historique.
+
+Les deux scopes et tous les formats sont servis par le même endpoint : `GET /export/{indicator_code}?format=csv|xlsx|dta|sav|parquet&scope=observed|all`.
 - Besoin de R ? Lis le CSV avec `read.csv()`, ou les fichiers Stata/SPSS avec `haven::read_dta()` / `haven::read_sav()`.
 
 L'onglet **Statistiques Avancées** (`/statistiques/`) va plus loin : choisis 2+ indicateurs/pays et obtiens des distributions (histogramme + règle de Sturges, boxplot avec bornes 1.5×IQR), des corrélations (r de Pearson, régression OLS, matrice de corrélation en heatmap avec suppression par paires), des comparaisons, tendances et classements, tous exportables en PNG.
@@ -285,10 +287,10 @@ Framework qualité automatisé qui note quatre dimensions — la complétude est
 |---|---|
 | Complétude | % de valeurs non nulles, non imputées par indicateur |
 | Validité | Valeurs dans les plages attendues |
-| Fraîcheur | Ancienneté de la donnée la plus récente |
+| Fraîcheur | Ancienneté médiane des dernières observations réelles par pays, par rapport à l'année civile précédente ; les imputations sont exclues |
 | Imputation | % de l'entrepôt comblé par ML, par méthode |
 
-Scores en direct : `GET /health` sur l'API, ou le badge qualité présent dans la barre latérale de chaque page du dashboard.
+Scores en direct : `GET /health` sur l'API, ou le badge qualité présent dans la barre latérale de chaque page du dashboard. `latest_year` et `countries_with_data` conservent leur sémantique historique (toute valeur non nulle, imputations comprises) ; `latest_observed_year`, `median_lag_years`, `coverage_pct` et `countries_without_observation` décrivent les observations réelles. Les champs `llm_provider`, `llm_model` et `llm_configured` décrivent la configuration de l'assistant ; `llm_configured=true` confirme seulement la présence d'une clé, pas sa validité ni la disponibilité du fournisseur.
 
 ## Tests
 

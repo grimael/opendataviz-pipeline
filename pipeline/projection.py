@@ -1,27 +1,12 @@
-"""Multi-year forecasting for indicator trends — pipeline/projection.py.
-
-Baseline model: one ElasticNet regression per (country, indicator) pair,
-fit on (year -> value) with a light polynomial trend, forecasting `horizon`
-years past the latest year in dim_date. Deliberately simple: it's a
-regularized linear trend, not a time-series model with seasonality/momentum.
-
-The architecture (one row per country/indicator/year in `projections`, each
-tagged with its `method`) is designed so a more sophisticated model can be
-swapped in later without touching storage or the API — just add a new
-`method` branch in `_fit_and_predict`. Projected values are clipped to the
-same DQ_THRESHOLDS ranges used for validity checks, so a runaway extrapolation
-(e.g. a percentage indicator drifting past 100%) can't leak into the API.
-"""
+"""Deterministic multi-model forecasts for annual indicator series."""
 
 import logging
 from dataclasses import dataclass
+from time import monotonic
 
 import duckdb
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import ElasticNet
-from sklearn.metrics import r2_score
-from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 
 from .config import DB_PATH, DQ_THRESHOLDS, INDICATORS
 from .load import create_schema
@@ -29,7 +14,39 @@ from .load import create_schema
 logger = logging.getLogger(__name__)
 
 PROJECTION_HORIZON = 5
-MIN_HISTORY_YEARS = 8  # below this, a fitted trend is more noise than signal
+MIN_HISTORY_YEARS = 8
+MIN_RELIABLE_HISTORY = 10
+BACKTEST_FOLDS = 3
+MAX_PUBLISHABLE_LAG = 3
+MAX_RELIABLE_LAG = 2
+MAX_RELIABLE_MASE = 0.95
+DAMPING_FACTOR = 0.9
+Z_80 = 1.2816
+Z_95 = 1.96
+MIN_SIGMA = 1e-9
+
+MODEL_NAMES = (
+    "naive",
+    "drift",
+    "linear",
+    "damped_linear",
+)
+TIE_BREAK_ORDER = (
+    "naive",
+    "linear",
+    "damped_linear",
+    "drift",
+)
+
+
+class NonFiniteForecastError(ValueError):
+    """Raised internally when a model produces a non-finite value."""
+
+    def __init__(self, target_year: int | float):
+        self.target_year = int(target_year)
+        super().__init__(
+            f"Non-finite forecast for year {self.target_year}"
+        )
 
 
 @dataclass
@@ -38,111 +55,613 @@ class ProjectionResult:
     short_name: str
     countries_projected: int
     countries_skipped: int
+    countries_unreliable: int
     method: str
 
 
 class Projector:
-    """Forecasts `horizon` years ahead per (country, indicator) with ElasticNet."""
+    """Forecast annual series using deterministic rolling-origin selection."""
 
-    def __init__(self, db_path: str = str(DB_PATH), horizon: int = PROJECTION_HORIZON):
+    def __init__(
+        self,
+        db_path: str = str(DB_PATH),
+        horizon: int = PROJECTION_HORIZON,
+    ):
         self.db_path = db_path
         self.horizon = horizon
 
     def _connect(self) -> duckdb.DuckDBPyConnection:
+        """Open the warehouse and apply additive schema migrations."""
         conn = duckdb.connect(self.db_path)
-        create_schema(conn)  # idempotent: ensures the projections table/columns exist
+        create_schema(conn)
         return conn
 
-    def _country_series(self, conn: duckdb.DuckDBPyConnection, indicator_code: str) -> pd.DataFrame:
+    def _country_series(
+        self,
+        conn: duckdb.DuckDBPyConnection,
+        indicator_code: str,
+    ) -> pd.DataFrame:
+        """Return observed, non-imputed series for one indicator."""
         return conn.execute(
             """
-            SELECT dc.iso3_code, dc.country_key, dd.year, f.value
+            SELECT
+                dc.iso3_code,
+                dc.country_key,
+                dd.year,
+                f.value
             FROM fact_indicators f
-            JOIN dim_country dc ON f.country_key = dc.country_key
-            JOIN dim_indicator di ON f.indicator_key = di.indicator_key
-            JOIN dim_date dd ON f.date_key = dd.date_key
-            WHERE di.indicator_code = ? AND f.value IS NOT NULL
+            JOIN dim_country dc
+                ON f.country_key = dc.country_key
+            JOIN dim_indicator di
+                ON f.indicator_key = di.indicator_key
+            JOIN dim_date dd
+                ON f.date_key = dd.date_key
+            WHERE di.indicator_code = ?
+                AND f.value IS NOT NULL
+                AND COALESCE(f.is_imputed, FALSE) = FALSE
             ORDER BY dc.iso3_code, dd.year
             """,
             [indicator_code],
         ).fetchdf()
 
-    def _fit_and_predict(self, years: np.ndarray, values: np.ndarray, future_years: np.ndarray, method: str):
-        """Returns (predictions, in_sample_r2). `method` is the only extension
-        point needed to plug in a different model later."""
-        if method != "elasticnet":
+    @staticmethod
+    def _linear_components(
+        years: np.ndarray,
+        values: np.ndarray,
+    ) -> tuple[float, float, float]:
+        """Return centered OLS level, slope, and year center."""
+        center = float(np.mean(years))
+        x = years - center
+        denominator = float(np.dot(x, x))
+        level = float(np.mean(values))
+        if denominator <= 0.0:
+            return level, 0.0, center
+
+        slope = float(
+            np.dot(x, values - level) / denominator
+        )
+        return level, slope, center
+
+    @staticmethod
+    def _ensure_finite_predictions(
+        predictions: np.ndarray,
+        target_years: np.ndarray,
+    ) -> np.ndarray:
+        """Reject non-finite predictions before publication."""
+        predictions = np.asarray(predictions, dtype=float)
+        target_years = np.asarray(target_years, dtype=float)
+
+        if predictions.shape != target_years.shape:
+            raise ValueError(
+                "Prediction and target-year shapes differ"
+            )
+
+        invalid = np.flatnonzero(~np.isfinite(predictions))
+        if invalid.size:
+            raise NonFiniteForecastError(
+                target_years[int(invalid[0])]
+            )
+        return predictions
+
+    @classmethod
+    def _predict_model(
+        cls,
+        method: str,
+        years: np.ndarray,
+        values: np.ndarray,
+        target_years: np.ndarray,
+    ) -> np.ndarray:
+        """Predict target years with one supported model."""
+        if method not in MODEL_NAMES:
+            raise ValueError(f"Unknown projection method: {method!r}")
+        if len(years) == 0:
+            raise ValueError("Cannot forecast an empty series")
+
+        years = np.asarray(years, dtype=float)
+        values = np.asarray(values, dtype=float)
+        target_years = np.asarray(target_years, dtype=float)
+        last_year = float(years[-1])
+        last_value = float(values[-1])
+
+        with np.errstate(
+            over="ignore",
+            invalid="ignore",
+            divide="ignore",
+        ):
+            if method == "naive":
+                predictions = np.full(
+                    len(target_years),
+                    last_value,
+                    dtype=float,
+                )
+            elif method == "drift":
+                elapsed = float(years[-1] - years[0])
+                slope = (
+                    float(values[-1] - values[0]) / elapsed
+                    if elapsed > 0.0
+                    else 0.0
+                )
+                predictions = last_value + slope * (
+                    target_years - last_year
+                )
+            else:
+                level, slope, center = cls._linear_components(
+                    years,
+                    values,
+                )
+                if method == "linear":
+                    predictions = (
+                        level + slope * (target_years - center)
+                    )
+                else:
+                    steps = np.maximum(
+                        target_years - last_year,
+                        0.0,
+                    )
+                    damped_steps = (
+                        DAMPING_FACTOR
+                        * (
+                            1.0
+                            - np.power(DAMPING_FACTOR, steps)
+                        )
+                        / (1.0 - DAMPING_FACTOR)
+                    )
+                    predictions = (
+                        last_value + slope * damped_steps
+                    )
+
+        return cls._ensure_finite_predictions(
+            predictions,
+            target_years,
+        )
+
+    @classmethod
+    def _backtest(
+        cls,
+        years: np.ndarray,
+        values: np.ndarray,
+    ) -> dict[str, np.ndarray]:
+        """Return signed rolling-origin errors for every model."""
+        folds = min(BACKTEST_FOLDS, len(values) - 1)
+        first_test_index = len(values) - folds
+        errors: dict[str, list[float]] = {
+            method: [] for method in MODEL_NAMES
+        }
+
+        for test_index in range(first_test_index, len(values)):
+            train_years = years[:test_index]
+            train_values = values[:test_index]
+            target = np.asarray(
+                [years[test_index]],
+                dtype=float,
+            )
+            actual = float(values[test_index])
+
+            for method in MODEL_NAMES:
+                predicted = cls._predict_model(
+                    method,
+                    train_years,
+                    train_values,
+                    target,
+                )[0]
+                with np.errstate(
+                    over="ignore",
+                    invalid="ignore",
+                ):
+                    error = actual - float(predicted)
+                if not np.isfinite(error):
+                    raise NonFiniteForecastError(target[0])
+                errors[method].append(error)
+
+        return {
+            method: np.asarray(method_errors, dtype=float)
+            for method, method_errors in errors.items()
+        }
+
+    @staticmethod
+    def _select_model(
+        errors: dict[str, np.ndarray],
+        values: np.ndarray,
+    ) -> str:
+        """Select the lowest-MAE model with deterministic tie-breaking."""
+        maes: dict[str, float] = {}
+        for method, method_errors in errors.items():
+            with np.errstate(over="ignore", invalid="ignore"):
+                mae = float(np.mean(np.abs(method_errors)))
+            if not np.isfinite(mae):
+                raise ValueError(
+                    f"Non-finite backtest MAE for {method}"
+                )
+            maes[method] = mae
+
+        best_mae = min(maes.values())
+        scale = max(1.0, float(np.mean(np.abs(values))))
+        tie_tolerance = scale * 1e-10
+
+        tied = {
+            method
+            for method, mae in maes.items()
+            if mae <= best_mae + tie_tolerance
+        }
+        return next(
+            method
+            for method in TIE_BREAK_ORDER
+            if method in tied
+        )
+
+    @staticmethod
+    def _mase(
+        selected_errors: np.ndarray,
+        naive_errors: np.ndarray,
+        values: np.ndarray,
+    ) -> float | None:
+        """Return rolling-origin MAE ratio vs naive (MASE-style, not the canonical MASE)."""
+        with np.errstate(over="ignore", invalid="ignore"):
+            selected_mae = float(
+                np.mean(np.abs(selected_errors))
+            )
+            naive_mae = float(
+                np.mean(np.abs(naive_errors))
+            )
+
+        if not np.isfinite(selected_mae):
+            raise ValueError("Non-finite selected-model MAE")
+        if not np.isfinite(naive_mae):
+            raise ValueError("Non-finite naive MAE")
+
+        tolerance = (
+            max(1.0, float(np.mean(np.abs(values))))
+            * 1e-12
+        )
+
+        if (
+            naive_mae <= tolerance
+            and selected_mae <= tolerance
+        ):
+            return 0.0
+        if naive_mae <= tolerance:
+            return None
+
+        mase = selected_mae / naive_mae
+        if not np.isfinite(mase):
+            raise ValueError("Non-finite MASE-style ratio")
+        return float(mase)
+
+    @staticmethod
+    def _error_sigma(errors: np.ndarray) -> float:
+        """Estimate forecast-error spread from backtest residuals."""
+        if len(errors) >= 2:
+            with np.errstate(over="ignore", invalid="ignore"):
+                sigma = float(np.std(errors, ddof=1))
+        elif len(errors) == 1:
+            sigma = abs(float(errors[0]))
+        else:
+            sigma = 0.0
+
+        if not np.isfinite(sigma):
+            raise ValueError(
+                "Non-finite backtest error spread"
+            )
+        return max(sigma, MIN_SIGMA)
+
+    def project_indicator(
+        self,
+        indicator_code: str,
+        method: str = "auto",
+    ) -> ProjectionResult:
+        """Replace projections for one indicator transactionally."""
+        if method != "auto" and method not in MODEL_NAMES:
             raise ValueError(f"Unknown projection method: {method!r}")
 
-        poly = PolynomialFeatures(degree=2, include_bias=False)
-        X = poly.fit_transform(years.reshape(-1, 1))
-        scaler = StandardScaler()
-        Xs = scaler.fit_transform(X)
-
-        model = ElasticNet(alpha=0.1, l1_ratio=0.5, random_state=42, max_iter=5000)
-        model.fit(Xs, values)
-
-        in_sample_r2 = r2_score(values, model.predict(Xs)) if len(values) > 2 else None
-
-        Xf = scaler.transform(poly.transform(future_years.reshape(-1, 1)))
-        return model.predict(Xf), in_sample_r2
-
-    def project_indicator(self, indicator_code: str, method: str = "elasticnet") -> ProjectionResult:
         meta = INDICATORS[indicator_code]
-        short = meta["short"]
-        thresh = DQ_THRESHOLDS.get(indicator_code)
+        threshold = DQ_THRESHOLDS.get(indicator_code)
 
         conn = self._connect()
         try:
-            indicator_key = conn.execute(
-                "SELECT indicator_key FROM dim_indicator WHERE indicator_code = ?", [indicator_code]
-            ).fetchone()[0]
-            last_year = conn.execute("SELECT MAX(year) FROM dim_date").fetchone()[0]
-            future_years = np.arange(last_year + 1, last_year + 1 + self.horizon)
+            indicator_row = conn.execute(
+                """
+                SELECT indicator_key
+                FROM dim_indicator
+                WHERE indicator_code = ?
+                """,
+                [indicator_code],
+            ).fetchone()
+            if indicator_row is None:
+                raise ValueError(
+                    f"Indicator not loaded: {indicator_code}"
+                )
+            indicator_key = int(indicator_row[0])
 
-            data = self._country_series(conn, indicator_code)
-            conn.execute("DELETE FROM projections WHERE indicator_key = ?", [indicator_key])
+            warehouse_row = conn.execute(
+                "SELECT MAX(year) FROM dim_date"
+            ).fetchone()
+            if warehouse_row is None or warehouse_row[0] is None:
+                raise ValueError("dim_date is empty")
 
-            projected, skipped = 0, 0
-            for iso3, group in data.groupby("iso3_code"):
-                if len(group) < MIN_HISTORY_YEARS:
+            warehouse_base_year = int(warehouse_row[0])
+            target_years = np.arange(
+                warehouse_base_year + 1,
+                warehouse_base_year + self.horizon + 1,
+                dtype=float,
+            )
+            data = self._country_series(
+                conn,
+                indicator_code,
+            )
+
+            projected = 0
+            skipped = 0
+            unreliable = 0
+            rows_to_insert: list[list[object]] = []
+
+            for iso3, group in data.groupby(
+                "iso3_code",
+                sort=True,
+            ):
+                failure_year = warehouse_base_year
+
+                try:
+                    group = group.sort_values("year")
+                    n_history = len(group)
+                    if n_history < MIN_HISTORY_YEARS:
+                        skipped += 1
+                        continue
+
+                    years = group["year"].to_numpy(dtype=float)
+                    values = group["value"].to_numpy(dtype=float)
+                    failure_year = int(years[-1])
+
+                    invalid_history = np.flatnonzero(
+                        ~np.isfinite(values)
+                    )
+                    if invalid_history.size:
+                        raise NonFiniteForecastError(
+                            years[int(invalid_history[0])]
+                        )
+
+                    base_year = int(years[-1])
+                    if (
+                        base_year
+                        < warehouse_base_year
+                        - MAX_PUBLISHABLE_LAG
+                    ):
+                        skipped += 1
+                        continue
+
+                    errors = self._backtest(years, values)
+                    selected_method = (
+                        self._select_model(errors, values)
+                        if method == "auto"
+                        else method
+                    )
+                    selected_errors = errors[selected_method]
+                    n_backtest = len(selected_errors)
+                    mase = self._mase(
+                        selected_errors,
+                        errors["naive"],
+                        values,
+                    )
+                    sigma = self._error_sigma(
+                        selected_errors
+                    )
+                    raw_predictions = self._predict_model(
+                        selected_method,
+                        years,
+                        values,
+                        target_years,
+                    )
+
+                    series_reliable = (
+                        n_history >= MIN_RELIABLE_HISTORY
+                        and n_backtest >= 2
+                        and mase is not None
+                        and mase <= MAX_RELIABLE_MASE
+                        and base_year
+                        >= warehouse_base_year
+                        - MAX_RELIABLE_LAG
+                    )
+
+                    country_key = int(
+                        group["country_key"].iloc[0]
+                    )
+                    country_rows: list[list[object]] = []
+                    country_has_unreliable_row = False
+
+                    for target_year, raw_prediction in zip(
+                        target_years,
+                        raw_predictions,
+                    ):
+                        failure_year = int(target_year)
+                        point = float(raw_prediction)
+                        was_clipped = False
+
+                        if threshold is not None:
+                            lower_limit = float(
+                                threshold["min"]
+                            )
+                            upper_limit = float(
+                                threshold["max"]
+                            )
+                            was_clipped = (
+                                point < lower_limit
+                                or point > upper_limit
+                            )
+                            point = float(
+                                np.clip(
+                                    point,
+                                    lower_limit,
+                                    upper_limit,
+                                )
+                            )
+
+                        forecast_horizon = max(
+                            int(target_year) - base_year,
+                            1,
+                        )
+                        with np.errstate(
+                            over="ignore",
+                            invalid="ignore",
+                        ):
+                            spread = (
+                                sigma
+                                * np.sqrt(forecast_horizon)
+                            )
+                            lower_80 = point - Z_80 * spread
+                            upper_80 = point + Z_80 * spread
+                            lower_95 = point - Z_95 * spread
+                            upper_95 = point + Z_95 * spread
+
+                        interval_values = np.asarray(
+                            [
+                                point,
+                                lower_80,
+                                upper_80,
+                                lower_95,
+                                upper_95,
+                            ],
+                            dtype=float,
+                        )
+                        if not np.all(
+                            np.isfinite(interval_values)
+                        ):
+                            raise NonFiniteForecastError(
+                                target_year
+                            )
+
+                        row_reliable = bool(
+                            series_reliable
+                            and not was_clipped
+                        )
+                        country_has_unreliable_row |= (
+                            not row_reliable
+                        )
+
+                        # Intervals deliberately stay centered on the
+                        # clipped point and may exceed DQ bounds.
+                        country_rows.append([
+                            country_key,
+                            indicator_key,
+                            int(target_year),
+                            round(point, 4),
+                            selected_method,
+                            None,
+                            round(float(lower_80), 4),
+                            round(float(upper_80), 4),
+                            round(float(lower_95), 4),
+                            round(float(upper_95), 4),
+                            (
+                                float(mase)
+                                if mase is not None
+                                else None
+                            ),
+                            n_backtest,
+                            row_reliable,
+                            was_clipped,
+                            base_year,
+                        ])
+
+                    rows_to_insert.extend(country_rows)
+                    projected += 1
+                    if country_has_unreliable_row:
+                        unreliable += 1
+
+                except Exception as exc:
                     skipped += 1
+                    logged_year = getattr(
+                        exc,
+                        "target_year",
+                        failure_year,
+                    )
+                    logger.warning(
+                        "Skipping projection series "
+                        "indicator=%s country=%s year=%s: %s",
+                        indicator_code,
+                        iso3,
+                        logged_year,
+                        exc,
+                    )
                     continue
 
-                country_key = int(group["country_key"].iloc[0])
-                years = group["year"].to_numpy(dtype=float)
-                values = group["value"].to_numpy(dtype=float)
-
-                preds, r2 = self._fit_and_predict(years, values, future_years.astype(float), method)
-
-                if thresh:
-                    preds = np.clip(preds, thresh["min"], thresh["max"])
-
-                for year, pred in zip(future_years, preds):
-                    conn.execute(
+            conn.execute("BEGIN TRANSACTION")
+            try:
+                conn.execute(
+                    """
+                    DELETE FROM projections
+                    WHERE indicator_key = ?
+                    """,
+                    [indicator_key],
+                )
+                if rows_to_insert:
+                    conn.executemany(
                         """
-                        INSERT INTO projections (country_key, indicator_key, year, projected_value, method, confidence)
-                        VALUES (?, ?, ?, ?, ?, ?)
+                        INSERT INTO projections (
+                            country_key,
+                            indicator_key,
+                            year,
+                            projected_value,
+                            method,
+                            confidence,
+                            lower_80,
+                            upper_80,
+                            lower_95,
+                            upper_95,
+                            mase,
+                            n_backtest,
+                            is_reliable,
+                            was_clipped,
+                            base_year
+                        )
+                        VALUES (
+                            ?, ?, ?, ?, ?, ?,
+                            ?, ?, ?, ?, ?, ?,
+                            ?, ?, ?
+                        )
                         """,
-                        [country_key, indicator_key, int(year), round(float(pred), 4), method, r2],
+                        rows_to_insert,
                     )
-                projected += 1
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
 
-            return ProjectionResult(indicator_code, short, projected, skipped, method)
+            return ProjectionResult(
+                indicator_code=indicator_code,
+                short_name=meta["short"],
+                countries_projected=projected,
+                countries_skipped=skipped,
+                countries_unreliable=unreliable,
+                method=method,
+            )
         finally:
             conn.close()
 
-    def run_all(self, method: str = "elasticnet") -> list[ProjectionResult]:
+    def run_all(
+        self,
+        method: str = "auto",
+    ) -> list[ProjectionResult]:
+        """Project every configured indicator."""
         results = []
         for code in INDICATORS:
-            res = self.project_indicator(code, method=method)
-            results.append(res)
+            started_at = monotonic()
+            result = self.project_indicator(
+                code,
+                method=method,
+            )
+            results.append(result)
             logger.info(
-                f"{res.short_name}: projected {res.countries_projected} countries "
-                f"({res.countries_skipped} skipped, insufficient history)"
+                "%s: projected=%s skipped=%s "
+                "unreliable=%s duration=%.2fs",
+                result.short_name,
+                result.countries_projected,
+                result.countries_skipped,
+                result.countries_unreliable,
+                monotonic() - started_at,
             )
         return results
 
 
-def run_projection(method: str = "elasticnet") -> list[ProjectionResult]:
-    """Convenience entry point used by the CLI."""
+def run_projection(
+    method: str = "auto",
+) -> list[ProjectionResult]:
+    """Run projections for every configured indicator."""
     return Projector().run_all(method=method)

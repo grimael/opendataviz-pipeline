@@ -1,6 +1,7 @@
 """Configuration and constants for the OpenDataViz Pipeline."""
 
 import os
+from datetime import date
 from pathlib import Path
 
 # --- Paths ---
@@ -16,7 +17,33 @@ DASHBOARD_DATA_DIR.mkdir(parents=True, exist_ok=True)
 # --- World Bank API ---
 WB_BASE_URL = "https://api.worldbank.org/v2"
 WB_FORMAT = "json"
-WB_DATE_RANGE = "2000:2024"
+WB_START_YEAR = 2000
+
+
+def get_wb_date_range(
+    today: date | None = None,
+    end_year: int | None = None,
+) -> str:
+    """Return the World Bank extraction range."""
+    if end_year is None:
+        configured_end = os.getenv("WB_END_YEAR")
+        if configured_end is not None:
+            end_year = int(configured_end)
+        else:
+            end_year = (today or date.today()).year - 1
+
+    if end_year < WB_START_YEAR:
+        raise ValueError(
+            f"WB_END_YEAR must be >= {WB_START_YEAR}, got {end_year}"
+        )
+
+    return f"{WB_START_YEAR}:{end_year}"
+
+
+WB_END_YEAR = int(
+    os.getenv("WB_END_YEAR", str(date.today().year - 1))
+)
+WB_DATE_RANGE = get_wb_date_range(end_year=WB_END_YEAR)
 WB_PER_PAGE = 10000  # Max to avoid pagination
 
 # --- Indicators ---

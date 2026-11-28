@@ -26,13 +26,13 @@ const pipelineSteps = [
     icon: "ic-trend",
     accent: "education",
     title: "Projection à 5 ans",
-    text: "Un modèle ElasticNet (régression régularisée, avec termes polynomiaux) prolonge chaque série de 5 années au-delà de la dernière donnée observée, avec un indice de confiance basé sur le R².",
+    text: "Quatre modèles déterministes sont comparés par backtest rolling-origin. Une projection n’est affichée que si elle améliore la baseline naïve d’au moins 5 %, avec un historique suffisant et récent. Des intervalles heuristiques restent disponibles dans l’API.",
   },
   {
     icon: "ic-check",
     accent: "infrastructure",
     title: "Contrôle qualité",
-    text: "Trois dimensions sont mesurées après chaque exécution : complétude, validité (bornes plausibles par indicateur) et fraîcheur — combinées en un score global sur 100.",
+    text: "Trois dimensions sont mesurées après chaque exécution : complétude observée, validité (bornes plausibles par indicateur) et fraîcheur des observations réelles par pays — combinées en un score global sur 100. L'imputation est suivie séparément.",
   },
 ];
 
@@ -46,7 +46,7 @@ const stepAccentClass: Record<string, string> = {
 const glossary = [
   { term: "Observée", def: "Valeur publiée telle quelle par la Banque Mondiale, sans aucune modification." },
   { term: "Imputée", def: "Valeur manquante comblée par un modèle de Machine Learning (KNN ou imputation itérative), à partir des autres indicateurs du même pôle et des pays voisins." },
-  { term: "Projetée", def: "Valeur future (après la dernière année observée) estimée par un modèle ElasticNet, assortie d'un indice de confiance." },
+  { term: "Projetée", def: "Valeur future estimée par le modèle sélectionné en backtest. Les projections non fiables restent auditables en base mais ne sont pas affichées." },
   { term: "Pôle", def: "Regroupement thématique des indicateurs : Économie, Santé, Éducation ou Infrastructure — 15 indicateurs chacun." },
   { term: "Score qualité", def: "Note sur 100 combinant complétude, validité et fraîcheur des données, recalculée à chaque exécution du pipeline." },
 ];
@@ -93,6 +93,9 @@ const glossary = [
         </div>
       ))}
     </div>
+    <p class="text-xs text-muted mt-4 leading-relaxed">
+      Pour un point clippé aux bornes de qualité, l’intervalle est calculé autour du point clippé et peut dépasser ces bornes.
+    </p>
   </BentoCard>
 
   <!-- ============ SOURCES + GLOSSARY ============ -->
@@ -141,7 +144,7 @@ const glossary = [
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
         <div class="bg-surface-2 border border-border rounded-xl p-3.5">
           <div class="font-bold text-[13px] mb-1">Complétude</div>
-          <p class="text-muted leading-relaxed">Part des valeurs disponibles (observées ou imputées) sur l'ensemble pays × indicateurs × années attendu.</p>
+          <p class="text-muted leading-relaxed">Part des valeurs réellement observées sur l'ensemble pays × indicateurs × années attendu. Les valeurs imputées sont suivies séparément.</p>
         </div>
         <div class="bg-surface-2 border border-border rounded-xl p-3.5">
           <div class="font-bold text-[13px] mb-1">Validité</div>
@@ -149,7 +152,7 @@ const glossary = [
         </div>
         <div class="bg-surface-2 border border-border rounded-xl p-3.5">
           <div class="font-bold text-[13px] mb-1">Fraîcheur</div>
-          <p class="text-muted leading-relaxed">Ancienneté de la dernière valeur observée par indicateur, par rapport à la dernière exécution du pipeline.</p>
+          <p class="text-muted leading-relaxed">Ancienneté médiane de la dernière valeur réellement observée pour chaque pays, par rapport à l'année civile précédente. Les imputations ne rendent jamais une série plus fraîche.</p>
         </div>
       </div>
     </BentoCard>

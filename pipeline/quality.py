@@ -3,6 +3,7 @@
 import duckdb
 import logging
 from datetime import datetime, timezone
+from statistics import median
 from typing import Any
 
 from .config import DB_PATH, INDICATORS, DQ_THRESHOLDS, AFRICAN_COUNTRIES
@@ -115,40 +116,221 @@ def _check_validity(conn: duckdb.DuckDBPyConnection) -> dict:
     return {"score": avg_score, "details": details}
 
 
-def _check_freshness(conn: duckdb.DuckDBPyConnection) -> dict:
-    """Check how recent the data is for each indicator."""
-    results = conn.execute("""
-        SELECT 
+def _check_freshness(
+    conn: duckdb.DuckDBPyConnection,
+    reference_year: int | None = None,
+) -> dict:
+    """Measure freshness from the median lag of observed country data.
+
+    Countries without an observed value are excluded from the indicator score
+    and median lag, while remaining visible in coverage and in-memory country
+    details. Existing latest_year and countries_with_data fields keep their
+    historical all-non-null semantics, including imputed values.
+    """
+    if reference_year is None:
+        reference_year = datetime.now(timezone.utc).year - 1
+
+    results = conn.execute(
+        """
+        SELECT
             di.indicator_code,
             di.indicator_name,
-            MAX(dd.year) as latest_year,
-            COUNT(DISTINCT dc.iso3_code) as countries_with_data
-        FROM fact_indicators f
-        JOIN dim_indicator di ON f.indicator_key = di.indicator_key
-        JOIN dim_date dd ON f.date_key = dd.date_key
-        JOIN dim_country dc ON f.country_key = dc.country_key
-        WHERE f.value IS NOT NULL
-        GROUP BY di.indicator_code, di.indicator_name
-        ORDER BY latest_year DESC
-    """).fetchall()
-    
+            dc.iso3_code,
+            dc.country_name,
+            MAX(
+                CASE
+                    WHEN f.value IS NOT NULL THEN dd.year
+                END
+            ) AS latest_year,
+            MAX(
+                CASE
+                    WHEN f.value IS NOT NULL
+                        AND NOT COALESCE(f.is_imputed, FALSE)
+                    THEN dd.year
+                END
+            ) AS latest_observed_year
+        FROM dim_indicator di
+        CROSS JOIN dim_country dc
+        LEFT JOIN fact_indicators f
+            ON f.indicator_key = di.indicator_key
+            AND f.country_key = dc.country_key
+        LEFT JOIN dim_date dd
+            ON f.date_key = dd.date_key
+        GROUP BY
+            di.indicator_code,
+            di.indicator_name,
+            dc.iso3_code,
+            dc.country_name
+        ORDER BY
+            di.indicator_code,
+            dc.iso3_code
+        """
+    ).fetchall()
+
+    grouped: dict[str, dict[str, Any]] = {}
+
+    for (
+        code,
+        name,
+        iso3,
+        country_name,
+        latest_year,
+        latest_observed_year,
+    ) in results:
+        if latest_observed_year is None:
+            country_score = 0
+            country_status = "fail"
+        else:
+            lag = max(0, reference_year - latest_observed_year)
+            country_score = max(0, 100 - 10 * lag)
+            country_status = (
+                "pass"
+                if lag <= 1
+                else "warn"
+                if lag <= 3
+                else "fail"
+            )
+
+        group = grouped.setdefault(
+            code,
+            {
+                "indicator": code,
+                "name": name,
+                "by_country": [],
+            },
+        )
+        group["by_country"].append(
+            {
+                "iso3": iso3,
+                "country": country_name,
+                "latest_year": latest_year,
+                "latest_observed_year": latest_observed_year,
+                "score": country_score,
+                "status": country_status,
+            }
+        )
+
     details = []
     scores = []
-    for code, name, latest_year, countries in results:
-        # Score based on how recent: 2024=100, 2023=90, 2022=80, etc.
-        year_score = max(0, 100 - (2024 - latest_year) * 10)
-        details.append({
-            "indicator": code,
-            "name": name,
-            "latest_year": latest_year,
-            "countries_with_data": countries,
-            "status": "pass" if latest_year >= 2022 else "warn" if latest_year >= 2020 else "fail",
-        })
-        scores.append(year_score)
-    
-    avg_score = round(sum(scores) / len(scores), 1) if scores else 0
-    return {"score": avg_score, "details": details}
 
+    for group in grouped.values():
+        by_country = group["by_country"]
+        latest_years = [
+            country["latest_year"]
+            for country in by_country
+            if country["latest_year"] is not None
+        ]
+        observed_countries = [
+            country
+            for country in by_country
+            if country["latest_observed_year"] is not None
+        ]
+        observed_years = [
+            country["latest_observed_year"]
+            for country in observed_countries
+        ]
+        observed_lags = [
+            max(
+                0,
+                reference_year - country["latest_observed_year"],
+            )
+            for country in observed_countries
+        ]
+
+        median_lag_years = (
+            median(observed_lags)
+            if observed_lags
+            else None
+        )
+        indicator_score = (
+            round(
+                max(0, 100 - 10 * median_lag_years),
+                1,
+            )
+            if median_lag_years is not None
+            else 0.0
+        )
+        indicator_status = (
+            "fail"
+            if median_lag_years is None
+            else "pass"
+            if median_lag_years <= 1
+            else "warn"
+            if median_lag_years <= 3
+            else "fail"
+        )
+
+        countries_by_status = {
+            "pass": 0,
+            "warn": 0,
+            "fail": 0,
+        }
+        for country in observed_countries:
+            countries_by_status[country["status"]] += 1
+
+        country_count = len(by_country)
+        observed_count = len(observed_countries)
+
+        details.append(
+            {
+                "indicator": group["indicator"],
+                "name": group["name"],
+                "latest_year": (
+                    max(latest_years)
+                    if latest_years
+                    else None
+                ),
+                "countries_with_data": len(latest_years),
+                "latest_observed_year": (
+                    max(observed_years)
+                    if observed_years
+                    else None
+                ),
+                "countries_with_observation": observed_count,
+                "countries_without_observation": (
+                    country_count - observed_count
+                ),
+                "coverage_pct": (
+                    round(
+                        observed_count * 100.0 / country_count,
+                        1,
+                    )
+                    if country_count
+                    else 0.0
+                ),
+                "median_latest_observed_year": (
+                    median(observed_years)
+                    if observed_years
+                    else None
+                ),
+                "median_lag_years": median_lag_years,
+                "countries_by_status": countries_by_status,
+                "by_country": by_country,
+                "score": indicator_score,
+                "status": indicator_status,
+            }
+        )
+        scores.append(indicator_score)
+
+    details.sort(
+        key=lambda item: (
+            item["latest_year"]
+            if item["latest_year"] is not None
+            else -1
+        ),
+        reverse=True,
+    )
+
+    average_score = (
+        round(sum(scores) / len(scores), 1)
+        if scores
+        else 0.0
+    )
+    return {
+        "score": average_score,
+        "reference_year": reference_year,
+        "details": details,
+    }
 
 def _get_imputation_stats(conn: duckdb.DuckDBPyConnection) -> dict:
     """Report how much of the warehouse's non-null data was ML-imputed vs observed."""

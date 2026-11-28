@@ -86,16 +86,22 @@ def run_imputation(method: str = "knn") -> None:
 
 
 def run_projection() -> None:
-    """Forecast the next 5 years per (country, indicator) with ElasticNet."""
+    """Forecast five years per series with rolling-origin model selection."""
     console.print(Panel("\U0001f52e [bold blue]Projections[/] — Forecasting 5 Years Ahead", expand=False))
     results = Projector().run_all()
 
     table = Table(title="Projection Summary")
     table.add_column("Indicator", style="cyan")
     table.add_column("Countries Projected", justify="right", style="green")
-    table.add_column("Skipped (short history)", justify="right", style="dim")
+    table.add_column("Skipped", justify="right", style="dim")
+    table.add_column("Unreliable", justify="right", style="yellow")
     for r in results:
-        table.add_row(r.short_name, str(r.countries_projected), str(r.countries_skipped))
+        table.add_row(
+            r.short_name,
+            str(r.countries_projected),
+            str(r.countries_skipped),
+            str(r.countries_unreliable),
+        )
     console.print(table)
 
     total_projected = sum(r.countries_projected for r in results)

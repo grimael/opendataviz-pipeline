@@ -2,7 +2,7 @@
 interface Props {
   id?: string;
   label: string;
-  icon: string; // IconSprite symbol id, e.g. "ic-coin"
+  icon: string;
   accent?: "economy" | "health" | "education" | "infrastructure" | "none";
   class?: string;
   captionId?: string;
@@ -10,22 +10,33 @@ interface Props {
 }
 const { id, label, icon, accent = "none", class: className = "", captionId, caption } = Astro.props;
 
-const chipBg: Record<string, string> = {
-  economy: "bg-economy-soft text-economy",
-  health: "bg-health-soft text-health",
-  education: "bg-education-soft text-education",
-  infrastructure: "bg-infrastructure-soft text-infrastructure",
-  none: "bg-surface-2 text-muted",
+const accentText: Record<string, string> = {
+  economy: "text-economy",
+  health: "text-health",
+  education: "text-education",
+  infrastructure: "text-infrastructure",
+  none: "text-muted",
+};
+const accentBg: Record<string, string> = {
+  economy: "bg-economy/10",
+  health: "bg-health/10",
+  education: "bg-education/10",
+  infrastructure: "bg-infrastructure/10",
+  none: "bg-surface-2",
 };
 ---
 
-<div class:list={["glass rounded-bento p-4 sm:p-5 flex flex-col gap-3 sm:gap-3.5 min-w-0 transition-all duration-300 ease-[cubic-bezier(0.4,0,0.2,1)] hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(10,22,40,0.14)]", className]}>
-  <span class:list={["w-9 h-9 sm:w-[38px] sm:h-[38px] rounded-xl flex items-center justify-center shrink-0", chipBg[accent]]}>
-    <svg width="18" height="18"><use href={`#${icon}`}/></svg>
-  </span>
-  <div class="min-w-0">
-    <div id={id} class="font-mono text-lg sm:text-2xl font-bold tracking-tight tabular-nums truncate">—</div>
-    <div class="text-[12px] sm:text-[12.5px] text-muted mt-1 leading-snug">{label}</div>
-    {captionId && <div id={captionId} class="text-[11px] font-semibold text-cyan-deep mt-0.5 truncate">{caption}</div>}
+<div class:list={[
+  "group relative rounded-2xl border border-border bg-surface/70 p-4 sm:p-5 min-w-0",
+  "transition-colors duration-300 hover:border-border/90 hover:bg-surface",
+  className,
+]}>
+  <div class="flex items-start justify-between gap-2">
+    <span class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted leading-tight">{label}</span>
+    <span class:list={["w-7 h-7 rounded-lg flex items-center justify-center shrink-0", accentBg[accent], accentText[accent]]}>
+      <svg width="14" height="14"><use href={`#${icon}`}/></svg>
+    </span>
   </div>
+  <div id={id} class="font-display text-[22px] sm:text-[25px] font-bold tracking-tight num leading-tight mt-3 break-words">—</div>
+  {captionId && <div id={captionId} class="text-[10.5px] font-semibold text-cyan-deep mt-1 truncate">{caption}</div>}
 </div>

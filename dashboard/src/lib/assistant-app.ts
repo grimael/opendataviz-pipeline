@@ -25,6 +25,9 @@ const TOOL_LABELS: Record<string, string> = {
   get_country_profile: "Fiche pays",
   compare_countries: "Comparaison de pays",
   get_data_quality: "Qualité des données",
+  latest_indicator: "Dernières valeurs",
+  country_intelligence: "Digital twin",
+  projections: "Projections fiables",
 };
 
 let history: ChatMessage[] = [];
@@ -87,7 +90,7 @@ function appendUserMessage(text: string) {
   emptyEl.classList.add("hidden");
   const el = document.createElement("div");
   el.className = "flex justify-end";
-  el.innerHTML = `<div class="max-w-[85%] sm:max-w-[70%] bg-brand text-white rounded-2xl rounded-br-md px-4 py-2.5 text-sm leading-relaxed">${escapeHtml(text)}</div>`;
+  el.innerHTML = `<div class="max-w-[85%] sm:max-w-[70%] bg-cyan text-[#04121a] rounded-2xl rounded-br-md px-4 py-2.5 text-sm leading-relaxed">${escapeHtml(text)}</div>`;
   messagesEl.appendChild(el);
   scrollToBottom();
 }

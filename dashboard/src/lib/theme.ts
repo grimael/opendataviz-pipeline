@@ -1,9 +1,11 @@
-// Single light theme only — no dark mode toggle. Kept as a no-op module so
-// existing imports don't need to change if theming returns later.
-export function initTheme(): void {}
+// Single terminal-dark theme. Kept as a small module so chart helpers can
+// ask whether the active surface is dark.
+export function initTheme(): void {
+  document.documentElement.classList.add("dark");
+}
 
 export function isDark(): boolean {
-  return false;
+  return true;
 }
 
 export const INLINE_THEME_SCRIPT = "";

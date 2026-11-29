@@ -33,14 +33,14 @@ const ANALYSIS_TYPES = [
             <button
               type="button"
               data-analysis={a.id}
-              class="analysis-btn group flex items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-left transition-colors hover:bg-surface-2 data-[active=true]:bg-brand data-[active=true]:border-brand data-[active=true]:hover:bg-brand"
+              class="analysis-btn group flex items-center gap-3 rounded-xl border border-border px-3 py-2.5 text-left transition-colors hover:bg-surface-2 data-[active=true]:bg-cyan data-[active=true]:border-cyan data-[active=true]:hover:bg-cyan"
             >
-              <span class="w-8 h-8 rounded-lg bg-surface-2 text-brand flex items-center justify-center shrink-0 group-data-[active=true]:bg-white/15 group-data-[active=true]:text-white">
+              <span class="w-8 h-8 rounded-lg bg-surface-2 text-brand flex items-center justify-center shrink-0 group-data-[active=true]:bg-black/15 group-data-[active=true]:text-[#04121a]">
                 <svg width="16" height="16"><use href={`#${a.icon}`}/></svg>
               </span>
               <span class="min-w-0">
-                <span class="block text-[13px] font-bold leading-tight group-data-[active=true]:text-white">{a.label}</span>
-                <span class="block text-[10.5px] text-muted leading-snug mt-0.5 group-data-[active=true]:text-white/70">{a.hint}</span>
+                <span class="block text-[13px] font-bold leading-tight group-data-[active=true]:text-[#04121a]">{a.label}</span>
+                <span class="block text-[10.5px] text-muted leading-snug mt-0.5 group-data-[active=true]:text-[#04121a]/70">{a.hint}</span>
               </span>
             </button>
           ))}
@@ -60,7 +60,7 @@ const ANALYSIS_TYPES = [
             <h2 id="chart-title" class="font-display font-bold text-base sm:text-lg leading-snug"></h2>
             <p id="chart-subtitle" class="text-xs text-muted mt-1"></p>
           </div>
-          <button id="btn-export-png" type="button" class="shrink-0 flex items-center gap-1.5 rounded-xl bg-brand text-white px-3.5 py-2 text-xs font-bold hover:bg-brand-light transition-colors">
+          <button id="btn-export-png" type="button" class="shrink-0 flex items-center gap-1.5 rounded-xl bg-cyan text-[#04121a] px-3.5 py-2 text-xs font-bold hover:bg-brand-light transition-colors">
             <svg width="14" height="14"><use href="#ic-download"/></svg> Exporter PNG
           </button>
         </div>

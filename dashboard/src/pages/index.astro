@@ -12,48 +12,60 @@ import CountrySearch from "../components/CountrySearch.astro";
   eyebrow="Tableau de bord"
   pageTitle="Overview"
 >
-  <CountrySearch />
+  <section class="relative overflow-hidden rounded-3xl border border-border bg-surface/50 px-5 py-7 sm:px-8 sm:py-9 lg:px-10 lg:py-11">
+    <div class="pointer-events-none absolute -right-24 -top-32 h-[420px] w-[420px] rounded-full bg-cyan/10 blur-[110px]"></div>
+    <div class="pointer-events-none absolute -left-16 bottom-0 h-[260px] w-[260px] rounded-full bg-economy/10 blur-[90px]"></div>
+    <div class="pointer-events-none absolute inset-0 grid-fade opacity-[0.35] [mask-image:radial-gradient(ellipse_at_70%_20%,black,transparent_70%)]"></div>
 
-  <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-    <a href="/explorer/" class="group rounded-2xl border border-border bg-surface p-4 flex items-center gap-3 hover:border-cyan/60 hover:shadow-[0_10px_30px_rgba(10,22,40,0.08)] transition-all">
-      <span class="w-10 h-10 rounded-xl bg-education-soft text-education flex items-center justify-center shrink-0">
-        <svg width="18" height="18"><use href="#ic-filter"/></svg>
-      </span>
-      <div class="min-w-0">
-        <div class="text-sm font-bold">Explorer</div>
-        <div class="text-[11px] text-muted">60 indicateurs, 54 pays, filtres croisés</div>
+    <div class="relative grid min-w-0 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+      <div class="min-w-0 lg:col-span-7">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-success/10 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.16em] text-success whitespace-nowrap">
+            <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span> Données live
+          </span>
+          <span class="text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted hidden sm:inline">Africa Intelligence Terminal</span>
+        </div>
+        <h2 class="font-display text-[34px] sm:text-[46px] lg:text-[54px] font-extrabold tracking-[-0.04em] leading-[1.02] mt-4 break-words">
+          L'Afrique en chiffres,<br />
+          <span class="text-gradient">en clair.</span>
+        </h2>
+        <p class="text-[13px] sm:text-sm text-muted leading-relaxed max-w-xl mt-4 break-words">
+          54 pays, 60 indicateurs, deux sources officielles. Des données observées, imputées et projetées — avec la provenance, la couverture et l'incertitude affichées.
+        </p>
+        <div class="mt-6 max-w-xl">
+          <CountrySearch />
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mt-5">
+          <a href="/explorer/" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-cyan/50 hover:text-cyan transition-colors">Explorer les données →</a>
+          <a href="/marketplace/" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-cyan/50 hover:text-cyan transition-colors">API v1 →</a>
+          <a href="/assistant/" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-cyan/50 hover:text-cyan transition-colors">Copilote →</a>
+        </div>
       </div>
-      <span class="ml-auto text-muted group-hover:text-cyan-deep transition-colors">→</span>
-    </a>
-    <a href="/marketplace/" class="group rounded-2xl border border-border bg-surface p-4 flex items-center gap-3 hover:border-cyan/60 hover:shadow-[0_10px_30px_rgba(10,22,40,0.08)] transition-all">
-      <span class="w-10 h-10 rounded-xl bg-economy-soft text-economy flex items-center justify-center shrink-0">
-        <svg width="18" height="18"><use href="#ic-grid"/></svg>
-      </span>
-      <div class="min-w-0">
-        <div class="text-sm font-bold">API Marketplace</div>
-        <div class="text-[11px] text-muted">API v1, paliers et documentation</div>
+
+      <div class="min-w-0 lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 sm:gap-3">
+        <div class="min-w-0 rounded-2xl border border-border bg-canvas/50 px-4 py-3.5 flex lg:items-center justify-between gap-2">
+          <div class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">Pays couverts</div>
+          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink">54</div>
+        </div>
+        <div class="min-w-0 rounded-2xl border border-border bg-canvas/50 px-4 py-3.5 flex lg:items-center justify-between gap-2">
+          <div class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">Indicateurs</div>
+          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink">60</div>
+        </div>
+        <div class="min-w-0 rounded-2xl border border-border bg-canvas/50 px-4 py-3.5 flex lg:items-center justify-between gap-2">
+          <div class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">Sources officielles</div>
+          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink">02</div>
+        </div>
       </div>
-      <span class="ml-auto text-muted group-hover:text-cyan-deep transition-colors">→</span>
-    </a>
-    <a href="/assistant/" class="group rounded-2xl border border-border bg-surface p-4 flex items-center gap-3 hover:border-cyan/60 hover:shadow-[0_10px_30px_rgba(10,22,40,0.08)] transition-all">
-      <span class="w-10 h-10 rounded-xl bg-infrastructure-soft text-infrastructure flex items-center justify-center shrink-0">
-        <svg width="18" height="18"><use href="#ic-spark"/></svg>
-      </span>
-      <div class="min-w-0">
-        <div class="text-sm font-bold">Copilote</div>
-        <div class="text-[11px] text-muted">Questions en langage naturel, sourcées</div>
-      </div>
-      <span class="ml-auto text-muted group-hover:text-cyan-deep transition-colors">→</span>
-    </a>
+    </div>
   </section>
 
-  <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
-    <KpiTile id="kpi-gdp" label="PIB total Afrique" icon="ic-coin" accent="economy" />
-    <KpiTile id="kpi-population" label="Population totale" icon="ic-users" accent="economy" />
-    <KpiTile id="kpi-growth" label="Croissance PIB moy." icon="ic-trend" accent="economy" />
-    <KpiTile id="kpi-life" label="Espérance de vie moy." icon="ic-pulse" accent="health" />
-    <KpiTile id="kpi-literacy" label="Alphabétisation moy." icon="ic-cap" accent="education" />
-    <KpiTile id="kpi-internet" label="Accès à internet moy." icon="ic-node" accent="infrastructure" />
+  <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+    <KpiTile id="kpi-gdp" label="PIB Afrique" icon="ic-coin" accent="economy" />
+    <KpiTile id="kpi-population" label="Population" icon="ic-users" accent="economy" />
+    <KpiTile id="kpi-growth" label="Croissance moy." icon="ic-trend" accent="economy" />
+    <KpiTile id="kpi-life" label="Espérance de vie" icon="ic-pulse" accent="health" />
+    <KpiTile id="kpi-literacy" label="Alphabétisation" icon="ic-cap" accent="education" />
+    <KpiTile id="kpi-internet" label="Accès internet" icon="ic-node" accent="infrastructure" />
   </section>
 
   <section class="grid grid-cols-1 lg:grid-cols-4 gap-4">

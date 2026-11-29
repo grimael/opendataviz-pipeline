@@ -4,150 +4,114 @@ interface Props {
 }
 const { active } = Astro.props;
 
-const navItems = [
-  { key: "home", href: "/", label: "Vue d'ensemble", icon: "ic-compass" },
-  { key: "explorer", href: "/explorer/", label: "Explorer", icon: "ic-filter" },
-  { key: "marketplace", href: "/marketplace/", label: "API Marketplace", icon: "ic-grid" },
+const primary = [
+  { key: "home", href: "/", label: "Overview", hint: "Le pouls du continent", icon: "ic-compass" },
+  { key: "explorer", href: "/explorer/", label: "Explorer", hint: "60 indicateurs", icon: "ic-filter" },
+  { key: "marketplace", href: "/marketplace/", label: "API", hint: "Données pour vos produits", icon: "ic-grid" },
+];
+
+const tools = [
+  { key: "assistant", href: "/assistant/", label: "Copilote", icon: "ic-spark" },
+  { key: "statistics", href: "/statistiques/", label: "Statistiques", icon: "ic-bars" },
+  { key: "data", href: "/data/", label: "Données", icon: "ic-download" },
+  { key: "resources", href: "/resources/", label: "Méthodologie", icon: "ic-filter" },
 ];
 ---
 
-<div id="sidebar-backdrop" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden"></div>
+<div id="sidebar-backdrop" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-30 hidden lg:hidden"></div>
 
 <aside
   id="app-sidebar"
-  class="fixed inset-y-0 left-0 z-40 w-[264px] flex-none bg-surface border-r border-border text-ink flex flex-col overflow-hidden -translate-x-full transition-transform duration-300 ease-in-out lg:translate-x-0"
+  class="fixed inset-y-0 left-0 z-40 w-[248px] flex-none border-r border-border bg-[#070f1a]/95 backdrop-blur-xl text-ink flex flex-col overflow-hidden -translate-x-full transition-transform duration-300 ease-in-out lg:translate-x-0"
 >
-  <div class="flex items-center justify-between gap-3 px-6 py-7 border-b border-border">
-    <a href="/" class="flex items-center gap-3 min-w-0">
-      <svg width="38" height="38" class="shrink-0"><use href="#ic-logo"/></svg>
-      <div class="leading-tight min-w-0">
-        <div class="font-display font-extrabold text-[17px] tracking-tight">
-          <span class="text-brand">Open</span><span class="text-cyan">Data</span><span class="text-brand">Viz</span>
-        </div>
-        <div class="text-[10px] text-muted tracking-wide uppercase truncate mt-0.5">Observatoire des données</div>
-      </div>
+  <div class="flex items-center justify-between gap-3 px-5 h-[68px] border-b border-border/80">
+    <a href="/" class="flex items-center gap-2.5 min-w-0 group">
+      <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-cyan to-brand flex items-center justify-center shadow-[0_0_24px_rgba(34,211,238,0.35)]">
+        <svg width="18" height="18"><use href="#ic-logo"/></svg>
+      </span>
+      <span class="leading-none min-w-0">
+        <span class="block font-display font-extrabold text-[15px] tracking-tight">
+          <span class="text-ink">Open</span><span class="text-cyan">Data</span><span class="text-ink">Viz</span>
+        </span>
+        <span class="block text-[9px] text-muted tracking-[0.16em] uppercase mt-1">Africa Intelligence</span>
+      </span>
     </a>
     <button id="sidebar-close" class="lg:hidden shrink-0 w-8 h-8 rounded-lg hover:bg-surface-2 flex items-center justify-center text-muted" aria-label="Fermer le menu">
       <svg width="18" height="18"><use href="#ic-close"/></svg>
     </button>
   </div>
 
-  <nav class="px-4 py-5 flex flex-col gap-1 overflow-y-auto">
-    <div class="px-2.5 pb-1.5 text-[11px] font-bold tracking-wider uppercase text-muted">Général</div>
-    {navItems.map((item) => (
+  <nav class="px-3 py-4 flex flex-col gap-0.5 overflow-y-auto">
+    <div class="px-2.5 pb-2 pt-1 text-[9.5px] font-bold tracking-[0.18em] uppercase text-muted/70">Intelligence</div>
+    {primary.map((item) => (
       <a
         href={item.href}
+        aria-current={active === item.key ? "page" : undefined}
         class:list={[
-          "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300",
+          "group relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-semibold transition-all duration-200",
           active === item.key
-            ? "bg-cyan/10 text-brand shadow-[inset_2px_0_0_0_var(--color-cyan)]"
-            : "text-brand-light hover:bg-surface-2",
+            ? "bg-cyan/[0.08] text-ink"
+            : "text-muted hover:text-ink hover:bg-surface-2/70",
         ]}
       >
-        <span
-          class="w-[19px] h-[19px] inline-flex items-center justify-center shrink-0"
-          style={active === item.key ? "color:#0077BE" : "color:#00A85C"}
-        >
-          <svg width="19" height="19"><use href={`#${item.icon}`}/></svg>
+        {active === item.key && <span class="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[2px] rounded-full bg-cyan shadow-[0_0_10px_rgba(34,211,238,0.8)]"></span>}
+        <span class:list={["w-[18px] h-[18px] inline-flex items-center justify-center shrink-0", active === item.key ? "text-cyan" : "text-muted group-hover:text-brand-light"]}>
+          <svg width="18" height="18"><use href={`#${item.icon}`}/></svg>
+        </span>
+        <span class="min-w-0">
+          <span class="block leading-tight">{item.label}</span>
+          <span class="block text-[10px] font-medium text-muted/70 mt-0.5 leading-tight">{item.hint}</span>
+        </span>
+      </a>
+    ))}
+
+    <div class="px-2.5 pt-6 pb-2 text-[9.5px] font-bold tracking-[0.18em] uppercase text-muted/70">Outils</div>
+    {tools.map((item) => (
+      <a
+        href={item.href}
+        aria-current={active === item.key ? "page" : undefined}
+        class:list={[
+          "flex items-center gap-3 px-3 py-2 rounded-lg text-[12.5px] font-semibold transition-colors duration-200",
+          active === item.key ? "bg-surface-2 text-ink" : "text-muted hover:text-ink hover:bg-surface-2/70",
+        ]}
+      >
+        <span class:list={["w-[16px] h-[16px] inline-flex items-center justify-center shrink-0", active === item.key ? "text-cyan" : "text-muted"]}>
+          <svg width="16" height="16"><use href={`#${item.icon}`}/></svg>
         </span>
         {item.label}
       </a>
     ))}
 
-    <div class="px-2.5 pt-5 pb-1.5 text-[11px] font-bold tracking-wider uppercase text-muted">Outils</div>
-    <a
-      href="/assistant/"
-      class:list={[
-        "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300",
-        active === "assistant"
-          ? "bg-cyan/10 text-brand shadow-[inset_2px_0_0_0_var(--color-cyan)]"
-          : "text-brand-light hover:bg-surface-2",
-      ]}
-    >
-      <span class="w-[19px] h-[19px] inline-flex items-center justify-center shrink-0" style="color:#00D4FF">
-        <svg width="19" height="19"><use href="#ic-spark"/></svg>
-      </span>
-      Copilote
-    </a>
-    <a
-      href="/statistiques/"
-      class:list={[
-        "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300",
-        active === "statistics"
-          ? "bg-cyan/10 text-brand shadow-[inset_2px_0_0_0_var(--color-cyan)]"
-          : "text-brand-light hover:bg-surface-2",
-      ]}
-    >
-      <span class="w-[19px] h-[19px] inline-flex items-center justify-center shrink-0" style={active === "statistics" ? "color:#0077BE" : "color:#00A85C"}>
-        <svg width="19" height="19"><use href="#ic-bars"/></svg>
-      </span>
-      Statistiques Avancées
-    </a>
-
-    <div class="px-2.5 pt-5 pb-1.5 text-[11px] font-bold tracking-wider uppercase text-muted">Ressources</div>
-    <a
-      href="/data/"
-      class:list={[
-        "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300",
-        active === "data"
-          ? "bg-cyan/10 text-brand shadow-[inset_2px_0_0_0_var(--color-cyan)]"
-          : "text-brand-light hover:bg-surface-2",
-      ]}
-    >
-      <span class="w-[19px] h-[19px] inline-flex items-center justify-center shrink-0" style={active === "data" ? "color:#0077BE" : "color:#FF6B35"}>
-        <svg width="19" height="19"><use href="#ic-download"/></svg>
-      </span>
-      Données
-    </a>
-    <a
-      href="/resources/"
-      class:list={[
-        "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-300",
-        active === "resources"
-          ? "bg-cyan/10 text-brand shadow-[inset_2px_0_0_0_var(--color-cyan)]"
-          : "text-brand-light hover:bg-surface-2",
-      ]}
-    >
-      <span class="w-[19px] h-[19px] inline-flex items-center justify-center shrink-0" style={active === "resources" ? "color:#0077BE" : "color:#1A3A5C"}>
-        <svg width="19" height="19"><use href="#ic-filter"/></svg>
-      </span>
-      Ressources
+    <a href="/marketplace/" class="group mt-4 rounded-xl border border-border bg-surface-2/40 p-3 hover:border-cyan/40 hover:bg-surface-2/70 transition-colors">
+      <div class="flex items-center justify-between">
+        <span class="text-[9px] font-bold uppercase tracking-[0.16em] text-cyan">API v1</span>
+        <svg width="12" height="12" class="text-muted group-hover:text-cyan transition-colors"><use href="#ic-arrow-right"/></svg>
+      </div>
+      <div class="text-[11.5px] font-semibold text-ink mt-1">Documentation ouverte</div>
+      <div class="text-[9.5px] text-muted mt-0.5">Swagger · JSON · sandbox</div>
     </a>
   </nav>
 
-  <div class="mt-auto p-4 relative z-10">
-    <div class="bg-surface-2 border border-border rounded-2xl p-4">
+  <div class="mt-auto p-3 border-t border-border/70">
+    <div class="rounded-xl border border-border bg-surface-2/60 p-3.5">
       <div class="flex items-center justify-between">
-        <span class="text-xs text-muted font-semibold">Qualité des données</span>
-        <span class="w-1.5 h-1.5 rounded-full bg-[#00E676]"></span>
+        <span class="text-[9.5px] font-bold uppercase tracking-[0.16em] text-muted">Qualité données</span>
+        <span class="flex items-center gap-1 text-[9px] font-bold text-success">
+          <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span> LIVE
+        </span>
       </div>
-      <div class="font-mono text-[26px] font-bold text-brand mt-1 tabular-nums">
-        <span id="sidebar-quality-score">—</span><span class="text-sm text-muted font-semibold"> /100</span>
+      <div class="flex items-end gap-1.5 mt-2">
+        <span id="sidebar-quality-score" class="font-display text-2xl font-extrabold num leading-none">—</span>
+        <span class="text-[10px] text-muted pb-0.5">/100</span>
       </div>
-      <div class="h-[5px] rounded-full bg-border mt-2.5 overflow-hidden">
-        <div id="sidebar-quality-bar" class="h-full rounded-full" style="width:0%; background:linear-gradient(90deg,#00D4FF,#00E676)"></div>
+      <div class="h-1 rounded-full bg-border mt-2.5 overflow-hidden">
+        <div id="sidebar-quality-bar" class="h-full bg-gradient-to-r from-cyan to-success transition-all duration-700" style="width:0%"></div>
       </div>
+      <div class="text-[9.5px] text-muted/80 mt-2">54 pays · 60 indicateurs · sources vérifiées</div>
+    </div>
+    <div class="flex items-center justify-between px-1.5 mt-3 text-[10px] text-muted">
+      <a href="https://github.com/grimael/opendataviz-pipeline" target="_blank" rel="noopener" class="hover:text-cyan transition-colors">GitHub</a>
+      <span class="text-muted/50">v1.0 · bêta</span>
     </div>
   </div>
-
-  <svg class="absolute left-0 right-0 bottom-0 w-[264px] h-[150px] pointer-events-none -z-10" aria-hidden="true"><rect width="264" height="150" fill="url(#pat-geo-light)"/></svg>
 </aside>
-
-<script>
-  const sidebar = document.getElementById("app-sidebar");
-  const backdrop = document.getElementById("sidebar-backdrop");
-  const closeBtn = document.getElementById("sidebar-close");
-  const openBtn = document.getElementById("sidebar-open");
-
-  function openSidebar() {
-    sidebar?.classList.remove("-translate-x-full");
-    backdrop?.classList.remove("hidden");
-  }
-  function closeSidebar() {
-    sidebar?.classList.add("-translate-x-full");
-    backdrop?.classList.add("hidden");
-  }
-  openBtn?.addEventListener("click", openSidebar);
-  closeBtn?.addEventListener("click", closeSidebar);
-  backdrop?.addEventListener("click", closeSidebar);
-</script>

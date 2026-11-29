@@ -386,8 +386,8 @@ function renderFilterControls() {
 function paintRankOrderButtons() {
   document.querySelectorAll<HTMLButtonElement>(".rank-order-btn").forEach((btn) => {
     const active = btn.dataset.order === state.rankOrder;
-    btn.classList.toggle("bg-brand", active);
-    btn.classList.toggle("text-white", active);
+    btn.classList.toggle("bg-cyan", active);
+    btn.classList.toggle("text-[#04121a]", active);
     btn.classList.toggle("text-muted", !active);
   });
 }
@@ -414,8 +414,8 @@ function renderChartTypePicker() {
 function paintChartTypePicker() {
   document.querySelectorAll<HTMLButtonElement>("#chart-type-picker [data-chart-type]").forEach((btn) => {
     const active = btn.dataset.chartType === state.chartType;
-    btn.classList.toggle("bg-brand", active);
-    btn.classList.toggle("text-white", active);
+    btn.classList.toggle("bg-cyan", active);
+    btn.classList.toggle("text-[#04121a]", active);
     btn.classList.toggle("border-brand", active);
     btn.classList.toggle("text-muted", !active);
   });

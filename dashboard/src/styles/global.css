@@ -1,68 +1,130 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Sora", "Manrope", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  /* Neutrals */
-  --color-canvas: #f4f7fc;
-  --color-surface: #ffffff;
-  --color-surface-2: #eef3fa;
-  --color-border: #dbe4f0;
-  --color-ink: #0a1628;
-  --color-muted: #5a6c7d;
+  /* Deep terminal neutrals */
+  --color-canvas: #050a12;
+  --color-surface: #0a1421;
+  --color-surface-2: #101e2e;
+  --color-border: #1c2e44;
+  --color-ink: #e9f2ff;
+  --color-muted: #89a0b9;
 
-  /* Brand — OpenDataViz identity */
-  --color-brand: #0a1628; /* primary: headers, nav, text */
-  --color-brand-light: #1a3a5c; /* secondary: secondary surfaces */
-  --color-brand-soft: #e3f8ff;
-  --color-cyan: #00d4ff; /* accent 1: links, buttons, highlights */
-  --color-cyan-deep: #0077be; /* gradient stop / deep accent */
-  --color-orange: #ff6b35; /* accent 2: secondary CTAs */
-  --color-orange-soft: #ffe9df;
+  /* Identity: signal blue + terminal cyan + amber alert */
+  --color-brand: #0ea5e9;
+  --color-brand-light: #7dd3fc;
+  --color-brand-soft: #0b2b3d;
+  --color-cyan: #22d3ee;
+  --color-cyan-deep: #0891b2;
+  --color-cyan-soft: #a5f3fc;
+  --color-orange: #ff8a4c;
+  --color-orange-soft: #3a2418;
+  --color-gold: #f5b84b;
 
-  --color-success: #00e676;
-  --color-success-soft: #dcfced;
-  --color-warning: #ffab00;
-  --color-warning-soft: #fff3dc;
-  --color-error: #ff1744;
-  --color-error-soft: #ffe1e7;
+  --color-success: #34d399;
+  --color-success-soft: #0e2e24;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #33280d;
+  --color-error: #fb7185;
+  --color-error-soft: #3a1520;
 
-  /* Per-pole accents — drawn strictly from the palette above */
-  --color-economy: #ff6b35;
-  --color-economy-soft: #ffe9df;
-  --color-health: #1a3a5c;
-  --color-health-soft: #e2ebf3;
-  --color-education: #00d4ff;
-  --color-education-soft: #dff8ff;
-  --color-infrastructure: #0077be;
-  --color-infrastructure-soft: #dfeeff;
+  /* Data poles */
+  --color-economy: #f5b84b;
+  --color-economy-soft: #33270f;
+  --color-health: #fb7185;
+  --color-health-soft: #3a1822;
+  --color-education: #22d3ee;
+  --color-education-soft: #0b2e38;
+  --color-infrastructure: #818cf8;
+  --color-infrastructure-soft: #1b2145;
 
   --radius-bento: 1rem;
 }
 
 @layer base {
   html {
-    color-scheme: light;
+    color-scheme: dark;
+  }
+  main,
+  main > section,
+  main > div {
+    min-width: 0;
+    max-width: 100%;
+  }
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
   }
   body {
-    background: var(--color-canvas);
+    background:
+      radial-gradient(1100px 560px at 82% -12%, rgba(34, 211, 238, 0.10), transparent 62%),
+      radial-gradient(900px 520px at -8% 108%, rgba(245, 184, 75, 0.07), transparent 62%),
+      var(--color-canvas);
     color: var(--color-ink);
+    font-feature-settings: "ss01" 1, "cv11" 1;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(233, 242, 255, 0.028) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(233, 242, 255, 0.028) 1px, transparent 1px);
+    background-size: 52px 52px;
+    mask-image: radial-gradient(ellipse at 50% 0%, black 20%, transparent 78%);
+  }
+  ::selection {
+    background: rgba(34, 211, 238, 0.28);
+    color: #f4fbff;
   }
   * {
-    scrollbar-color: var(--color-border) transparent;
+    scrollbar-color: #24384f transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-cyan);
+    outline-offset: 2px;
   }
 }
 
 @layer utilities {
-  /* Glassmorphism surface for cards and containers */
   .glass {
-    background: rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    box-shadow: 0 8px 32px rgba(10, 22, 40, 0.08);
+    background: linear-gradient(180deg, rgba(16, 30, 46, 0.92), rgba(10, 20, 33, 0.94));
+    border: 1px solid var(--color-border);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.04),
+      0 24px 60px rgba(0, 0, 0, 0.32);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .panel {
+    background: linear-gradient(180deg, var(--color-surface), #08111c);
+    border: 1px solid var(--color-border);
+  }
+
+  .text-gradient {
+    background: linear-gradient(92deg, #f4fbff 8%, #7dd3fc 52%, #f5b84b 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .grid-fade {
+    background-image:
+      linear-gradient(rgba(233, 242, 255, 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(233, 242, 255, 0.035) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
   }
 
   @keyframes shimmer {
@@ -74,8 +136,22 @@
     }
   }
   .skeleton {
-    background: linear-gradient(90deg, var(--color-surface-2) 0%, #ffffff 50%, var(--color-surface-2) 100%);
+    background: linear-gradient(90deg, #0f1d2d 0%, #17293d 50%, #0f1d2d 100%);
     background-size: 800px 100%;
     animation: shimmer 1.6s ease-in-out infinite;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .rise {
+    animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }

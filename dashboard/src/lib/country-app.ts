@@ -2,7 +2,7 @@ import Chart from "chart.js/auto";
 
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
-import { COLORS, textColor, gridColor } from "./chartTheme";
+import { COLORS, textColor, gridColor, compactNumber } from "./chartTheme";
 import { API_BASE_URL } from "./config";
 import type { DashboardData, ProjectionPoint, TrendPoint } from "./types";
 
@@ -165,6 +165,13 @@ const ACCENT_CLASSES: Record<string, string> = {
   infrastructure: "bg-infrastructure-soft text-infrastructure",
 };
 
+const ACCENT_TEXT: Record<string, string> = {
+  economy: "text-economy",
+  health: "text-health",
+  education: "text-education",
+  infrastructure: "text-infrastructure",
+};
+
 const KEY_ACCENT: Record<string, string> = {
   economic: "economy",
   social: "health",
@@ -269,19 +276,17 @@ function renderScores() {
 
   container.innerHTML = cards
     .map(({ label, accent, score, coverage }) => {
-      const accentClass = ACCENT_CLASSES[accent] || "bg-surface-2 text-muted";
+      const accentText = ACCENT_TEXT[accent] || "text-muted";
       const value = score === null ? "—" : `${Math.round(score)}`;
       const band = score === null ? "N/A" : scoreBand(score);
       const partial = coverage < 0.5 ? " · partiel" : "";
-      return `<div class="rounded-2xl bg-surface-2 p-3">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-bold uppercase tracking-wide ${accentClass} px-2 py-0.5 rounded-full">${label}</span>
-          <span class="font-display text-xl font-extrabold tabular-nums">${value}<span class="text-xs text-muted">/100</span></span>
+      return `<div class="min-w-0 rounded-xl border border-border/70 bg-canvas/40 p-3">
+        <div class="text-[9px] font-bold uppercase tracking-[0.12em] ${accentText} truncate">${label}</div>
+        <div class="flex items-baseline gap-1 mt-2">
+          <span class="font-display text-[26px] font-extrabold num leading-none">${value}</span>
+          <span class="text-[9px] text-muted">/100</span>
         </div>
-        <div class="mt-2 flex items-center justify-between text-[11px] text-muted">
-          <span>Note ${band}</span>
-          <span>${Math.round(coverage * 100)} % observé${partial}</span>
-        </div>
+        <div class="mt-1.5 text-[9.5px] text-muted truncate">Note ${band} · ${Math.round(coverage * 100)} % obs.${partial}</div>
       </div>`;
     })
     .join("");
@@ -350,17 +355,17 @@ function renderSummary() {
 
   let flagsText: string[];
   if (API) {
-    const rank = API.ranks.find((r) => r.indicator === "gdp_per_capita_ppp");
+    const rank = API.ranks.find((r) => r.indicator === "gdp");
     flagsText = [
-      `Rang PIB/habitant : ${rank?.continent_rank ?? "—"} / 54`,
+      `Rang PIB : ${rank?.continent_rank ?? "—"} / 54`,
       `Rang régional : ${rank?.region_rank ?? "—"} / ${rank?.region_size ?? "—"}`,
       `Couverture : ${API.coverage.observed_pct} %`,
     ];
   } else {
-    const rank = regionalRankFor("gdp_per_capita_ppp");
+    const rank = regionalRankFor("gdp");
     const scores = computeScores();
     flagsText = [
-      `Rang PIB/habitant : ${rank.continent} / 54`,
+      `Rang PIB : ${rank.continent} / 54`,
       `Rang régional : ${rank.region} / ${rank.regionSize}`,
       `Couverture : ${Math.round(
         (scores.reduce((sum, s) => sum + s.coverage, 0) / Math.max(scores.length, 1)) * 100
@@ -456,15 +461,19 @@ function renderChart(short: string) {
         x: {
           type: "linear",
           title: { display: true, text: "Année", color: textColor() },
-          ticks: { color: textColor(), maxRotation: 0, autoSkip: true },
+          ticks: { color: textColor(), maxRotation: 0, autoSkip: true, font: { size: 10 } },
           grid: { color: gridColor() },
         },
         y: {
-          ticks: { color: textColor() },
+          ticks: { color: textColor(), font: { size: 10 }, callback: (v: any) => compactNumber(Number(v)) },
           grid: { color: gridColor() },
+          border: { display: false },
         },
       },
-      plugins: { legend: { labels: { color: textColor() } } },
+      plugins: {
+        legend: { labels: { color: textColor(), font: { size: 10.5 }, boxWidth: 10, usePointStyle: true } },
+        tooltip: { backgroundColor: "#0a1421", borderColor: "#1c2e44", borderWidth: 1 },
+      },
     } as any,
   });
 

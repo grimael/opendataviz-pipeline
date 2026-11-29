@@ -10,33 +10,32 @@ const countries = Object.entries(profiles)
   .sort((a, b) => a.name.localeCompare(b.name));
 ---
 
-<form id="country-search-form" class="relative rounded-2xl border border-border bg-surface p-3 sm:p-4 shadow-[0_8px_30px_rgba(10,22,40,0.06)]">
+<form id="country-search-form" class="relative">
   <label for="country-search-input" class="sr-only">Rechercher un pays</label>
-  <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-    <span class="hidden sm:flex w-10 h-10 rounded-xl bg-brand/10 text-brand items-center justify-center shrink-0">
-      <svg width="18" height="18"><use href="#ic-search"/></svg>
+  <div class="flex items-center gap-1.5 rounded-xl border border-border bg-canvas/70 p-1.5 backdrop-blur transition-colors focus-within:border-cyan/60">
+    <span class="w-9 h-9 rounded-lg bg-surface-2 text-cyan flex items-center justify-center shrink-0">
+      <svg width="16" height="16"><use href="#ic-search"/></svg>
     </span>
-    <div class="flex-1 min-w-0">
-      <input
-        id="country-search-input"
-        list="country-search-options"
-        autocomplete="off"
-        placeholder="Rechercher un pays : Kenya, Sénégal, Égypte…"
-        class="w-full rounded-xl border border-border bg-surface-2 px-4 py-3 text-sm outline-none focus:border-brand-light transition-colors"
-      />
-      <datalist id="country-search-options">
-        {countries.map((country) => (
-          <option value={`${country.name} — ${country.iso3}`}></option>
-        ))}
-      </datalist>
-    </div>
-    <button type="submit" class="rounded-xl bg-brand text-white px-4 py-3 text-sm font-semibold hover:bg-brand/90 transition-colors shrink-0">
-      Ouvrir la fiche pays →
+    <input
+      id="country-search-input"
+      list="country-search-options"
+      autocomplete="off"
+      placeholder="Rechercher un pays : Kenya, Sénégal, Égypte…"
+      class="flex-1 min-w-0 bg-transparent px-1.5 py-2 text-[13px] outline-none placeholder:text-muted/70"
+    />
+    <datalist id="country-search-options">
+      {countries.map((country) => (
+        <option value={`${country.name} — ${country.iso3}`}></option>
+      ))}
+    </datalist>
+    <button type="submit" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3.5 py-2 text-[11.5px] font-extrabold text-[#04121a] hover:bg-cyan-soft transition-colors shrink-0">
+      Ouvrir
+      <svg width="12" height="12"><use href="#ic-arrow-right"/></svg>
+    </button>
+    <button type="submit" class="sm:hidden w-9 h-9 rounded-lg bg-cyan text-[#04121a] flex items-center justify-center shrink-0" aria-label="Ouvrir la fiche pays">
+      <svg width="14" height="14"><use href="#ic-arrow-right"/></svg>
     </button>
   </div>
-  <p class="text-[11px] text-muted mt-2 sm:ml-[52px]">
-    54 fiches Country Intelligence : scores, trajectoire, projections fiables et comparaison régionale.
-  </p>
 </form>
 
 <script>

@@ -2,7 +2,7 @@ import Chart from "chart.js/auto";
 
 import { loadDashboardData } from "./data";
 import { downloadCSV, formatValue } from "./format";
-import { COLORS, textColor, gridColor } from "./chartTheme";
+import { COLORS, textColor, gridColor, compactNumber } from "./chartTheme";
 import { POLE_META, POLES } from "./types";
 import type { DashboardData, IndicatorMeta, Pole } from "./types";
 
@@ -150,10 +150,21 @@ function renderChart(data: ExplorerRow[]) {
       responsive: true,
       maintainAspectRatio: false,
       scales: {
-        x: { ticks: { color: textColor() }, grid: { color: gridColor() } },
-        y: { ticks: { color: textColor(), font: { size: 11 } }, grid: { display: false } },
+        x: {
+          ticks: { color: textColor(), font: { size: 10 }, callback: (v: any) => compactNumber(Number(v)) },
+          grid: { color: gridColor() },
+          border: { display: false },
+        },
+        y: {
+          ticks: { color: textColor(), font: { size: 10.5 } },
+          grid: { display: false },
+          border: { display: false },
+        },
       },
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: "#0a1421", borderColor: "#1c2e44", borderWidth: 1 },
+      },
       onClick: (_: any, elements: any) => {
         const index = elements[0]?.index;
         if (index != null) window.location.href = `/country/${top[index].iso3}/`;

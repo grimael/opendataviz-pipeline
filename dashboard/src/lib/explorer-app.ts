@@ -1,4 +1,6 @@
 import Chart from "chart.js/auto";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 
 import { loadDashboardData } from "./data";
 import { downloadCSV, formatValue } from "./format";
@@ -8,6 +10,9 @@ import type { DashboardData, IndicatorMeta, Pole } from "./types";
 
 let DATA: DashboardData;
 let chart: Chart | null = null;
+let countryMap: L.Map | null = null;
+let currentMarker: L.CircleMarker | null = null;
+let selectedIso3: string | null = null;
 
 interface ExplorerRow {
   iso3: string;
@@ -155,7 +160,14 @@ function renderChart(data: ExplorerRow[]) {
         indexAxis: "y", responsive: true, maintainAspectRatio: false,
         scales: { x: axisX, y: axisY },
         plugins: { legend: { display: false }, tooltip: baseTooltip },
-        onClick: (_: any, elements: any) => { const i = elements[0]?.index; if (i != null) window.location.href = `/country/${top[i].iso3}/`; },
+        onClick: (_: any, elements: any) => {
+          const i = elements[0]?.index;
+          if (i != null && top[i]) {
+            updateCountryMap(top[i].iso3);
+            const card = document.getElementById("exp-country-map");
+            if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        },
       },
     });
   } else if (state.mode === "distribution") {
@@ -225,6 +237,69 @@ function renderChart(data: ExplorerRow[]) {
   }
 }
 
+function initCountryMap() {
+  const container = document.getElementById("exp-country-map");
+  if (!container || countryMap) return;
+
+  countryMap = L.map("exp-country-map", {
+    zoomControl: false,
+    attributionControl: false,
+    scrollWheelZoom: false,
+  }).setView([2, 18], 2.8);
+
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 9,
+  }).addTo(countryMap);
+
+  L.control.zoom({ position: "topright" }).addTo(countryMap);
+}
+
+function updateCountryMap(iso3: string | null) {
+  if (!countryMap) initCountryMap();
+  if (!countryMap) return;
+
+  const overlayName = document.getElementById("exp-map-country-name");
+  const overlayVal = document.getElementById("exp-map-country-val");
+  const badge = document.getElementById("exp-selected-badge");
+
+  if (!iso3) {
+    countryMap.setView([2, 18], 2.8);
+    if (currentMarker) {
+      currentMarker.remove();
+      currentMarker = null;
+    }
+    if (overlayName) overlayName.textContent = "Vue Afrique (Sélectionnez un pays)";
+    if (overlayVal) overlayVal.textContent = "";
+    if (badge) badge.textContent = "Vue d'ensemble";
+    return;
+  }
+
+  const profile = DATA.profiles[iso3];
+  if (!profile || profile.lat == null || profile.lng == null) return;
+
+  selectedIso3 = iso3;
+  const point = (profile.trends[state.indicator] || []).find((t) => t.year === state.year);
+  const formattedVal = point && point.value != null ? formatValue(point.value, state.indicator) : "N/D";
+
+  if (overlayName) overlayName.textContent = `${profile.name} (${iso3})`;
+  if (overlayVal) overlayVal.textContent = formattedVal;
+  if (badge) badge.textContent = profile.name;
+
+  if (currentMarker) currentMarker.remove();
+
+  currentMarker = L.circleMarker([profile.lat, profile.lng], {
+    radius: 10,
+    fillColor: "#2563eb",
+    color: "#ffffff",
+    weight: 3,
+    opacity: 1,
+    fillOpacity: 0.9,
+  }).addTo(countryMap);
+
+  currentMarker.bindPopup(`<strong>${profile.name}</strong><br/>${formattedVal}`).openPopup();
+  countryMap.setView([profile.lat, profile.lng], 5, { animate: true });
+}
+
 function renderHighlights(data: ExplorerRow[]) {
   const el = document.getElementById("exp-highlights");
   if (!el) return;
@@ -242,7 +317,14 @@ function renderHighlights(data: ExplorerRow[]) {
   el.innerHTML = list("Top 3", top, "text-cyan") + list("À surveiller", bottom, "text-economy") +
     `<p class="text-[9.5px] text-muted">${meta?.name || state.indicator} · ${state.year}</p>`;
   el.querySelectorAll<HTMLButtonElement>("button[data-iso3]").forEach((btn) => {
-    btn.addEventListener("click", () => { window.location.href = `/country/${btn.dataset.iso3}/`; });
+    btn.addEventListener("click", () => {
+      const iso3 = btn.dataset.iso3;
+      if (iso3) {
+        updateCountryMap(iso3);
+        const card = document.getElementById("exp-country-map");
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
   });
 }
 
@@ -264,7 +346,14 @@ function renderCountryGrid(data: ExplorerRow[]) {
     </button>`)
     .join("");
   el.querySelectorAll<HTMLButtonElement>("button[data-iso3]").forEach((btn) => {
-    btn.addEventListener("click", () => { window.location.href = `/country/${btn.dataset.iso3}/`; });
+    btn.addEventListener("click", () => {
+      const iso3 = btn.dataset.iso3;
+      if (iso3) {
+        updateCountryMap(iso3);
+        const card = document.getElementById("exp-country-map");
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
   });
 }
 
@@ -345,7 +434,10 @@ async function main() {
   fillIndicatorSelect();
   fillRegionIncomeSelects();
   bind();
+  initCountryMap();
   render();
+  const firstCountry = rows()[0]?.iso3 || "NGA";
+  updateCountryMap(firstCountry);
 }
 
 main();

@@ -72,14 +72,27 @@ import BentoCard from "../components/BentoCard.astro";
     </div>
 
     <div class="flex flex-col gap-4 min-w-0">
-      <div class="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-        <h3 class="font-display text-[13.5px] font-semibold">Lecture</h3>
-        <p id="exp-note" class="text-[12px] leading-relaxed text-muted mt-2"></p>
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs overflow-hidden flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-bold text-[14px] text-slate-800">Lecture rapide & Localisation</h3>
+          <span id="exp-selected-badge" class="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">Vue d'ensemble</span>
+        </div>
+        
+        <!-- Carte géographique dynamique du pays sélectionné -->
+        <div class="relative w-full h-[180px] rounded-xl overflow-hidden border border-slate-200/80 bg-slate-50 my-2 shadow-inner">
+          <div id="exp-country-map" class="w-full h-full"></div>
+          <div id="exp-map-overlay" class="absolute bottom-2 left-2 right-2 bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-lg border border-slate-200/80 text-[11px] font-semibold text-slate-700 flex items-center justify-between shadow-xs z-[1000]">
+            <span id="exp-map-country-name">Sélectionnez un pays</span>
+            <span id="exp-map-country-val" class="font-bold text-blue-600"></span>
+          </div>
+        </div>
+
+        <p id="exp-note" class="text-[12px] leading-relaxed text-slate-500 mt-2"></p>
       </div>
-      <div class="rounded-2xl border border-border bg-surface p-4 sm:p-5 flex-1">
+      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 flex-1 shadow-xs">
         <div class="flex items-center justify-between">
-          <h3 class="font-display text-[13.5px] font-semibold">Extrêmes</h3>
-          <span id="exp-extremes-count" class="text-[10px] text-muted"></span>
+          <h3 class="font-bold text-[14px] text-slate-800">Extrêmes</h3>
+          <span id="exp-extremes-count" class="text-[10.5px] font-medium text-slate-400"></span>
         </div>
         <div id="exp-highlights" class="mt-3 flex flex-col gap-3"></div>
       </div>

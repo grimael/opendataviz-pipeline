@@ -11,32 +11,34 @@ interface Props {
 const { id, label, icon, accent = "none", class: className = "", captionId, caption } = Astro.props;
 
 const accentText: Record<string, string> = {
-  economy: "text-economy",
-  health: "text-health",
-  education: "text-education",
-  infrastructure: "text-infrastructure",
-  none: "text-muted",
+  economy: "text-blue-600",
+  health: "text-rose-600",
+  education: "text-cyan-600",
+  infrastructure: "text-indigo-600",
+  none: "text-slate-500",
 };
 const accentBg: Record<string, string> = {
-  economy: "bg-economy/10",
-  health: "bg-health/10",
-  education: "bg-education/10",
-  infrastructure: "bg-infrastructure/10",
-  none: "bg-surface-2",
+  economy: "bg-blue-50 border border-blue-100",
+  health: "bg-rose-50 border border-rose-100",
+  education: "bg-cyan-50 border border-cyan-100",
+  infrastructure: "bg-indigo-50 border border-indigo-100",
+  none: "bg-slate-100 border border-slate-200",
 };
 ---
 
 <div class:list={[
-  "group relative rounded-2xl border border-border bg-surface/70 p-4 sm:p-5 min-w-0",
-  "transition-colors duration-300 hover:border-border/90 hover:bg-surface",
+  "group relative rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 min-w-0",
+  "shadow-[0_2px_8px_-2px_rgba(15,23,42,0.05),0_1px_3px_-1px_rgba(15,23,42,0.03)]",
+  "hover:border-slate-300 hover:shadow-[0_8px_20px_-4px_rgba(15,23,42,0.08)]",
+  "transition-all duration-200",
   className,
 ]}>
   <div class="flex items-start justify-between gap-2">
-    <span class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted leading-tight">{label}</span>
-    <span class:list={["w-7 h-7 rounded-lg flex items-center justify-center shrink-0", accentBg[accent], accentText[accent]]}>
-      <svg width="14" height="14"><use href={`#${icon}`}/></svg>
+    <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 leading-tight">{label}</span>
+    <span class:list={["w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-2xs", accentBg[accent], accentText[accent]]}>
+      <svg width="15" height="15"><use href={`#${icon}`}/></svg>
     </span>
   </div>
-  <div id={id} class="font-display text-[22px] sm:text-[25px] font-bold tracking-tight num leading-tight mt-3 break-words">—</div>
-  {captionId && <div id={captionId} class="text-[10.5px] font-semibold text-cyan-deep mt-1 truncate">{caption}</div>}
+  <div id={id} class="font-extrabold text-[22px] sm:text-[26px] tracking-tight text-slate-900 num leading-tight mt-3 break-words">—</div>
+  {captionId && <div id={captionId} class="text-[11px] font-medium text-blue-600 mt-1 truncate">{caption}</div>}
 </div>

@@ -1,47 +1,48 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: "Fraunces", "Manrope", ui-serif, Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  /* Warm editorial neutrals */
-  --color-canvas: #f6f1e7;
-  --color-surface: #fffdf8;
-  --color-surface-2: #efe8da;
-  --color-border: #ddd2bf;
-  --color-ink: #14201d;
-  --color-muted: #6b7a74;
+  /* Option B : Clean Light Glass / Stripe & Modern Fintech */
+  --color-canvas: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f5f9;
+  --color-border: #e2e8f0;
+  --color-border-subtle: #edf2f7;
+  --color-ink: #0f172a;
+  --color-muted: #64748b;
 
-  /* Identity: deep jade, terracotta, ochre */
-  --color-brand: #0b5d4b;
-  --color-brand-light: #147a63;
-  --color-brand-soft: #ddf0e8;
-  --color-cyan: #0f766e;
-  --color-cyan-deep: #0b5d4b;
-  --color-cyan-soft: #d7f0ea;
-  --color-orange: #d9552b;
-  --color-orange-soft: #fbe3d8;
-  --color-gold: #c98a1b;
+  /* Brand : Vibrant Modern Cobalt & Indigo */
+  --color-brand: #2563eb;
+  --color-brand-light: #3b82f6;
+  --color-brand-soft: #eff6ff;
+  --color-cyan: #0284c7;
+  --color-cyan-deep: #0369a1;
+  --color-cyan-soft: #e0f2fe;
+  --color-orange: #ea580c;
+  --color-orange-soft: #ffedd5;
+  --color-gold: #d97706;
 
-  --color-success: #15803d;
-  --color-success-soft: #dcfce7;
-  --color-warning: #b45309;
-  --color-warning-soft: #fef3c7;
-  --color-error: #b91c1c;
-  --color-error-soft: #fee2e2;
+  --color-success: #059669;
+  --color-success-soft: #ecfdf5;
+  --color-warning: #d97706;
+  --color-warning-soft: #fffbeb;
+  --color-error: #dc2626;
+  --color-error-soft: #fef2f2;
 
   /* Data poles */
-  --color-economy: #c2410c;
-  --color-economy-soft: #fde8dc;
-  --color-health: #9f1239;
-  --color-health-soft: #fde2e8;
-  --color-education: #0e7490;
-  --color-education-soft: #dff4f8;
-  --color-infrastructure: #4f46e5;
-  --color-infrastructure-soft: #e8e7fd;
+  --color-economy: #2563eb;
+  --color-economy-soft: #eff6ff;
+  --color-health: #e11d48;
+  --color-health-soft: #ffe4e6;
+  --color-education: #0891b2;
+  --color-education-soft: #ecfeff;
+  --color-infrastructure: #6366f1;
+  --color-infrastructure-soft: #eef2ff;
 
-  --radius-bento: 1rem;
+  --radius-bento: 0.875rem;
 }
 
 @layer base {
@@ -55,11 +56,11 @@
   }
   body {
     background:
-      radial-gradient(1100px 560px at 84% -12%, rgba(11, 93, 75, 0.10), transparent 62%),
-      radial-gradient(900px 520px at -8% 108%, rgba(217, 85, 43, 0.08), transparent 62%),
+      radial-gradient(1200px 600px at 85% -10%, rgba(37, 99, 235, 0.05), transparent 60%),
+      radial-gradient(900px 500px at -5% 105%, rgba(99, 102, 241, 0.04), transparent 60%),
       var(--color-canvas);
     color: var(--color-ink);
-    font-feature-settings: "ss01" 1, "cv11" 1;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
   body::before {
     content: "";
@@ -68,17 +69,17 @@
     z-index: 0;
     pointer-events: none;
     background-image:
-      linear-gradient(rgba(20, 32, 29, 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(20, 32, 29, 0.035) 1px, transparent 1px);
-    background-size: 52px 52px;
-    mask-image: radial-gradient(ellipse at 50% 0%, black 20%, transparent 78%);
+      linear-gradient(rgba(15, 23, 42, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(15, 23, 42, 0.025) 1px, transparent 1px);
+    background-size: 36px 36px;
+    mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 80%);
   }
   ::selection {
-    background: rgba(11, 93, 75, 0.18);
-    color: #14201d;
+    background: rgba(37, 99, 235, 0.15);
+    color: #1e3a8a;
   }
   * {
-    scrollbar-color: #c9bda9 transparent;
+    scrollbar-color: #cbd5e1 transparent;
   }
   :focus-visible {
     outline: 2px solid var(--color-brand);
@@ -88,22 +89,26 @@
 
 @layer utilities {
   .glass {
-    background: linear-gradient(180deg, rgba(255, 253, 248, 0.94), rgba(250, 246, 238, 0.96));
-    border: 1px solid var(--color-border);
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(226, 232, 240, 0.85);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.7),
-      0 18px 40px rgba(20, 32, 29, 0.06);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+      0 4px 6px -1px rgba(15, 23, 42, 0.03),
+      0 12px 24px -4px rgba(15, 23, 42, 0.05),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
   }
 
   .panel {
-    background: linear-gradient(180deg, var(--color-surface), #fbf7ef);
-    border: 1px solid var(--color-border);
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-shadow:
+      0 1px 3px 0 rgba(15, 23, 42, 0.04),
+      0 4px 12px 0 rgba(15, 23, 42, 0.02);
   }
 
   .text-gradient {
-    background: linear-gradient(92deg, #14201d 8%, #0b5d4b 52%, #d9552b 100%);
+    background: linear-gradient(135deg, #0f172a 20%, #2563eb 80%, #6366f1 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -111,14 +116,14 @@
 
   .grid-fade {
     background-image:
-      linear-gradient(rgba(20, 32, 29, 0.05) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(20, 32, 29, 0.05) 1px, transparent 1px);
-    background-size: 40px 40px;
+      linear-gradient(rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
   }
 
   .num {
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
   }
 
   @keyframes shimmer {
@@ -130,7 +135,7 @@
     }
   }
   .skeleton {
-    background: linear-gradient(90deg, #efe8da 0%, #faf6ef 50%, #efe8da 100%);
+    background: linear-gradient(90deg, #f1f5f9 0%, #ffffff 50%, #f1f5f9 100%);
     background-size: 800px 100%;
     animation: shimmer 1.6s ease-in-out infinite;
   }
@@ -138,7 +143,7 @@
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translateY(6px);
     }
     to {
       opacity: 1;
@@ -146,41 +151,42 @@
     }
   }
   .rise {
-    animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 }
 
-/* Leaflet light editorial surface */
+/* Leaflet clean light surface */
 .leaflet-container {
-  background: #efe8da;
-  font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  background: #f1f5f9;
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
 }
 .leaflet-popup-content-wrapper,
 .leaflet-tooltip {
-  background: #fffdf8;
-  color: #14201d;
-  border: 1px solid #ddd2bf;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
-  box-shadow: 0 17px 40px rgba(20, 32, 29, 0.18);
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
 }
 .leaflet-popup-tip {
-  background: #fffdf8;
+  background: #ffffff;
 }
 .leaflet-popup-content {
-  margin: 10px 12px;
-  font-size: 12px;
-  line-height: 1.45;
+  margin: 10px 14px;
+  font-size: 13px;
+  line-height: 1.5;
 }
 .leaflet-control-zoom a,
 .leaflet-control-attribution {
-  background: rgba(255, 253, 248, 0.94) !important;
-  color: #5e6e68 !important;
-  border-color: #ddd2bf !important;
+  background: #ffffff !important;
+  color: #64748b !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
 }
 .leaflet-bar {
-  border: 1px solid #ddd2bf;
+  border: 1px solid #e2e8f0;
   box-shadow: none;
 }
 .leaflet-control-attribution a {
-  color: #0b5d4b !important;
+  color: #2563eb !important;
 }

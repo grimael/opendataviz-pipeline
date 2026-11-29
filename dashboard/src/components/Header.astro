@@ -1,4 +1,6 @@
 ---
+import { Search, ArrowRight, Menu } from "lucide-astro";
+
 interface Props {
   eyebrow: string;
   title: string;
@@ -6,40 +8,40 @@ interface Props {
 const { eyebrow, title } = Astro.props;
 ---
 
-<header class="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 h-[68px] border-b border-border/80 bg-canvas/80 backdrop-blur-xl">
+<header class="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 h-[68px] border-b border-slate-200/80 bg-white/80 backdrop-blur-xl">
   <div class="flex items-center gap-3 min-w-0">
-    <button id="sidebar-open" class="lg:hidden shrink-0 w-9 h-9 rounded-lg border border-border bg-surface-2/50 hover:bg-surface-2 flex items-center justify-center text-ink" aria-label="Ouvrir le menu">
-      <svg width="18" height="18"><use href="#ic-grid"/></svg>
+    <button id="sidebar-open" class="lg:hidden shrink-0 w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors" aria-label="Ouvrir le menu">
+      <Menu class="w-4 h-4" />
     </button>
     <div class="min-w-0">
       <div class="flex items-center gap-2">
-        <span class="text-[9.5px] font-bold tracking-[0.18em] uppercase text-cyan/90">{eyebrow}</span>
-        <span class="hidden sm:inline-flex items-center gap-1 text-[9px] font-bold text-success/90">
-          <span class="w-1 h-1 rounded-full bg-success"></span> LIVE
+        <span class="text-[10px] font-bold tracking-[0.15em] uppercase text-blue-600">{eyebrow}</span>
+        <span class="hidden sm:inline-flex items-center gap-1.5 text-[9.5px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> LIVE
         </span>
       </div>
-      <h1 class="font-display mt-0.5 text-[19px] sm:text-[22px] font-bold tracking-tight truncate leading-tight">{title}</h1>
+      <h1 class="font-bold mt-0.5 text-[18px] sm:text-[21px] text-slate-900 tracking-tight truncate leading-tight">{title}</h1>
     </div>
   </div>
 
   <div class="flex items-center gap-2 sm:gap-3 shrink-0">
     <div class="relative">
-      <div class="flex items-center gap-2 bg-surface-2/60 border border-border rounded-lg pl-3 pr-2 py-2 w-[150px] sm:w-[280px] text-muted transition-all duration-200 focus-within:border-cyan/60 focus-within:bg-surface-2">
-        <svg width="15" height="15" class="shrink-0"><use href="#ic-search"/></svg>
+      <div class="flex items-center gap-2.5 bg-slate-100/80 border border-slate-200/90 rounded-xl pl-3 pr-2.5 py-2 w-[160px] sm:w-[280px] text-slate-400 transition-all duration-200 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500/10">
+        <Search class="w-4 h-4 shrink-0 text-slate-400" />
         <input
           id="global-country-search"
           type="text"
           placeholder="Rechercher un pays…"
           autocomplete="off"
-          class="bg-transparent outline-none text-[12px] w-full min-w-0 text-ink placeholder:text-muted/70"
+          class="bg-transparent outline-none text-[13px] w-full min-w-0 text-slate-800 placeholder:text-slate-400 font-medium"
         />
-        <kbd class="hidden sm:inline-flex items-center justify-center h-5 px-1.5 rounded border border-border text-[9px] font-mono text-muted/70">/</kbd>
+        <kbd class="hidden sm:inline-flex items-center justify-center h-5 px-1.5 rounded border border-slate-200 bg-white text-[10px] font-mono font-medium text-slate-400 shadow-2xs">/</kbd>
       </div>
-      <div id="global-country-search-results" class="hidden absolute right-0 top-[calc(100%+8px)] w-[300px] max-w-[calc(100vw-2rem)] bg-surface border border-border rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.5)] overflow-hidden z-50"></div>
+      <div id="global-country-search-results" class="hidden absolute right-0 top-[calc(100%+8px)] w-[320px] max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-50"></div>
     </div>
-    <a href="/marketplace/" class="hidden md:inline-flex items-center gap-1.5 rounded-lg bg-brand text-white px-3 py-2 text-[11.5px] font-extrabold hover:bg-brand-light transition-colors">
+    <a href="/marketplace/" class="hidden md:inline-flex items-center gap-1.5 rounded-xl bg-blue-600 text-white px-3.5 py-2 text-[12px] font-semibold hover:bg-blue-700 shadow-xs transition-all hover:shadow-blue-500/20 hover:shadow-md">
       API v1
-      <svg width="12" height="12"><use href="#ic-arrow-right"/></svg>
+      <ArrowRight class="w-3.5 h-3.5" />
     </a>
   </div>
 </header>

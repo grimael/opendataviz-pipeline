@@ -442,6 +442,68 @@ sous licence
 [Creative Commons Attribution 4.0 International](https://datacatalog.worldbank.org/public-licenses),
 avec les conditions additionnelles publiées par la Banque mondiale.
 
+### IMF World Economic Outlook
+
+Le connecteur IMF WEO utilise l’endpoint SDMX-JSON suivant :
+
+```text
+https://api.imf.org/external/sdmx/2.1/data/WEO/.<indicator>.A
+```
+
+Le segment pays est laissé vide afin de demander toutes les séries
+annuelles disponibles. Les résultats sont ensuite limités aux 54 codes
+ISO3 configurés dans `pipeline/config.py`. Les agrégats IMF sont exclus.
+
+Les sept indicateurs configurés sont :
+
+| Code | Indicateur | Unité normalisée |
+|---|---|---|
+| `NGDP_RPCH` | Real GDP growth | `%` |
+| `NGDPD` | Gross domestic product, current prices | `USD billions` |
+| `NGDPDPC` | Gross domestic product per capita, current prices | `USD` |
+| `PCPIPCH` | Inflation, average consumer prices | `%` |
+| `LUR` | Unemployment rate | `%` |
+| `GGXWDG_NGDP` | General government gross debt | `% GDP` |
+| `BCA_NGDPD` | Current account balance | `% GDP` |
+
+Exemple d’ingestion complète :
+
+```bash
+python -m ingest imf_weo \
+  --start-year 2000 \
+  --end-year 2031
+```
+
+Un sous-ensemble peut être sélectionné :
+
+```bash
+python -m ingest imf_weo \
+  --start-year 2020 \
+  --end-year 2031 \
+  --indicators NGDP_RPCH,PCPIPCH,GGXWDG_NGDP
+```
+
+Le WEO contient des observations et des projections. Chaque ligne est
+marquée `is_forecast=true` lorsque son année est supérieure ou égale
+à l’année du vintage d’extraction. Cette règle est une convention
+technique de la couche brute ; elle ne remplace pas les métadonnées
+officielles de publication du WEO.
+
+Les archives IMF sont écrites sous :
+
+```text
+data/raw/imf/weo/vintage=YYYY-MM-DD/
+```
+
+Elles sont ensuite chargées dans le dataset DuckDB
+`raw_imf_weo`, table `observations`.
+
+Les données IMF restent soumises aux
+[conditions d’utilisation du FMI](https://www.imf.org/external/terms.htm).
+Le manifeste de chaque vintage conserve cette référence. Ces conditions
+doivent être vérifiées avant toute redistribution ou exploitation
+commerciale.
+
 ## Tests
 
 ```bash

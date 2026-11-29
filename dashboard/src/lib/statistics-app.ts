@@ -1,26 +1,43 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Studio d'analyse éditable — multi-panneaux Chart.js.
+// Studio d'analyse éditable — multi-panneaux, 13 types de graphiques.
 //
 // Modèle : une barre d'outils sticky porte les filtres globaux (année, région,
 // revenu, imputées) ; un canvas en grille de cartes porte 1..N panneaux
-// indépendants. Chaque panneau a son propre type (scatter / bubble / line /
-// bar / radar), ses variables, son groupe de couleur et sa largeur. Toutes les
-// actions (ajouter, configurer, dupliquer, réordonner, redimensionner,
-// supprimer) passent par un simple tableau de panneaux re-rendu.
+// indépendants. Chaque panneau a son type, sa variable X unique, jusqu'à 6
+// variables Y, une variable de taille (bulles), un groupe de couleur et une
+// largeur. Toutes les actions (ajouter, configurer, dupliquer, réordonner,
+// redimensionner, supprimer) passent par un simple tableau de panneaux re-rendu.
 //
-// Export : PNG du panneau actif, CSV de ses données, PNG de tout le studio.
-// Aucune dépendance en plus de Chart.js.
+// Types Chart.js : scatter, bubble, line, area, bar (classement), groupedBar,
+// stackedBar, histogram, donut, radar, polarArea.
+// Types custom SVG : heatmap de corrélation, boîtes à moustaches par groupe.
+//
+// Export : PNG (bitmap) ou SVG (custom) du panneau actif, CSV de ses données,
+// PNG de tous les panneaux bitmap. Aucune dépendance en plus de Chart.js.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import Chart from "chart.js/auto";
 import { loadDashboardData } from "./data";
 import { downloadCSV, formatValue } from "./format";
 import { COLORS, POLE_COLORS, compactNumber, gridColor, radarOpts, textColor } from "./chartTheme";
-import { linearRegression } from "./stats";
+import { linearRegression, pearson, sturgesBinCount, summarize } from "./stats";
 import { POLE_META, POLES } from "./types";
 import type { CountryProfile, DashboardData, IndicatorMeta, Pole, TrendPoint } from "./types";
 
-type ChartKind = "scatter" | "bubble" | "line" | "bar" | "radar";
+type ChartKind =
+  | "scatter"
+  | "bubble"
+  | "line"
+  | "area"
+  | "bar"
+  | "groupedBar"
+  | "stackedBar"
+  | "histogram"
+  | "donut"
+  | "radar"
+  | "polarArea"
+  | "heatmap"
+  | "box";
 type GroupKind = "region" | "income" | "pole";
 type PanelWidth = 1 | 2;
 
@@ -30,7 +47,8 @@ interface PanelModel {
   title: string | null;
   chart: ChartKind;
   x: string;
-  y: string;
+  /** Variables Y (1 à 6). La première sert d'axe principal pour certains types. */
+  y: string[];
   size: string;
   group: GroupKind;
   width: PanelWidth;
@@ -80,14 +98,50 @@ interface Series {
 
 interface BuildResult {
   config?: any;
+  svg?: string;
   message?: string;
+}
+
+interface PanelInsight {
+  n: number;
+  r: number | null;
+  extra: string;
+}
+
+interface HistogramData {
+  labels: string[];
+  edges: number[];
+  datasets: { label: string; color: string; counts: number[] }[];
+  total: number;
+}
+
+interface DonutData {
+  labels: string[];
+  values: number[];
+  colors: string[];
+  mode: "sum" | "count";
+  total: number;
+}
+
+interface HeatmapData {
+  vars: string[];
+  matrix: number[][];
+  samples: number[][];
+}
+
+interface BoxDatum {
+  label: string;
+  color: string;
+  values: number[];
 }
 
 const DEFAULT_X = "gdp_per_capita_ppp";
 const DEFAULT_Y = "life_expectancy";
 const DEFAULT_SIZE = "population";
+const MAX_Y = 6;
 const FIRST_YEAR = 2000;
 const BAR_LIMIT = 15;
+const MULTI_BAR_LIMIT = 10;
 const RADAR_MAX_AXES = 6;
 const RADAR_COMPANIONS = [
   "gdp_per_capita_ppp",
@@ -102,29 +156,61 @@ const CHART_LABELS: Record<ChartKind, string> = {
   scatter: "Nuage",
   bubble: "Bulles",
   line: "Ligne",
-  bar: "Barres",
+  area: "Aire",
+  bar: "Classement",
+  groupedBar: "Groupées",
+  stackedBar: "Empilées",
+  histogram: "Histo",
+  donut: "Donut",
   radar: "Radar",
+  polarArea: "Polaire",
+  heatmap: "Heatmap",
+  box: "Boîtes",
 };
 
 const CHART_DOTS: Record<ChartKind, string> = {
   scatter: "bg-cyan",
   bubble: "bg-cyan",
   line: "bg-indigo-400",
+  area: "bg-sky-400",
   bar: "bg-gold",
-  radar: "bg-emerald-400",
+  groupedBar: "bg-orange-400",
+  stackedBar: "bg-error",
+  histogram: "bg-emerald-400",
+  donut: "bg-pink-400",
+  radar: "bg-indigo-400",
+  polarArea: "bg-teal-400",
+  heatmap: "bg-warning",
+  box: "bg-violet-400",
 };
 
 const CHART_NOTES: Record<ChartKind, string> = {
   scatter:
-    "Nuage de points : chaque point est un pays (X horizontal, Y vertical) à l'année sélectionnée. Une droite OLS est ajoutée quand au moins trois pays ont les deux mesures.",
+    "Nuage de points : un point par pays (X horizontal, 1re variable Y vertical) à l'année sélectionnée, avec droite OLS et r de Pearson dès 3 pays communs.",
   bubble:
     "Bulles : identique au nuage, avec un rayon proportionnel à la racine carrée de la variable de taille. La taille n'est utilisée que pour ce type.",
   line:
-    "Ligne : moyennes annuelles de Y par groupe (région / revenu) de 2000 à l'année sélectionnée. En mode pôle, X et Y sont tracés en indices base 100 pour rendre leurs unités comparables.",
+    "Ligne : une courbe par variable Y (moyenne Afrique), ou une courbe par groupe quand une seule Y est sélectionnée. Période 2000 → année choisie.",
+  area:
+    "Aire : mêmes séries que la ligne, avec remplissage translucide pour lire volumes et tendances. Une couleur par variable Y.",
   bar:
-    "Barres : les 15 pays les mieux classés sur Y à l'année sélectionnée, colorés par le groupe choisi. La variable X n'est pas utilisée.",
+    "Barres de classement : les 15 pays les mieux classés sur la 1re variable Y, colorés selon le groupe choisi.",
+  groupedBar:
+    "Barres groupées : top 10 pays (triés sur la 1re Y), une série de barres côte à côte par variable Y — idéal pour comparer plusieurs indicateurs.",
+  stackedBar:
+    "Barres empilées : top 10 pays, une pile par pays avec une strate par variable Y. À réserver à des indicateurs exprimés dans la même unité.",
+  histogram:
+    "Histogramme : distribution de la 1re variable Y sur les pays filtrés (bins de Sturges). En mode région / revenu, les barres sont empilées par groupe.",
+  donut:
+    "Donut : répartition par groupe de la somme de la 1re Y (ou du nombre de pays si des valeurs sont négatives). En mode pôle, les parts sont calculées par variable Y.",
   radar:
-    "Radar : profils normalisés 0–100 (min-max sur la sélection) sur X, Y et jusqu'à quatre indicateurs de référence. En mode pôle, chaque polygone ne couvre que les axes de son pôle.",
+    "Radar : profils normalisés 0–100 sur les variables Y sélectionnées (+ indicateurs de référence si moins de 3). Un polygone par groupe région / revenu ; en mode pôle, une enveloppe Afrique colorée par pôle.",
+  polarArea:
+    "Aire polaire : valeurs normalisées 0–100 par variable Y, en rayons. Un anneau par groupe région / revenu ; en mode pôle, une seule aire colorée par pôle.",
+  heatmap:
+    "Heatmap de corrélation (SVG) : matrice de Pearson entre X et les variables Y, suppression par paire, n minimal affiché au survol. Export SVG disponible.",
+  box:
+    "Boîtes à moustaches (SVG) : min / q1 / médiane / q3 / max + points aberrants. Par groupe région / revenu sur la 1re Y ; en mode pôle, une boîte par variable Y. Export SVG disponible.",
 };
 
 const REGION_LABELS: Record<string, string> = {
@@ -201,6 +287,7 @@ const filters = {
 };
 
 let profiles: [string, CountryProfile][] = [];
+const orderedIndicators: IndicatorMeta[] = [];
 const indicatorByShort = new Map<string, IndicatorMeta>();
 const poleByIndicator = new Map<string, Pole>();
 let panelSeq = 0;
@@ -209,8 +296,11 @@ let activePanelId: string | null = null;
 let editingId: string | null = null;
 let draftType: ChartKind = "scatter";
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
+let dataReady = false;
+let listsRendered = false;
 
 const charts = new Map<string, Chart>();
+const customSvgs = new Map<string, SVGSVGElement>();
 
 // ── DOM & formatting helpers ─────────────────────────────────────────────────
 
@@ -224,12 +314,27 @@ function esc(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+function truncate(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+function normalizeSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0);
 }
 
 function withAlpha(hex: string, alpha: number): string {
@@ -289,6 +394,16 @@ function endYear(): number {
   return Math.max(filters.year, FIRST_YEAR + 1);
 }
 
+function formatBin(value: number): string {
+  if (Math.abs(value) >= 1000) return compactNumber(value);
+  const rounded = round1(value);
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace(".", ",");
+}
+
+function isCustomType(chart: ChartKind): boolean {
+  return chart === "heatmap" || chart === "box";
+}
+
 // ── Data access (filtres globaux) ────────────────────────────────────────────
 
 function inScope(profile: CountryProfile): boolean {
@@ -338,16 +453,16 @@ function meanSeries(
 ): SeriesPoint[] {
   const points: SeriesPoint[] = [];
   for (let year = from; year <= to; year++) {
-    let sum = 0;
+    let total = 0;
     let count = 0;
     for (const [, profile] of profiles) {
       if (!inScope(profile) || !match(profile)) continue;
       const point = trendPoint(profile, short, year);
       if (!usablePoint(point)) continue;
-      sum += point.value;
+      total += point.value;
       count += 1;
     }
-    if (count > 0) points.push({ x: year, y: sum / count, n: count });
+    if (count > 0) points.push({ x: year, y: total / count, n: count });
   }
   if (normalize && points.length) {
     const base = points[0].y;
@@ -373,7 +488,7 @@ function axisScale(short: string): { min: number; max: number } {
 
 function normalizedMean(short: string, group: GroupKind, groupValue: string | null): number | null {
   const scale = axisScale(short);
-  let sum = 0;
+  let total = 0;
   let count = 0;
   for (const [, profile] of profiles) {
     if (!inScope(profile)) continue;
@@ -383,10 +498,10 @@ function normalizedMean(short: string, group: GroupKind, groupValue: string | nu
     }
     const point = trendPoint(profile, short, filters.year);
     if (!usablePoint(point)) continue;
-    sum += ((point.value - scale.min) / (scale.max - scale.min)) * 100;
+    total += ((point.value - scale.min) / (scale.max - scale.min)) * 100;
     count += 1;
   }
-  return count > 0 ? sum / count : null;
+  return count > 0 ? total / count : null;
 }
 
 function groupDefs(group: GroupKind): GroupDef[] {
@@ -412,25 +527,14 @@ function groupDefs(group: GroupKind): GroupDef[] {
 function groupKeyOfCell(panel: PanelModel, cell: { region: string; income: string }): string {
   if (panel.group === "region") return cell.region;
   if (panel.group === "income") return cell.income;
-  return poleOf(panel.y);
+  return poleOf(primaryY(panel));
 }
 
 function axisMatch(group: GroupKind, value: string): (profile: CountryProfile) => boolean {
   return (profile) => (group === "region" ? profile.region === value : profile.income_level === value);
 }
 
-function radarAxes(panel: PanelModel): string[] {
-  const keys: string[] = [];
-  const add = (short: string) => {
-    if (indicatorByShort.has(short) && !keys.includes(short)) keys.push(short);
-  };
-  add(panel.x);
-  add(panel.y);
-  RADAR_COMPANIONS.forEach(add);
-  return keys.slice(0, RADAR_MAX_AXES);
-}
-
-// ── Panneaux : modèle et libellés ────────────────────────────────────────────
+// ── Panneaux : modèle, Y multiples et libellés ──────────────────────────────
 
 function nextPanelId(): string {
   panelSeq += 1;
@@ -438,12 +542,13 @@ function nextPanelId(): string {
 }
 
 function makePanel(seed: Partial<PanelModel>): PanelModel {
+  const y = seed.y && seed.y.length ? seed.y.slice(0, MAX_Y) : [DEFAULT_Y];
   return {
     id: seed.id ?? nextPanelId(),
     title: seed.title ?? null,
     chart: seed.chart ?? "scatter",
     x: seed.x ?? DEFAULT_X,
-    y: seed.y ?? DEFAULT_Y,
+    y,
     size: seed.size ?? DEFAULT_SIZE,
     group: seed.group ?? "region",
     width: seed.width ?? 1,
@@ -452,8 +557,8 @@ function makePanel(seed: Partial<PanelModel>): PanelModel {
 
 function defaultPanels(): PanelModel[] {
   return [
-    makePanel({ chart: "bubble", x: DEFAULT_X, y: DEFAULT_Y, size: "population", group: "region" }),
-    makePanel({ chart: "scatter", x: "gdp_growth", y: "inflation", group: "region" }),
+    makePanel({ chart: "bubble", x: DEFAULT_X, y: [DEFAULT_Y], size: "population", group: "region" }),
+    makePanel({ chart: "scatter", x: "gdp_growth", y: ["inflation"], group: "region" }),
   ];
 }
 
@@ -465,32 +570,73 @@ function activePanel(): PanelModel | undefined {
   return panelById(activePanelId) ?? panels[0];
 }
 
-function autoTitle(chart: ChartKind, x: string, y: string): string {
-  if (chart === "line") return `Évolution — ${shortLabel(y)}`;
-  if (chart === "bar") return `Classement — ${shortLabel(y)}`;
-  if (chart === "radar") return `Profils — ${shortLabel(x)} / ${shortLabel(y)}`;
-  return `${shortLabel(x)} × ${shortLabel(y)}`;
+function panelY(panel: PanelModel): string[] {
+  const valid = panel.y.filter((short) => indicatorByShort.has(short));
+  return (valid.length ? valid : panel.y.length ? panel.y : [DEFAULT_Y]).slice(0, MAX_Y);
+}
+
+function primaryY(panel: PanelModel): string {
+  return panelY(panel)[0] ?? DEFAULT_Y;
+}
+
+function autoTitle(chart: ChartKind, x: string, ys: string[]): string {
+  const first = shortLabel(ys[0] ?? DEFAULT_Y);
+  const more = ys.length > 1 ? ` +${ys.length - 1}` : "";
+  switch (chart) {
+    case "line":
+      return `Évolution — ${first}${more}`;
+    case "area":
+      return `Aire — ${first}${more}`;
+    case "bar":
+      return `Classement — ${first}`;
+    case "groupedBar":
+      return `Barres groupées — ${first}${more}`;
+    case "stackedBar":
+      return `Barres empilées — ${first}${more}`;
+    case "histogram":
+      return `Distribution — ${first}`;
+    case "donut":
+      return `Répartition — ${first}`;
+    case "radar":
+      return `Radar — ${first}${more}`;
+    case "polarArea":
+      return `Polaire — ${first}${more}`;
+    case "heatmap":
+      return `Corrélations — ${first}${more}`;
+    case "box":
+      return `Boîtes — ${first}${more}`;
+    default:
+      return `${shortLabel(x)} × ${first}`;
+  }
 }
 
 function displayTitle(panel: PanelModel): string {
-  return panel.title?.trim() || autoTitle(panel.chart, panel.x, panel.y);
+  return panel.title?.trim() || autoTitle(panel.chart, panel.x, panelY(panel));
 }
 
 function panelSubtitle(panel: PanelModel): string {
   const group = groupDimensionName(panel.group);
-  if (panel.chart === "line") return `${CHART_LABELS.line} · moyennes par ${group} · ${FIRST_YEAR}–${endYear()}`;
-  if (panel.chart === "bar") return `${CHART_LABELS.bar} · ${shortLabel(panel.y)} · ${filters.year}`;
-  if (panel.chart === "radar") return `${CHART_LABELS.radar} · ${group} · ${filters.year}`;
-  return `${CHART_LABELS[panel.chart]} · ${group} · ${filters.year}`;
+  const yCount = panelY(panel).length > 1 ? ` · ${panelY(panel).length} var. Y` : "";
+  if (panel.chart === "line" || panel.chart === "area") {
+    return `${CHART_LABELS[panel.chart]} · moyennes par ${group} · ${FIRST_YEAR}–${endYear()}${yCount}`;
+  }
+  if (panel.chart === "heatmap") return `${CHART_LABELS.heatmap} · ${heatmapVariables(panel).length} variables · ${filters.year}`;
+  if (panel.chart === "box") return `${CHART_LABELS.box} · ${group} · ${filters.year}`;
+  if (panel.chart === "donut") {
+    const mode = panel.group === "pole" ? "parts par variable" : group === "région" ? "parts par région" : `parts par ${group}`;
+    return `${CHART_LABELS.donut} · ${mode} · ${filters.year}`;
+  }
+  return `${CHART_LABELS[panel.chart]} · ${group} · ${filters.year}${yCount}`;
 }
 
 // ── Données dérivées par panneau ────────────────────────────────────────────
 
 function scatterRows(panel: PanelModel): ScatterRow[] {
-  const xMap = new Map(crossSection(panel.x).map((cell) => [cell.iso3, cell]));
-  const yMap = new Map(crossSection(panel.y).map((cell) => [cell.iso3, cell]));
+  const yShort = primaryY(panel);
+  const xMap = new Map(crossSection(panel.x).map((cell) => [cell.iso3, cell] as const));
+  const yMap = new Map(crossSection(yShort).map((cell) => [cell.iso3, cell] as const));
   const useSize = panel.chart === "bubble" && panel.size !== "none";
-  const sizeMap = useSize ? new Map(crossSection(panel.size).map((cell) => [cell.iso3, cell])) : null;
+  const sizeMap = useSize ? new Map(crossSection(panel.size).map((cell) => [cell.iso3, cell] as const)) : null;
   const rows: ScatterRow[] = [];
   for (const [iso3, xCell] of xMap) {
     const yCell = yMap.get(iso3);
@@ -509,8 +655,8 @@ function scatterRows(panel: PanelModel): ScatterRow[] {
       sizeImputed: sizeCell?.isImputed ?? false,
     });
   }
-  // Robust view: drop the most extreme 2% on each axis so one hyperinflation
-  // or collapse outlier does not flatten the whole scatter.
+  // Robust view: drop the most extreme 2% on each axis so a single
+  // hyperinflation or collapse outlier does not flatten the scatter.
   if (rows.length >= 12) {
     const xs = rows.map((row) => row.x).sort((a, b) => a - b);
     const ys = rows.map((row) => row.y).sort((a, b) => a - b);
@@ -528,119 +674,223 @@ function scatterRows(panel: PanelModel): ScatterRow[] {
 }
 
 function barCells(panel: PanelModel): Cell[] {
-  return [...crossSection(panel.y)].sort((a, b) => b.value - a.value);
+  return [...crossSection(primaryY(panel))].sort((a, b) => b.value - a.value);
 }
 
 function lineSeries(panel: PanelModel): Series[] {
   const from = FIRST_YEAR;
   const to = filters.year;
+  const ys = panelY(panel);
   const series: Series[] = [];
 
-  if (panel.group === "pole") {
-    const xColor = POLE_COLORS[poleOf(panel.x)] ?? COLORS[0];
-    const yColor = POLE_COLORS[poleOf(panel.y)] ?? COLORS[1];
-    const xPoints = meanSeries(panel.x, () => true, from, to, true);
-    if (xPoints.length > 1) {
-      series.push({ label: `${shortLabel(panel.x)} (indice)`, short: panel.x, color: xColor, points: xPoints });
-    }
-    if (panel.y !== panel.x) {
-      const yPoints = meanSeries(panel.y, () => true, from, to, true);
-      if (yPoints.length > 1) {
-        series.push({ label: `${shortLabel(panel.y)} (indice)`, short: panel.y, color: yColor, points: yPoints });
+  if (ys.length > 1) {
+    ys.forEach((short, index) => {
+      const points = meanSeries(short, () => true, from, to);
+      if (points.length > 1) {
+        series.push({
+          label: shortLabel(short),
+          short,
+          color: COLORS[index % COLORS.length],
+          points,
+        });
       }
+    });
+    return series;
+  }
+
+  const short = ys[0];
+  if (panel.group === "pole") {
+    const points = meanSeries(short, () => true, from, to);
+    if (points.length > 1) {
+      series.push({ label: shortLabel(short), short, color: POLE_COLORS[poleOf(short)] ?? COLORS[0], points });
     }
     return series;
   }
 
   for (const group of groupDefs(panel.group)) {
-    const points = meanSeries(panel.y, axisMatch(panel.group, group.value), from, to);
+    const points = meanSeries(short, axisMatch(panel.group, group.value), from, to);
     if (points.length > 1) {
-      series.push({ label: group.label, short: panel.y, color: group.color, points });
+      series.push({ label: group.label, short, color: group.color, points });
     }
   }
-  const africa = meanSeries(panel.y, () => true, from, to);
+  const africa = meanSeries(short, () => true, from, to);
   if (africa.length > 1) {
-    series.push({ label: "Moyenne Afrique", short: panel.y, color: "#94a3b8", dashed: true, points: africa });
+    series.push({ label: "Moyenne Afrique", short, color: "#94a3b8", dashed: true, points: africa });
   }
   return series;
 }
 
-function radarDatasets(panel: PanelModel, axes: string[]): any[] {
-  const datasets: any[] = [];
+function histogramData(panel: PanelModel): HistogramData | null {
+  const short = primaryY(panel);
+  const cells = crossSection(short);
+  if (cells.length < 2) return null;
+  const values = cells.map((cell) => cell.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const binCount = sturgesBinCount(values.length);
+  const width = max - min || 1;
+  const edges = Array.from({ length: binCount + 1 }, (_, index) => min + index * width);
+  const groups: GroupDef[] =
+    panel.group === "pole"
+      ? [{ value: "__all", label: "Pays", color: POLE_COLORS[poleOf(short)] ?? COLORS[0] }]
+      : groupDefs(panel.group);
+  const datasets = groups
+    .map((group) => {
+      const counts = new Array<number>(binCount).fill(0);
+      for (const cell of cells) {
+        if (group.value !== "__all" && groupKeyOfCell(panel, cell) !== group.value) continue;
+        let index = Math.floor((cell.value - min) / width);
+        index = Math.max(0, Math.min(binCount - 1, index));
+        counts[index] += 1;
+      }
+      return { label: group.label, color: group.color, counts };
+    })
+    .filter((dataset) => dataset.counts.some((count) => count > 0));
+  if (!datasets.length) return null;
+  const labels = edges.slice(0, -1).map((edge, index) => `${formatBin(edge)}–${formatBin(edges[index + 1])}`);
+  return { labels, edges, datasets, total: cells.length };
+}
+
+function donutData(panel: PanelModel): DonutData | null {
+  const ys = panelY(panel);
+  interface Slice {
+    label: string;
+    color: string;
+    values: number[];
+  }
+  const slices: Slice[] = [];
   if (panel.group === "pole") {
-    for (const pole of POLES) {
-      const data = axes.map((short) => {
-        if (poleOf(short) !== pole) return null;
-        const mean = normalizedMean(short, "pole", null);
-        return mean == null ? null : round1(mean);
-      });
-      if (data.every((value) => value == null)) continue;
-      const color = POLE_COLORS[pole] ?? COLORS[0];
-      datasets.push({
-        label: POLE_META[pole].label,
-        data,
-        borderColor: color,
-        backgroundColor: withAlpha(color, 0.14),
-        borderWidth: 2,
-        pointRadius: 2.5,
-        pointHoverRadius: 4,
-        pointBackgroundColor: color,
-        pointBorderColor: color,
-        fill: true,
-        spanGaps: false,
-      });
+    const byPole = new Map<string, Slice>();
+    for (const short of ys) {
+      const pole = poleOf(short);
+      const existing = byPole.get(pole);
+      const slice =
+        existing ?? { label: POLE_META[pole].label, color: POLE_COLORS[pole] ?? COLORS[0], values: [] };
+      crossSection(short).forEach((cell) => slice.values.push(cell.value));
+      byPole.set(pole, slice);
     }
-    return datasets;
+    slices.push(...[...byPole.values()].filter((slice) => slice.values.length > 0));
+  } else {
+    const cells = crossSection(primaryY(panel));
+    for (const group of groupDefs(panel.group)) {
+      const matching = cells.filter((cell) => groupKeyOfCell(panel, cell) === group.value);
+      if (!matching.length) continue;
+      slices.push({ label: group.label, color: group.color, values: matching.map((cell) => cell.value) });
+    }
   }
+  if (!slices.length) return null;
+  const allValues = slices.flatMap((slice) => slice.values);
+  const useSum = allValues.every((value) => value >= 0);
+  return {
+    labels: slices.map((slice) => slice.label),
+    values: slices.map((slice) => (useSum ? sum(slice.values) : slice.values.length)),
+    colors: slices.map((slice) => slice.color),
+    mode: useSum ? "sum" : "count",
+    total: slices.reduce((total, slice) => total + (useSum ? sum(slice.values) : slice.values.length), 0),
+  };
+}
 
-  for (const group of groupDefs(panel.group)) {
-    const data = axes.map((short) => {
-      const mean = normalizedMean(short, panel.group, group.value);
-      return mean == null ? null : round1(mean);
-    });
-    if (data.every((value) => value == null)) continue;
-    datasets.push({
+function radarAxes(panel: PanelModel): string[] {
+  const keys: string[] = [];
+  const add = (short: string) => {
+    if (indicatorByShort.has(short) && !keys.includes(short)) keys.push(short);
+  };
+  panelY(panel).forEach(add);
+  RADAR_COMPANIONS.forEach(add);
+  return keys.slice(0, RADAR_MAX_AXES);
+}
+
+function heatmapVariables(panel: PanelModel): string[] {
+  const vars: string[] = [];
+  const add = (short: string) => {
+    if (indicatorByShort.has(short) && !vars.includes(short)) vars.push(short);
+  };
+  add(panel.x);
+  panelY(panel).forEach(add);
+  return vars.slice(0, 7);
+}
+
+function heatmapData(panel: PanelModel): HeatmapData | null {
+  const vars = heatmapVariables(panel);
+  if (vars.length < 2) return null;
+  const maps = vars.map((short) => new Map(crossSection(short).map((cell) => [cell.iso3, cell.value] as const)));
+  const matrix: number[][] = Array.from({ length: vars.length }, () => new Array<number>(vars.length).fill(NaN));
+  const samples: number[][] = Array.from({ length: vars.length }, () => new Array<number>(vars.length).fill(0));
+  for (let i = 0; i < vars.length; i++) {
+    for (let j = 0; j < vars.length; j++) {
+      if (i === j) {
+        matrix[i][j] = 1;
+        samples[i][j] = maps[i].size;
+        continue;
+      }
+      const common = [...maps[i].keys()].filter((iso3) => maps[j].has(iso3));
+      samples[i][j] = common.length;
+      matrix[i][j] =
+        common.length < 3 ? NaN : pearson(common.map((iso3) => maps[i].get(iso3) as number), common.map((iso3) => maps[j].get(iso3) as number));
+    }
+  }
+  return { vars, matrix, samples };
+}
+
+function boxData(panel: PanelModel): BoxDatum[] | null {
+  if (panel.group === "pole") {
+    const boxes = panelY(panel)
+      .map((short, index) => ({
+        label: shortLabel(short),
+        color: POLE_COLORS[poleOf(short)] ?? COLORS[index % COLORS.length],
+        values: crossSection(short).map((cell) => cell.value),
+      }))
+      .filter((box) => box.values.length >= 2);
+    return boxes.length ? boxes : null;
+  }
+  const short = primaryY(panel);
+  const cells = crossSection(short);
+  const boxes = groupDefs(panel.group)
+    .map((group) => ({
       label: group.label,
-      data,
-      borderColor: group.color,
-      backgroundColor: withAlpha(group.color, 0.14),
-      borderWidth: 2,
-      pointRadius: 2.5,
-      pointHoverRadius: 4,
-      pointBackgroundColor: group.color,
-      pointBorderColor: group.color,
-      fill: true,
-      spanGaps: false,
-    });
-  }
-  return datasets;
+      color: group.color,
+      values: cells.filter((cell) => groupKeyOfCell(panel, cell) === group.value).map((cell) => cell.value),
+    }))
+    .filter((box) => box.values.length >= 2);
+  return boxes.length ? boxes : null;
 }
 
-interface PanelInsight {
-  n: number;
-  r: number | null;
-  extra: string;
-}
+// ── Insights par panneau ────────────────────────────────────────────────────
 
 function panelInsight(panel: PanelModel): PanelInsight {
   if (panel.chart === "scatter" || panel.chart === "bubble") {
     const rows = scatterRows(panel);
     const r =
-      rows.length >= 3
-        ? linearRegression(rows.map((row) => row.x), rows.map((row) => row.y)).r
-        : null;
+      rows.length >= 3 ? linearRegression(rows.map((row) => row.x), rows.map((row) => row.y)).r : null;
     return { n: rows.length, r, extra: String(filters.year) };
   }
-  if (panel.chart === "line") {
-    return { n: crossSection(panel.y).length, r: null, extra: `${FIRST_YEAR}–${endYear()}` };
+  if (panel.chart === "line" || panel.chart === "area") {
+    return { n: crossSection(primaryY(panel)).length, r: null, extra: `${FIRST_YEAR}–${endYear()}` };
   }
   if (panel.chart === "bar") {
     return { n: barCells(panel).length, r: null, extra: `${filters.year} · top ${BAR_LIMIT}` };
   }
+  if (panel.chart === "groupedBar" || panel.chart === "stackedBar") {
+    return { n: barCells(panel).length, r: null, extra: `${filters.year} · top ${MULTI_BAR_LIMIT}` };
+  }
+  if (panel.chart === "histogram") {
+    const data = histogramData(panel);
+    const bins = data ? data.edges.length - 1 : 0;
+    return { n: crossSection(primaryY(panel)).length, r: null, extra: `${bins} bins · ${filters.year}` };
+  }
+  if (panel.chart === "donut") {
+    const data = donutData(panel);
+    const mode = data?.mode === "count" ? "effectifs" : "somme";
+    return { n: data?.labels.length ?? 0, r: null, extra: `${mode} · ${filters.year}` };
+  }
+  if (panel.chart === "heatmap") {
+    return { n: heatmapVariables(panel).length, r: null, extra: `${filters.year} · Pearson` };
+  }
+  if (panel.chart === "box") {
+    return { n: boxData(panel)?.length ?? 0, r: null, extra: `${filters.year} · min/q1/méd/q3/max` };
+  }
   const axes = radarAxes(panel);
-  const union = new Set<string>();
-  axes.forEach((short) => crossSection(short).forEach((cell) => union.add(cell.iso3)));
-  return { n: union.size, r: null, extra: `${axes.length} axes · ${filters.year}` };
+  return { n: axes.length, r: null, extra: `${filters.year} · 0–100` };
 }
 
 // ── Options Chart.js communes ───────────────────────────────────────────────
@@ -699,10 +949,11 @@ function bubbleRadius(size: number | null, maxSize: number): number {
   return 4 + Math.sqrt(size / maxSize) * 14;
 }
 
-// ── Constructeurs de graphiques ─────────────────────────────────────────────
+// ── Constructeurs de graphiques Chart.js ────────────────────────────────────
 
 function buildScatter(panel: PanelModel): BuildResult {
   const isBubble = panel.chart === "bubble";
+  const yShort = primaryY(panel);
   const rows = scatterRows(panel);
   if (rows.length < 3) {
     return {
@@ -768,7 +1019,7 @@ function buildScatter(panel: PanelModel): BuildResult {
   }
 
   const xMeta = indicator(panel.x);
-  const yMeta = indicator(panel.y);
+  const yMeta = indicator(yShort);
   const sizeName = isBubble && panel.size !== "none" ? indicator(panel.size).name : null;
 
   return {
@@ -782,7 +1033,7 @@ function buildScatter(panel: PanelModel): BuildResult {
         interaction: { mode: "nearest", intersect: true },
         scales: {
           x: linearAxis(axisTitle(panel.x)),
-          y: linearAxis(axisTitle(panel.y)),
+          y: linearAxis(axisTitle(yShort)),
         },
         plugins: {
           legend: legendOptions(),
@@ -794,7 +1045,7 @@ function buildScatter(panel: PanelModel): BuildResult {
                 const raw = context.raw ?? {};
                 const lines = [
                   `${xMeta.name} : ${formatValue(Number(raw.x), panel.x)}`,
-                  `${yMeta.name} : ${formatValue(Number(raw.y), panel.y)}`,
+                  `${yMeta.name} : ${formatValue(Number(raw.y), yShort)}`,
                 ];
                 if (sizeName && raw.size != null) {
                   lines.push(`${sizeName} : ${formatValue(Number(raw.size), panel.size)}`);
@@ -809,13 +1060,15 @@ function buildScatter(panel: PanelModel): BuildResult {
   };
 }
 
-function buildLine(panel: PanelModel): BuildResult {
+function buildLine(panel: PanelModel, filled: boolean): BuildResult {
   const series = lineSeries(panel);
   if (!series.length) {
     return { message: "Pas assez de données pour tracer une évolution sur cette période." };
   }
   const to = endYear();
-  const yTitle = panel.group === "pole" ? "Indice base 100 (première année)" : axisTitle(panel.y);
+  const ys = panelY(panel);
+  const yTitle = ys.length > 1 ? "Valeurs (unités multiples)" : axisTitle(ys[0]);
+  const shorts = series.map((item) => item.short);
 
   return {
     config: {
@@ -825,12 +1078,12 @@ function buildLine(panel: PanelModel): BuildResult {
           label: item.label,
           data: item.points.map((point) => ({ x: point.x, y: point.y })),
           borderColor: item.color,
-          backgroundColor: withAlpha(item.color, 0.08),
+          backgroundColor: withAlpha(item.color, filled ? 0.18 : 0.08),
           borderWidth: item.dashed ? 1.5 : 2,
           borderDash: item.dashed ? [5, 4] : undefined,
           pointRadius: 0,
           pointHoverRadius: 4,
-          fill: false,
+          fill: filled && !item.dashed,
           tension: 0.28,
           spanGaps: true,
         })),
@@ -870,8 +1123,8 @@ function buildLine(panel: PanelModel): BuildResult {
               label: (context: any) => {
                 const label = context.dataset?.label ?? "";
                 const value = Number(context.parsed?.y);
-                if (panel.group === "pole") return `${label} : ${value.toFixed(1)}`;
-                return `${label} : ${formatValue(value, panel.y)}`;
+                const short = shorts[context.datasetIndex] ?? ys[0];
+                return `${label} : ${formatValue(value, short)}`;
               },
             },
           },
@@ -882,6 +1135,7 @@ function buildLine(panel: PanelModel): BuildResult {
 }
 
 function buildBar(panel: PanelModel): BuildResult {
+  const short = primaryY(panel);
   const cells = barCells(panel);
   if (!cells.length) {
     return { message: "Aucun pays ne dispose de cette variable pour cette année. Changez d'année ou de variable." };
@@ -917,7 +1171,7 @@ function buildBar(panel: PanelModel): BuildResult {
         layout: { padding: { top: 2, right: 8, bottom: 0, left: 0 } },
         interaction: { mode: "nearest", intersect: true },
         scales: {
-          x: linearAxis(axisTitle(panel.y)),
+          x: linearAxis(axisTitle(short)),
           y: {
             ticks: { color: textColor(), font: { size: 9.5 }, autoSkip: false },
             grid: { display: false },
@@ -931,7 +1185,181 @@ function buildBar(panel: PanelModel): BuildResult {
             callbacks: {
               title: (items: any[]) => items[0]?.label ?? "",
               label: (context: any) =>
-                `${context.dataset?.label ?? ""} : ${formatValue(Number(context.parsed?.x), panel.y)}`,
+                `${context.dataset?.label ?? ""} : ${formatValue(Number(context.parsed?.x), short)}`,
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildMultiBar(panel: PanelModel, stacked: boolean): BuildResult {
+  const ys = panelY(panel);
+  const cells = barCells(panel);
+  if (!cells.length) {
+    return { message: "Aucun pays ne dispose de la première variable Y pour cette année." };
+  }
+  const top = cells.slice(0, MULTI_BAR_LIMIT);
+  const valueMaps = ys.map(
+    (short) => new Map(crossSection(short).map((cell) => [cell.iso3, cell.value] as const))
+  );
+  const datasets = ys.map((short, index) => ({
+    label: shortLabel(short),
+    data: top.map((cell) => valueMaps[index].get(cell.iso3) ?? null),
+    backgroundColor: withAlpha(COLORS[index % COLORS.length], 0.75),
+    borderColor: COLORS[index % COLORS.length],
+    borderWidth: 1,
+    borderRadius: stacked ? 0 : 4,
+    borderSkipped: false,
+    maxBarThickness: 14,
+    ...(stacked ? { stack: "stack-0" } : {}),
+  }));
+
+  return {
+    config: {
+      type: "bar",
+      data: { labels: top.map((cell) => cell.name), datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: "y",
+        layout: { padding: { top: 2, right: 8, bottom: 0, left: 0 } },
+        interaction: { mode: "nearest", intersect: true },
+        scales: {
+          x: { ...linearAxis("Valeurs"), stacked },
+          y: {
+            stacked,
+            ticks: { color: textColor(), font: { size: 9.5 }, autoSkip: false },
+            grid: { display: false },
+            border: { display: false },
+          },
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              title: (items: any[]) => items[0]?.label ?? "",
+              label: (context: any) => {
+                const short = ys[context.datasetIndex] ?? primaryY(panel);
+                return `${context.dataset?.label ?? ""} : ${formatValue(Number(context.parsed?.x), short)}`;
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildHistogram(panel: PanelModel): BuildResult {
+  const data = histogramData(panel);
+  if (!data) {
+    return { message: "Pas assez de valeurs pour construire un histogramme (minimum 2 pays)." };
+  }
+  return {
+    config: {
+      type: "bar",
+      data: {
+        labels: data.labels,
+        datasets: data.datasets.map((dataset) => ({
+          label: dataset.label,
+          data: dataset.counts,
+          backgroundColor: withAlpha(dataset.color, 0.72),
+          borderColor: dataset.color,
+          borderWidth: 1,
+          borderRadius: 3,
+          borderSkipped: false,
+          stack: "hist",
+        })),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 2, right: 8, bottom: 0, left: 0 } },
+        interaction: { mode: "nearest", intersect: true },
+        scales: {
+          x: {
+            stacked: true,
+            ticks: {
+              color: textColor(),
+              font: { size: 8.5 },
+              maxRotation: 40,
+              minRotation: 0,
+              autoSkip: true,
+              maxTicksLimit: 10,
+            },
+            grid: { display: false },
+            border: { display: false },
+          },
+          y: {
+            stacked: true,
+            title: {
+              display: true,
+              text: "Nombre de pays",
+              color: textColor(),
+              font: { size: 9.5, weight: 600 },
+            },
+            ticks: { color: textColor(), font: { size: 9 }, precision: 0 },
+            grid: { color: gridColor() },
+            border: { display: false },
+          },
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              title: (items: any[]) => `Bin ${items[0]?.label ?? ""}`,
+              label: (context: any) => `${context.dataset?.label ?? ""} : ${context.parsed?.y ?? 0} pays`,
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildDonut(panel: PanelModel): BuildResult {
+  const data = donutData(panel);
+  if (!data) {
+    return { message: "Pas assez de données pour calculer une répartition." };
+  }
+  return {
+    config: {
+      type: "doughnut",
+      data: {
+        labels: data.labels,
+        datasets: [
+          {
+            data: data.values,
+            backgroundColor: data.colors.map((color) => withAlpha(color, 0.82)),
+            borderColor: "#0a1421",
+            borderWidth: 2,
+            hoverOffset: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "62%",
+        layout: { padding: { top: 4, right: 6, bottom: 0, left: 6 } },
+        plugins: {
+          legend: {
+            ...legendOptions(),
+            position: "bottom" as const,
+            labels: { ...legendOptions().labels, font: { size: 8.5 }, padding: 6 },
+          },
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              label: (context: any) => {
+                const value = Number(context.raw);
+                const formatted = data.mode === "sum" ? compactNumber(value) : `${value} pays`;
+                return `${context.label ?? ""} : ${formatted}`;
+              },
             },
           },
         },
@@ -943,9 +1371,52 @@ function buildBar(panel: PanelModel): BuildResult {
 function buildRadar(panel: PanelModel): BuildResult {
   const axes = radarAxes(panel);
   if (axes.length < 3) {
-    return { message: "Le radar nécessite au moins 3 variables disponibles dans le jeu de données." };
+    return { message: "Le radar nécessite au moins 3 variables Y disponibles dans le jeu de données." };
   }
-  const datasets = radarDatasets(panel, axes);
+  const datasets: any[] = [];
+  if (panel.group === "pole") {
+    const data = axes.map((short) => {
+      const mean = normalizedMean(short, "pole", null);
+      return mean == null ? null : round1(mean);
+    });
+    if (data.every((value) => value == null)) {
+      return { message: "Aucune donnée normalisable pour cette sélection." };
+    }
+    datasets.push({
+      label: "Moyenne Afrique",
+      data,
+      borderColor: "#22d3ee",
+      backgroundColor: "rgba(34, 211, 238, 0.12)",
+      borderWidth: 2,
+      pointRadius: 3,
+      pointHoverRadius: 4.5,
+      pointBackgroundColor: axes.map((short) => POLE_COLORS[poleOf(short)] ?? COLORS[0]),
+      pointBorderColor: axes.map((short) => POLE_COLORS[poleOf(short)] ?? COLORS[0]),
+      fill: true,
+      spanGaps: false,
+    });
+  } else {
+    for (const group of groupDefs(panel.group)) {
+      const data = axes.map((short) => {
+        const mean = normalizedMean(short, panel.group, group.value);
+        return mean == null ? null : round1(mean);
+      });
+      if (data.every((value) => value == null)) continue;
+      datasets.push({
+        label: group.label,
+        data,
+        borderColor: group.color,
+        backgroundColor: withAlpha(group.color, 0.14),
+        borderWidth: 2,
+        pointRadius: 2.5,
+        pointHoverRadius: 4,
+        pointBackgroundColor: group.color,
+        pointBorderColor: group.color,
+        fill: true,
+        spanGaps: false,
+      });
+    }
+  }
   if (!datasets.length) {
     return { message: "Aucune donnée normalisable pour cette sélection." };
   }
@@ -982,18 +1453,278 @@ function buildRadar(panel: PanelModel): BuildResult {
   };
 }
 
+function buildPolar(panel: PanelModel): BuildResult {
+  const axes = radarAxes(panel);
+  if (axes.length < 2) {
+    return { message: "L'aire polaire nécessite au moins 2 variables disponibles." };
+  }
+  let datasets: any[] = [];
+  if (panel.group === "pole") {
+    const data = axes.map((short) => {
+      const mean = normalizedMean(short, "pole", null);
+      return mean == null ? 0 : round1(mean);
+    });
+    datasets.push({
+      label: "Moyenne Afrique",
+      data,
+      backgroundColor: axes.map((short) => withAlpha(POLE_COLORS[poleOf(short)] ?? COLORS[0], 0.65)),
+      borderColor: axes.map((short) => POLE_COLORS[poleOf(short)] ?? COLORS[0]),
+      borderWidth: 1,
+    });
+  } else {
+    for (const group of groupDefs(panel.group)) {
+      const data = axes.map((short) => {
+        const mean = normalizedMean(short, panel.group, group.value);
+        return mean == null ? 0 : round1(mean);
+      });
+      if (data.every((value) => value === 0)) continue;
+      datasets.push({
+        label: group.label,
+        data,
+        backgroundColor: withAlpha(group.color, 0.3),
+        borderColor: group.color,
+        borderWidth: 1.5,
+      });
+    }
+  }
+  if (!datasets.length) {
+    return { message: "Aucune donnée normalisable pour cette sélection." };
+  }
+
+  return {
+    config: {
+      type: "polarArea",
+      data: { labels: axes.map((short) => shortLabel(short)), datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 4, right: 8, bottom: 0, left: 8 } },
+        scales: {
+          r: {
+            min: 0,
+            max: 100,
+            ticks: { display: false, backdropColor: "transparent" },
+            grid: { color: gridColor() },
+            angleLines: { color: gridColor() },
+            pointLabels: { color: textColor(), font: { size: 9, weight: 600 } },
+          },
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              label: (context: any) =>
+                `${context.label ?? ""} — ${context.dataset?.label ?? ""} : ${Number(context.raw).toFixed(1)} / 100`,
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
 function buildPanelConfig(panel: PanelModel): BuildResult {
-  if (!indicatorByShort.has(panel.x) || !indicatorByShort.has(panel.y)) {
-    return { message: "Sélectionnez deux variables valides dans le panneau de configuration." };
+  if (!indicatorByShort.has(panel.x) || !panelY(panel).every((short) => indicatorByShort.has(short))) {
+    return { message: "Sélectionnez des variables valides dans le panneau de configuration." };
   }
   try {
-    if (panel.chart === "scatter" || panel.chart === "bubble") return buildScatter(panel);
-    if (panel.chart === "line") return buildLine(panel);
-    if (panel.chart === "bar") return buildBar(panel);
-    return buildRadar(panel);
+    switch (panel.chart) {
+      case "scatter":
+      case "bubble":
+        return buildScatter(panel);
+      case "line":
+        return buildLine(panel, false);
+      case "area":
+        return buildLine(panel, true);
+      case "bar":
+        return buildBar(panel);
+      case "groupedBar":
+        return buildMultiBar(panel, false);
+      case "stackedBar":
+        return buildMultiBar(panel, true);
+      case "histogram":
+        return buildHistogram(panel);
+      case "donut":
+        return buildDonut(panel);
+      case "radar":
+        return buildRadar(panel);
+      case "polarArea":
+        return buildPolar(panel);
+      default:
+        return { message: "Type de graphique non pris en charge." };
+    }
   } catch (error) {
     console.error("[studio] construction du graphique", error);
     return { message: "Impossible de tracer ce graphique avec la sélection courante." };
+  }
+}
+
+// ── Rendu custom SVG : heatmap & boîtes à moustaches ────────────────────────
+
+function corrColor(value: number): string {
+  if (!Number.isFinite(value)) return "#101e2e";
+  const clamped = Math.max(-1, Math.min(1, value));
+  const base = [10, 20, 33];
+  const target = clamped >= 0 ? [245, 184, 75] : [34, 211, 238];
+  const weight = Math.pow(Math.abs(clamped), 0.9);
+  const rgb = base.map((channel, index) => Math.round(channel + (target[index] - channel) * weight));
+  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
+function corrTextColor(value: number): string {
+  if (!Number.isFinite(value)) return "#7e95ad";
+  return Math.abs(value) >= 0.55 ? "#04121a" : "#cfe0f4";
+}
+
+function buildHeatmapSvg(data: HeatmapData): string {
+  const n = data.vars.length;
+  const labelWidth = 104;
+  const cell = 52;
+  const rowHeight = 32;
+  const top = 36;
+  const width = labelWidth + n * cell + 12;
+  const height = top + n * rowHeight + 12;
+  const parts: string[] = [];
+  parts.push(
+    `<svg viewBox="0 0 ${width} ${height}" class="block h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Matrice de corrélation de Pearson" xmlns="http://www.w3.org/2000/svg">`
+  );
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#0a1421"/>`);
+
+  data.vars.forEach((short, index) => {
+    const center = labelWidth + index * cell + cell / 2;
+    parts.push(
+      `<text x="${center}" y="${top - 12}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="7.5" font-weight="700" fill="#89a0b9">${esc(truncate(shortLabel(short), 11))}</text>`
+    );
+  });
+
+  for (let row = 0; row < n; row++) {
+    const y = top + row * rowHeight;
+    parts.push(
+      `<text x="${labelWidth - 8}" y="${y + rowHeight / 2 + 3}" text-anchor="end" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#c7d6e6">${esc(truncate(shortLabel(data.vars[row]), 14))}</text>`
+    );
+    for (let col = 0; col < n; col++) {
+      const x = labelWidth + col * cell;
+      const value = data.matrix[row][col];
+      const sample = data.samples[row][col];
+      const isDiagonal = row === col;
+      const fill = isDiagonal ? "#16273c" : corrColor(value);
+      const text = isDiagonal ? "1.00" : Number.isFinite(value) ? value.toFixed(2) : "–";
+      const foreground = isDiagonal ? "#7e95ad" : corrTextColor(value);
+      const title = `${shortLabel(data.vars[row])} × ${shortLabel(data.vars[col])} — r = ${Number.isFinite(value) ? value.toFixed(2) : "n/a"} (n = ${sample})`;
+      parts.push(
+        `<g><title>${esc(title)}</title><rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${rowHeight - 4}" rx="4" fill="${fill}"/><text x="${x + cell / 2}" y="${y + rowHeight / 2 + 3.5}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="${foreground}">${text}</text></g>`
+      );
+    }
+  }
+  parts.push(
+    `<text x="${labelWidth}" y="${height - 3}" font-family="Manrope, system-ui, sans-serif" font-size="7.5" fill="#89a0b9">Pearson · bleu = négatif · or = positif</text>`
+  );
+  parts.push("</svg>");
+  return parts.join("");
+}
+
+function buildBoxSvg(boxes: BoxDatum[]): string {
+  const width = 560;
+  const height = 300;
+  const left = 54;
+  const right = 14;
+  const top = 16;
+  const bottom = 46;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const summaries = boxes.map((box) => ({ ...box, summary: summarize(box.values) }));
+  let min = Math.min(...summaries.map((item) => item.summary.min));
+  let max = Math.max(...summaries.map((item) => item.summary.max));
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return "";
+  if (max === min) {
+    min -= 1;
+    max += 1;
+  }
+  const pad = (max - min) * 0.08;
+  min -= pad;
+  max += pad;
+  const yScale = (value: number) => top + ((max - value) / (max - min)) * plotHeight;
+  const slot = plotWidth / summaries.length;
+  const boxWidth = Math.max(14, Math.min(46, slot * 0.46));
+
+  const parts: string[] = [];
+  parts.push(
+    `<svg viewBox="0 0 ${width} ${height}" class="block h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Boîtes à moustaches par groupe" xmlns="http://www.w3.org/2000/svg">`
+  );
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#0a1421"/>`);
+
+  for (let tick = 0; tick <= 4; tick++) {
+    const value = min + ((max - min) * tick) / 4;
+    const y = yScale(value);
+    parts.push(
+      `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="#1c2e44" stroke-width="1"/>`
+    );
+    parts.push(
+      `<text x="${left - 7}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="8" fill="#89a0b9">${compactNumber(value)}</text>`
+    );
+  }
+
+  summaries.forEach((item, index) => {
+    const center = left + slot * (index + 0.5);
+    const { summary, color } = item;
+    const yMin = yScale(summary.min);
+    const yMax = yScale(summary.max);
+    const yQ1 = yScale(summary.q1);
+    const yQ3 = yScale(summary.q3);
+    const yMedian = yScale(summary.median);
+    const title = `${item.label} — n=${summary.n} · médiane ${compactNumber(summary.median)} · min ${compactNumber(summary.min)} · max ${compactNumber(summary.max)}`;
+    parts.push(`<g><title>${esc(title)}</title>`);
+    parts.push(
+      `<line x1="${center}" y1="${yMin.toFixed(1)}" x2="${center}" y2="${yMax.toFixed(1)}" stroke="${color}" stroke-width="1.4"/>`
+    );
+    parts.push(
+      `<line x1="${(center - 9).toFixed(1)}" y1="${yMin.toFixed(1)}" x2="${(center + 9).toFixed(1)}" y2="${yMin.toFixed(1)}" stroke="${color}" stroke-width="1.4"/>`
+    );
+    parts.push(
+      `<line x1="${(center - 9).toFixed(1)}" y1="${yMax.toFixed(1)}" x2="${(center + 9).toFixed(1)}" y2="${yMax.toFixed(1)}" stroke="${color}" stroke-width="1.4"/>`
+    );
+    const rectY = Math.min(yQ1, yQ3);
+    const rectH = Math.max(2, Math.abs(yQ1 - yQ3));
+    parts.push(
+      `<rect x="${(center - boxWidth / 2).toFixed(1)}" y="${rectY.toFixed(1)}" width="${boxWidth.toFixed(1)}" height="${rectH.toFixed(1)}" rx="2" fill="${withAlpha(color, 0.3)}" stroke="${color}" stroke-width="1.4"/>`
+    );
+    parts.push(
+      `<line x1="${(center - boxWidth / 2).toFixed(1)}" y1="${yMedian.toFixed(1)}" x2="${(center + boxWidth / 2).toFixed(1)}" y2="${yMedian.toFixed(1)}" stroke="${color}" stroke-width="2.2"/>`
+    );
+    summary.outliers.forEach((outlier) => {
+      const oy = yScale(outlier);
+      parts.push(`<circle cx="${center}" cy="${oy.toFixed(1)}" r="2.3" fill="${withAlpha(color, 0.9)}"/>`);
+    });
+    parts.push("</g>");
+    parts.push(
+      `<text x="${center}" y="${height - bottom + 18}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#c7d6e6">${esc(truncate(item.label, 13))}</text>`
+    );
+    parts.push(
+      `<text x="${center}" y="${height - bottom + 31}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" fill="#89a0b9">n=${summary.n}</text>`
+    );
+  });
+
+  parts.push(
+    `<line x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="#1c2e44" stroke-width="1"/>`
+  );
+  parts.push("</svg>");
+  return parts.join("");
+}
+
+function renderCustomPanel(panel: PanelModel): BuildResult {
+  try {
+    if (panel.chart === "heatmap") {
+      const data = heatmapData(panel);
+      if (!data) return { message: "La heatmap nécessite au moins 2 variables valides (X + Y)." };
+      return { svg: buildHeatmapSvg(data) };
+    }
+    const boxes = boxData(panel);
+    if (!boxes) return { message: "Pas assez de valeurs (minimum 2) pour dessiner des boîtes à moustaches." };
+    return { svg: buildBoxSvg(boxes) };
+  } catch (error) {
+    console.error("[studio] rendu SVG", error);
+    return { message: "Impossible de dessiner ce graphique SVG." };
   }
 }
 
@@ -1011,13 +1742,14 @@ const ICONS = {
   trash:
     '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/></svg>',
   csv: '<svg width="12" height="12"><use href="#ic-filetype-csv"/></svg>',
+  svg: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 10.5L12 15l4.5-4.5"/><path d="M5 21h14"/></svg>',
 };
 
 function iconButton(
   action: string,
   label: string,
   icon: string,
-  options: { disabled?: boolean; extra?: string } = {}
+  options: { disabled?: boolean } = {}
 ): string {
   return `<button type="button" data-action="${action}" title="${esc(label)}" aria-label="${esc(label)}"${
     options.disabled ? " disabled" : ""
@@ -1026,7 +1758,19 @@ function iconButton(
 
 function insightHtml(panel: PanelModel): string {
   const insight = panelInsight(panel);
-  const parts = [`<span class="inline-flex items-baseline gap-1"><b class="num text-[11px] font-bold text-ink">${insight.n}</b>pays</span>`];
+  const unit =
+    panel.chart === "heatmap"
+      ? "var."
+      : panel.chart === "donut"
+        ? "gr."
+        : panel.chart === "box"
+          ? "boîtes"
+          : panel.chart === "radar" || panel.chart === "polarArea"
+            ? "axes"
+            : "pays";
+  const parts = [
+    `<span class="inline-flex items-baseline gap-1"><b class="num text-[11px] font-bold text-ink">${insight.n}</b>${unit}</span>`,
+  ];
   if (insight.r != null) {
     const tone = insight.r >= 0 ? "text-cyan" : "text-error";
     parts.push(
@@ -1037,26 +1781,43 @@ function insightHtml(panel: PanelModel): string {
   return parts.join('<span class="text-muted/30">·</span>');
 }
 
+function chipsHtml(panel: PanelModel): string {
+  const ys = panelY(panel);
+  const shown = ys.slice(0, 3);
+  const chips = shown
+    .map(
+      (short) =>
+        `<button type="button" data-action="config" title="${esc(indicator(short).name)} — configurer les variables" class="max-w-[124px] truncate rounded border border-border/80 bg-surface-2/50 px-1.5 py-[1px] font-mono text-[8px] font-semibold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${esc(shortLabel(short))}</button>`
+    )
+    .join("");
+  const more = ys.length > shown.length ? `<span class="font-mono text-[8px] text-muted/70">+${ys.length - shown.length}</span>` : "";
+  return `<span class="inline-flex min-w-0 flex-wrap items-center gap-1">${chips}${more}</span>`;
+}
+
 function panelCardHtml(panel: PanelModel, index: number, total: number): string {
   const isActive = panel.id === activePanelId;
+  const custom = isCustomType(panel.chart);
   const widthClass = panel.width === 2 ? "lg:col-span-2" : "";
   const activeClass = isActive ? "border-cyan/60 ring-1 ring-cyan/20" : "border-border hover:border-border/90";
-  const heightClass = panel.width === 2 ? "h-[290px] sm:h-[330px]" : "h-[250px] sm:h-[285px]";
+  const heightClass = panel.width === 2 ? "h-[300px] sm:h-[350px]" : "h-[260px] sm:h-[300px]";
   const title = displayTitle(panel);
   const subtitle = panelSubtitle(panel);
 
   return `<article data-panel-id="${panel.id}" data-panel-chart="${panel.chart}" class="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-surface/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors ${widthClass} ${activeClass}">
     <header class="flex items-start gap-2 border-b border-border/70 px-3 py-2.5">
-      <button type="button" data-action="activate" class="flex min-w-0 flex-1 items-start gap-2 text-left" title="Activer ce panneau pour l'export">
-        <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${CHART_DOTS[panel.chart]} shadow-[0_0_8px_rgba(34,211,238,0.65)]"></span>
-        <span class="min-w-0">
-          <span class="flex min-w-0 items-center gap-1.5">
-            <span class="truncate font-display text-[12.5px] font-bold tracking-tight text-ink">${esc(title)}</span>
-            <span class="shrink-0 rounded border border-border bg-surface-2/60 px-1 py-[1px] font-mono text-[7.5px] font-bold uppercase tracking-wide text-muted">${CHART_LABELS[panel.chart]}</span>
+      <div class="min-w-0 flex-1">
+        <button type="button" data-action="activate" class="flex w-full min-w-0 items-start gap-2 text-left" title="Activer ce panneau pour l'export">
+          <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${CHART_DOTS[panel.chart]} shadow-[0_0_8px_rgba(34,211,238,0.65)]"></span>
+          <span class="min-w-0">
+            <span class="flex min-w-0 items-center gap-1.5">
+              <span class="truncate font-display text-[12.5px] font-bold tracking-tight text-ink">${esc(title)}</span>
+              <span class="shrink-0 rounded border border-border bg-surface-2/60 px-1 py-[1px] font-mono text-[7.5px] font-bold uppercase tracking-wide text-muted">${CHART_LABELS[panel.chart]}</span>
+            </span>
+            <span class="mt-0.5 block truncate text-[9.5px] font-medium text-muted">${esc(subtitle)}</span>
           </span>
-          <span class="mt-0.5 block truncate text-[9.5px] font-medium text-muted">${esc(subtitle)}</span>
-        </span>
-      </button>
+        </button>
+        <div class="mt-1 min-w-0 pl-3.5">${chipsHtml(panel)}</div>
+      </div>
       <div class="flex shrink-0 items-center gap-0.5">
         ${iconButton("config", "Configurer le panneau", ICONS.config)}
         ${iconButton("duplicate", "Dupliquer", ICONS.duplicate)}
@@ -1068,43 +1829,77 @@ function panelCardHtml(panel: PanelModel, index: number, total: number): string 
     </header>
     <div class="relative min-w-0 ${heightClass} px-1.5 pb-1 pt-2">
       <canvas role="img" aria-label="${esc(title)} — ${esc(subtitle)}"></canvas>
+      <div data-panel-custom class="absolute inset-1.5 hidden overflow-hidden rounded-lg"></div>
       <div data-panel-message class="absolute inset-2 hidden flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/70 bg-surface/85 px-4 text-center text-[10.5px] leading-snug text-muted"></div>
     </div>
     <footer class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/70 px-3 py-1.5">
       <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] font-medium text-muted">${insightHtml(panel)}</div>
-      <button type="button" data-action="csv" title="Exporter les données de ce panneau en CSV" class="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[9px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.csv}CSV</button>
+      <div class="flex shrink-0 items-center gap-1">
+        ${
+          custom
+            ? `<button type="button" data-action="svg" title="Exporter ce graphique SVG" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[9px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.svg}SVG</button>`
+            : ""
+        }
+        <button type="button" data-action="csv" title="Exporter les données de ce panneau en CSV" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[9px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.csv}CSV</button>
+      </div>
     </footer>
   </article>`;
+}
+
+function showPanelMessage(card: HTMLElement, message: string): void {
+  const element = card.querySelector<HTMLElement>("[data-panel-message]");
+  if (!element) return;
+  element.textContent = message;
+  element.classList.remove("hidden");
+  element.classList.add("flex");
+}
+
+function hidePanelMessage(card: HTMLElement): void {
+  const element = card.querySelector<HTMLElement>("[data-panel-message]");
+  if (!element) return;
+  element.classList.add("hidden");
+  element.classList.remove("flex");
 }
 
 function renderPanelChart(panel: PanelModel): void {
   const card = document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`);
   if (!card) return;
   const canvas = card.querySelector<HTMLCanvasElement>("canvas");
-  const message = card.querySelector<HTMLElement>("[data-panel-message]");
-  if (!canvas) return;
+  const custom = card.querySelector<HTMLElement>("[data-panel-custom]");
+  if (!canvas || !custom) return;
 
-  const result = buildPanelConfig(panel);
-  if (!result.config) {
-    if (message) {
-      message.textContent = result.message ?? "Graphique indisponible.";
-      message.classList.remove("hidden");
-      message.classList.add("flex");
+  if (isCustomType(panel.chart)) {
+    canvas.style.display = "none";
+    custom.classList.remove("hidden");
+    const result = renderCustomPanel(panel);
+    if (!result.svg) {
+      custom.innerHTML = "";
+      showPanelMessage(card, result.message ?? "Graphique SVG indisponible.");
+      return;
     }
+    hidePanelMessage(card);
+    custom.innerHTML = result.svg;
+    const svg = custom.querySelector<SVGSVGElement>("svg");
+    if (svg) customSvgs.set(panel.id, svg);
     return;
   }
-  message?.classList.add("hidden");
-  message?.classList.remove("flex");
+
+  custom.classList.add("hidden");
+  custom.innerHTML = "";
+  customSvgs.delete(panel.id);
+  canvas.style.display = "";
+  const result = buildPanelConfig(panel);
+  if (!result.config) {
+    showPanelMessage(card, result.message ?? "Graphique indisponible.");
+    return;
+  }
+  hidePanelMessage(card);
   try {
     const chart = new Chart(canvas, result.config);
     charts.set(panel.id, chart);
   } catch (error) {
     console.error("[studio] Chart.js", error);
-    if (message) {
-      message.textContent = "Impossible d'afficher ce graphique.";
-      message.classList.remove("hidden");
-      message.classList.add("flex");
-    }
+    showPanelMessage(card, "Impossible d'afficher ce graphique.");
   }
 }
 
@@ -1121,16 +1916,21 @@ function updateStatus(): void {
 }
 
 function syncExportButtons(): void {
-  const hasActive = !!activePanel();
-  const hasCharts = charts.size > 0;
-  byId<HTMLButtonElement>("btn-export-png").disabled = !hasActive;
-  byId<HTMLButtonElement>("btn-export-csv").disabled = !hasActive;
-  byId<HTMLButtonElement>("btn-export-all").disabled = !hasCharts;
+  const active = activePanel();
+  const custom = !!active && isCustomType(active.chart);
+  const exportButton = byId<HTMLButtonElement>("btn-export-png");
+  const label = byId("btn-export-png-label");
+  label.textContent = custom ? "SVG actif" : "PNG actif";
+  exportButton.title = custom ? "Exporter le panneau SVG actif" : "Exporter le panneau actif en PNG";
+  exportButton.disabled = !active;
+  byId<HTMLButtonElement>("btn-export-csv").disabled = !active;
+  byId<HTMLButtonElement>("btn-export-all").disabled = charts.size === 0;
 }
 
 function renderGrid(): void {
   for (const chart of charts.values()) chart.destroy();
   charts.clear();
+  customSvgs.clear();
 
   const grid = byId("studio-grid");
   const empty = byId("studio-empty");
@@ -1187,7 +1987,7 @@ function duplicatePanel(id: string): void {
     title: source.title,
     chart: source.chart,
     x: source.x,
-    y: source.y,
+    y: [...source.y],
     size: source.size,
     group: source.group,
     width: source.width,
@@ -1220,6 +2020,7 @@ function removePanel(id: string): void {
   const chart = charts.get(id);
   chart?.destroy();
   charts.delete(id);
+  customSvgs.delete(id);
   panels.splice(index, 1);
   if (activePanelId === id) {
     activePanelId = panels[index]?.id ?? panels[index - 1]?.id ?? null;
@@ -1228,9 +2029,93 @@ function removePanel(id: string): void {
   showToast("Panneau supprimé.");
 }
 
-// ── Drawer de configuration ─────────────────────────────────────────────────
+// ── Listes de variables (drawer + picker) ───────────────────────────────────
 
-let drawerBound = false;
+function variableRow(short: string, mode: "drawer" | "picker"): string {
+  const meta = indicator(short);
+  const pole = poleOf(short);
+  const search = normalizeSearch(`${meta.name} ${short} ${POLE_META[pole].label}`);
+  if (mode === "drawer") {
+    return `<label data-var-row data-search="${esc(search)}" class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-2/70">
+      <input type="checkbox" data-y-key="${short}" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-[10.5px] font-semibold text-ink">${esc(meta.name)}</span>
+        <span class="block font-mono text-[8px] text-muted/80">${short}</span>
+      </span>
+    </label>`;
+  }
+  return `<div data-var-row data-search="${esc(search)}" class="flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-surface-2/70">
+    <label class="flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border/70 bg-surface-2/50 px-1 py-0.5 font-mono text-[8px] font-bold text-muted transition-colors hover:text-cyan" title="Définir comme variable X">
+      <input type="radio" name="picker-x" data-picker-x value="${short}" class="h-3 w-3 accent-cyan" />X
+    </label>
+    <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+      <input type="checkbox" data-picker-y value="${short}" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
+      <span class="min-w-0">
+        <span class="block truncate text-[10.5px] font-semibold text-ink">${esc(meta.name)}</span>
+        <span class="block font-mono text-[8px] text-muted/80">${short}</span>
+      </span>
+    </label>
+  </div>`;
+}
+
+function renderVariableLists(): void {
+  if (listsRendered) return;
+  const drawerList = byId("cfg-y-list");
+  const pickerList = byId("picker-list");
+  const build = (mode: "drawer" | "picker"): string =>
+    POLES.map((pole) => {
+      const rows = orderedIndicators
+        .filter((meta) => poleByIndicator.get(meta.short_name) === pole)
+        .map((meta) => variableRow(meta.short_name, mode))
+        .join("");
+      return `<div data-var-group>
+          <p class="sticky top-0 z-[1] bg-surface/95 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.14em] text-muted/80 backdrop-blur-sm">${poleLabel(pole)}</p>
+          <div class="pb-1">${rows}</div>
+        </div>`;
+    }).join("");
+  drawerList.innerHTML = build("drawer");
+  pickerList.innerHTML = build("picker");
+  listsRendered = true;
+}
+
+function poleLabel(pole: string): string {
+  return POLE_META[pole as Pole]?.label ?? pole;
+}
+
+function updateYCounter(): void {
+  const count = byId("cfg-y-list").querySelectorAll<HTMLInputElement>("input[data-y-key]:checked").length;
+  byId("cfg-y-count").textContent = `${count}/${MAX_Y}`;
+}
+
+function updatePickerCounter(): void {
+  const count = byId("picker-list").querySelectorAll<HTMLInputElement>("input[data-picker-y]:checked").length;
+  byId("picker-count").textContent = `${count}/${MAX_Y} Y`;
+}
+
+function filterVariableList(listId: string, query: string): void {
+  const list = byId(listId);
+  const needle = normalizeSearch(query.trim());
+  list.querySelectorAll<HTMLElement>("[data-var-row]").forEach((row) => {
+    const match = !needle || (row.dataset.search ?? "").includes(needle);
+    row.style.display = match ? "" : "none";
+  });
+  list.querySelectorAll<HTMLElement>("[data-var-group]").forEach((group) => {
+    const hasRow = !!group.querySelector<HTMLElement>("[data-var-row]") &&
+      [...group.querySelectorAll<HTMLElement>("[data-var-row]")].some((row) => row.style.display !== "none");
+    group.style.display = hasRow ? "" : "none";
+  });
+}
+
+function enforceMaxY(container: HTMLElement, input: HTMLInputElement, selector: string): boolean {
+  if (!input.checked) return true;
+  const checked = container.querySelectorAll<HTMLInputElement>(`${selector}:checked`);
+  if (checked.length <= MAX_Y) return true;
+  input.checked = false;
+  showToast(`Maximum ${MAX_Y} variables Y par panneau.`);
+  return false;
+}
+
+// ── Drawer de configuration ─────────────────────────────────────────────────
 
 function cfgTitle(): HTMLInputElement {
   return byId<HTMLInputElement>("cfg-title");
@@ -1238,8 +2123,8 @@ function cfgTitle(): HTMLInputElement {
 function cfgX(): HTMLSelectElement {
   return byId<HTMLSelectElement>("cfg-x");
 }
-function cfgY(): HTMLSelectElement {
-  return byId<HTMLSelectElement>("cfg-y");
+function cfgYList(): HTMLElement {
+  return byId("cfg-y-list");
 }
 function cfgSize(): HTMLSelectElement {
   return byId<HTMLSelectElement>("cfg-size");
@@ -1255,43 +2140,69 @@ function paintDraftTypes(): void {
 }
 
 function syncDrawerHints(): void {
-  const selectX = cfgX();
-  const selectSize = cfgSize();
-  const hintX = byId("hint-x");
-  const hintSize = byId("hint-size");
-  const note = byId("cfg-note");
-
-  selectX.disabled = draftType === "bar";
-  hintX.textContent =
-    draftType === "bar"
-      ? "non utilisée"
-      : draftType === "line"
-        ? "mode pôle"
-        : draftType === "radar"
-          ? "axe radar"
-          : "axe horizontal";
-
-  selectSize.disabled = draftType !== "bubble";
-  hintSize.textContent = draftType === "bubble" ? "rayon des bulles" : "non utilisée";
-
-  note.textContent = CHART_NOTES[draftType];
+  const xUsed = draftType === "scatter" || draftType === "bubble" || draftType === "heatmap";
+  const sizeUsed = draftType === "bubble";
+  cfgX().disabled = !xUsed;
+  byId("hint-x").textContent = xUsed ? "utilisée" : "non utilisée";
+  cfgSize().disabled = !sizeUsed;
+  byId("hint-size").textContent = sizeUsed ? "rayon des bulles" : "non utilisée";
+  byId("cfg-type-hint").textContent = CHART_NOTES[draftType];
+  byId("hint-y").textContent =
+    draftType === "scatter" || draftType === "bubble" || draftType === "bar" || draftType === "histogram"
+      ? "Seule la 1re variable Y est utilisée par ce type."
+      : draftType === "line" || draftType === "area"
+        ? "Une courbe par variable Y (moyenne Afrique) si plusieurs Y."
+        : draftType === "groupedBar" || draftType === "stackedBar"
+          ? "Une série / une strate par variable Y (top 10 pays)."
+          : draftType === "donut"
+            ? "En mode pôle, les parts sont calculées par variable Y."
+            : draftType === "radar" || draftType === "polarArea"
+              ? "Axes = variables Y (complétées si moins de 3)."
+              : draftType === "heatmap"
+                ? "Matrice X + toutes les variables Y (7 max)."
+                : "En mode pôle : une boîte par variable Y ; sinon 1re variable Y par groupe.";
+  byId("cfg-note").textContent =
+    "Les filtres globaux (année, région, revenu, imputées) s'appliquent en direct à ce panneau. " +
+    (draftType === "bubble"
+      ? "La taille est réservée aux bulles."
+      : draftType === "heatmap" || draftType === "box"
+        ? "Ce type est rendu en SVG : export SVG disponible."
+        : "");
+  updateAutoTitlePlaceholder();
 }
 
 function updateAutoTitlePlaceholder(): void {
-  cfgTitle().placeholder = autoTitle(draftType, cfgX().value, cfgY().value);
+  const checked = [...cfgYList().querySelectorAll<HTMLInputElement>("input[data-y-key]:checked")].map(
+    (input) => input.dataset.yKey ?? DEFAULT_Y
+  );
+  cfgTitle().placeholder = autoTitle(draftType, cfgX().value, checked.length ? checked : [DEFAULT_Y]);
 }
 
-function openDrawer(panel: PanelModel): void {
+function syncDrawer(panel: PanelModel): void {
   editingId = panel.id;
   draftType = panel.chart;
   cfgTitle().value = panel.title ?? "";
   cfgX().value = panel.x;
-  cfgY().value = panel.y;
+  cfgX().disabled = !(panel.chart === "scatter" || panel.chart === "bubble" || panel.chart === "heatmap");
   cfgSize().value = panel.size;
   cfgGroup().value = panel.group;
+  const selected = new Set(panelY(panel));
+  cfgYList().querySelectorAll<HTMLInputElement>("input[data-y-key]").forEach((input) => {
+    input.checked = selected.has(input.dataset.yKey ?? "");
+  });
+  byId<HTMLInputElement>("cfg-search").value = "";
+  filterVariableList("cfg-y-list", "");
   paintDraftTypes();
   syncDrawerHints();
-  updateAutoTitlePlaceholder();
+  updateYCounter();
+}
+
+function openDrawer(panel: PanelModel): void {
+  if (!dataReady) {
+    showToast("Les variables sont encore en cours de chargement…");
+    return;
+  }
+  syncDrawer(panel);
   byId("panel-drawer").classList.remove("hidden");
   requestAnimationFrame(() => cfgTitle().focus());
 }
@@ -1307,10 +2218,17 @@ function applyDrawer(): void {
     closeDrawer();
     return;
   }
+  const ys = [...cfgYList().querySelectorAll<HTMLInputElement>("input[data-y-key]:checked")].map(
+    (input) => input.dataset.yKey ?? ""
+  );
+  if (!ys.length) {
+    showToast("Sélectionnez au moins une variable Y.");
+    return;
+  }
   panel.chart = draftType;
   panel.title = cfgTitle().value.trim() || null;
   panel.x = cfgX().value;
-  panel.y = cfgY().value;
+  panel.y = ys.slice(0, MAX_Y);
   panel.size = cfgSize().value;
   panel.group = cfgGroup().value as GroupKind;
   closeDrawer();
@@ -1318,7 +2236,74 @@ function applyDrawer(): void {
   showToast("Panneau mis à jour.");
 }
 
-// ── Export PNG / CSV ────────────────────────────────────────────────────────
+// ── Sélecteur de variables (picker) ─────────────────────────────────────────
+
+function pickerPanel(): PanelModel | undefined {
+  return activePanel();
+}
+
+function syncPicker(): void {
+  const panel = pickerPanel();
+  const xValue = panel?.x ?? DEFAULT_X;
+  const yValues = new Set(panel ? panelY(panel) : [DEFAULT_Y]);
+  byId("picker-title").textContent = panel ? "Variables du panneau actif" : "Variables du nouveau panneau";
+  byId("picker-subtitle").textContent = panel
+    ? `${displayTitle(panel)} · ${CHART_LABELS[panel.chart]}`
+    : "Aucun panneau actif — un nouveau panneau sera créé.";
+  byId("picker-list")
+    .querySelectorAll<HTMLInputElement>("input[data-picker-x]")
+    .forEach((input) => {
+      input.checked = input.value === xValue;
+    });
+  byId("picker-list")
+    .querySelectorAll<HTMLInputElement>("input[data-picker-y]")
+    .forEach((input) => {
+      input.checked = yValues.has(input.value);
+    });
+  byId<HTMLInputElement>("picker-search").value = "";
+  filterVariableList("picker-list", "");
+  updatePickerCounter();
+  byId<HTMLButtonElement>("btn-picker-apply").disabled = !dataReady;
+}
+
+function openPicker(): void {
+  if (!dataReady) {
+    showToast("Les variables sont encore en cours de chargement…");
+    return;
+  }
+  syncPicker();
+  byId("variable-picker").classList.remove("hidden");
+  requestAnimationFrame(() => byId<HTMLInputElement>("picker-search").focus());
+}
+
+function closePicker(): void {
+  byId("variable-picker").classList.add("hidden");
+}
+
+function applyPicker(): void {
+  const checked = [...byId("picker-list").querySelectorAll<HTMLInputElement>("input[data-picker-y]:checked")].map(
+    (input) => input.value
+  );
+  if (!checked.length) {
+    showToast("Cochez au moins une variable Y.");
+    return;
+  }
+  const xInput = byId("picker-list").querySelector<HTMLInputElement>("input[data-picker-x]:checked");
+  const xValue = xInput?.value ?? pickerPanel()?.x ?? DEFAULT_X;
+  const panel = pickerPanel();
+  if (panel) {
+    panel.x = xValue;
+    panel.y = checked.slice(0, MAX_Y);
+    renderGrid();
+    showToast("Variables appliquées au panneau actif.");
+  } else {
+    addPanel({ x: xValue, y: checked.slice(0, MAX_Y), chart: "scatter", size: DEFAULT_SIZE });
+    showToast("Nouveau panneau créé avec ces variables.");
+  }
+  closePicker();
+}
+
+// ── Export PNG / SVG / CSV ──────────────────────────────────────────────────
 
 function triggerDownload(url: string, filename: string): void {
   const link = document.createElement("a");
@@ -1333,11 +2318,27 @@ function downloadCanvas(canvas: HTMLCanvasElement, filename: string): void {
   triggerDownload(canvas.toDataURL("image/png"), filename);
 }
 
+function downloadSvg(svg: SVGSVGElement, filename: string): void {
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const viewBox = svg.viewBox?.baseVal;
+  if (viewBox && viewBox.width > 0 && viewBox.height > 0) {
+    clone.setAttribute("width", String(viewBox.width));
+    clone.setAttribute("height", String(viewBox.height));
+    clone.setAttribute("style", "background:#0a1421");
+  }
+  const source = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(clone)}`;
+  const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, filename);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function exportPanelPNG(id: string): void {
   const panel = panelById(id);
   const chart = charts.get(id);
   if (!panel || !chart) {
-    showToast("Aucun graphique à exporter.");
+    showToast("Aucun graphique bitmap à exporter pour ce panneau.");
     return;
   }
   const source = chart.canvas;
@@ -1359,10 +2360,10 @@ function exportPanelPNG(id: string): void {
   context.textBaseline = "middle";
   context.fillStyle = "#e9f2ff";
   context.font = `700 ${Math.round(16 * dpr)}px Sora, Manrope, system-ui, sans-serif`;
-  context.fillText(displayTitle(panel), Math.round(18 * dpr), Math.round(22 * dpr));
+  context.fillText(displayTitle(panel), Math.round(18 * dpr), Math.round(22 * dpr), output.width - Math.round(200 * dpr));
   context.fillStyle = "#89a0b9";
   context.font = `500 ${Math.round(10 * dpr)}px Manrope, system-ui, sans-serif`;
-  context.fillText(panelSubtitle(panel), Math.round(18 * dpr), Math.round(41 * dpr));
+  context.fillText(panelSubtitle(panel), Math.round(18 * dpr), Math.round(41 * dpr), output.width - Math.round(160 * dpr));
   context.fillStyle = "#22d3ee";
   context.font = `700 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
   context.textAlign = "right";
@@ -1373,12 +2374,39 @@ function exportPanelPNG(id: string): void {
   showToast("PNG du panneau actif exporté.");
 }
 
+function exportPanelSVG(id: string): void {
+  const panel = panelById(id);
+  const svg =
+    customSvgs.get(id) ?? document.querySelector<SVGSVGElement>(`[data-panel-id="${id}"] [data-panel-custom] svg`);
+  if (!panel || !svg) {
+    showToast("Aucun graphique SVG à exporter pour ce panneau.");
+    return;
+  }
+  downloadSvg(svg, `opendataviz-studio-${slug(displayTitle(panel))}-${filters.year}.svg`);
+  showToast("SVG du panneau actif exporté.");
+}
+
+function exportActivePanel(): void {
+  const panel = activePanel();
+  if (!panel) {
+    showToast("Aucun panneau actif.");
+    return;
+  }
+  if (isCustomType(panel.chart)) exportPanelSVG(panel.id);
+  else exportPanelPNG(panel.id);
+}
+
 function exportAllPNG(): void {
   const entries = panels
     .map((panel) => ({ panel, chart: charts.get(panel.id) }))
     .filter((entry): entry is { panel: PanelModel; chart: Chart } => !!entry.chart);
+  const skipped = panels.filter((panel) => isCustomType(panel.chart)).length;
   if (!entries.length) {
-    showToast("Aucun graphique à exporter.");
+    showToast(
+      skipped
+        ? "Les panneaux restants sont en SVG — exportez-les individuellement via « SVG actif »."
+        : "Aucun graphique à exporter."
+    );
     return;
   }
 
@@ -1391,7 +2419,7 @@ function exportAllPNG(): void {
   const width = Math.max(...entries.map((entry) => entry.chart.canvas.width)) + pad * 2;
   const height =
     pad * 2 +
-    entries.reduce((sum, entry) => sum + headerHeight + entry.chart.canvas.height + gap, 0) +
+    entries.reduce((total, entry) => total + headerHeight + entry.chart.canvas.height + gap, 0) +
     footerHeight;
 
   const output = document.createElement("canvas");
@@ -1413,7 +2441,12 @@ function exportAllPNG(): void {
     context.textAlign = "left";
     context.fillStyle = "#e9f2ff";
     context.font = `700 ${Math.round(13 * dpr)}px Sora, Manrope, system-ui, sans-serif`;
-    context.fillText(displayTitle(entry.panel), pad + Math.round(14 * dpr), y + headerHeight / 2, width - pad * 2 - Math.round(90 * dpr));
+    context.fillText(
+      displayTitle(entry.panel),
+      pad + Math.round(14 * dpr),
+      y + headerHeight / 2,
+      width - pad * 2 - Math.round(90 * dpr)
+    );
     context.fillStyle = "#89a0b9";
     context.font = `600 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
     context.textAlign = "right";
@@ -1426,18 +2459,19 @@ function exportAllPNG(): void {
   context.fillStyle = "#89a0b9";
   context.font = `500 ${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
   context.fillText(
-    `OPENDATAVIZ · STUDIO D'ANALYSE — ${filters.year} — ${entries.length} panneaux`,
+    `OPENDATAVIZ · STUDIO D'ANALYSE — ${filters.year} — ${entries.length} panneaux bitmap${skipped ? ` (+${skipped} SVG ignorés)` : ""}`,
     pad,
     height - pad
   );
 
   downloadCanvas(output, `opendataviz-studio-complet-${filters.year}.png`);
-  showToast("Export PNG du studio généré.");
+  showToast(skipped ? `PNG exporté (${skipped} panneau(x) SVG ignoré(s)).` : "Export PNG du studio généré.");
 }
 
 function exportPanelCSV(id: string): void {
   const panel = panelById(id);
   if (!panel) return;
+  const short = primaryY(panel);
   const base = `opendataviz-studio-${slug(displayTitle(panel))}-${filters.year}`;
 
   if (panel.chart === "scatter" || panel.chart === "bubble") {
@@ -1451,7 +2485,7 @@ function exportPanelCSV(id: string): void {
       "year",
       `x_${panel.x}`,
       "x_is_imputed",
-      `y_${panel.y}`,
+      `y_${short}`,
       "y_is_imputed",
       ...(useSize ? ["size_indicator", "size_value", "size_is_imputed"] : []),
     ];
@@ -1472,7 +2506,7 @@ function exportPanelCSV(id: string): void {
     return;
   }
 
-  if (panel.chart === "line") {
+  if (panel.chart === "line" || panel.chart === "area") {
     const headers = ["year", "group", "indicator", "indicator_label", "mean_value", "n_countries"];
     const rows: (string | number | null)[][] = [];
     for (const series of lineSeries(panel)) {
@@ -1488,7 +2522,7 @@ function exportPanelCSV(id: string): void {
 
   if (panel.chart === "bar") {
     const cells = barCells(panel);
-    const headers = ["rank", "iso3", "country", "region", "income", "year", `y_${panel.y}`, "y_is_imputed"];
+    const headers = ["rank", "iso3", "country", "region", "income", "year", `y_${short}`, "y_is_imputed"];
     const rows = cells.map((cell, index) => [
       index + 1,
       cell.iso3,
@@ -1504,19 +2538,136 @@ function exportPanelCSV(id: string): void {
     return;
   }
 
-  const axes = radarAxes(panel);
-  const axisMaps = axes.map((short) => new Map(crossSection(short).map((cell) => [cell.iso3, cell.value])));
-  const headers = ["iso3", "country", "region", "income", "year", ...axes];
-  const rows = profiles
-    .filter(([, profile]) => inScope(profile))
-    .map(([iso3, profile]) => [
-      iso3,
-      profile.name,
-      profile.region,
-      profile.income_level,
+  if (panel.chart === "groupedBar" || panel.chart === "stackedBar") {
+    const ys = panelY(panel);
+    const top = barCells(panel).slice(0, MULTI_BAR_LIMIT);
+    const maps = ys.map((varShort) => new Map(crossSection(varShort).map((cell) => [cell.iso3, cell.value] as const)));
+    const headers = ["iso3", "country", "region", "income", "year", ...ys];
+    const rows = top.map((cell) => [
+      cell.iso3,
+      cell.name,
+      cell.region,
+      cell.income,
       filters.year,
-      ...axisMaps.map((map) => map.get(iso3) ?? null),
+      ...maps.map((map) => map.get(cell.iso3) ?? null),
     ]);
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "histogram") {
+    const data = histogramData(panel);
+    const headers = ["bin_start", "bin_end", "group", "count"];
+    const rows: (string | number | null)[][] = [];
+    if (data) {
+      data.labels.forEach((_label, index) => {
+        data.datasets.forEach((dataset) => {
+          rows.push([round2(data.edges[index]), round2(data.edges[index + 1]), dataset.label, dataset.counts[index]]);
+        });
+      });
+    }
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "donut") {
+    const data = donutData(panel);
+    const headers = ["group", "value", "share_pct", "mode", "year"];
+    const rows: (string | number | null)[][] = [];
+    if (data) {
+      const total = data.values.reduce((acc, value) => acc + value, 0);
+      data.labels.forEach((label, index) => {
+        const value = data.values[index];
+        rows.push([label, value, total > 0 ? round2((value / total) * 100) : 0, data.mode, filters.year]);
+      });
+    }
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "radar" || panel.chart === "polarArea") {
+    const axes = radarAxes(panel);
+    const headers = ["group", "indicator", "indicator_label", "normalized_value_0_100", "year"];
+    const rows: (string | number | null)[][] = [];
+    if (panel.group === "pole") {
+      axes.forEach((varShort) => {
+        const mean = normalizedMean(varShort, "pole", null);
+        rows.push(["Moyenne Afrique", varShort, indicator(varShort).name, mean == null ? null : round2(mean), filters.year]);
+      });
+    } else {
+      groupDefs(panel.group).forEach((group) => {
+        axes.forEach((varShort) => {
+          const mean = normalizedMean(varShort, panel.group, group.value);
+          rows.push([group.label, varShort, indicator(varShort).name, mean == null ? null : round2(mean), filters.year]);
+        });
+      });
+    }
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "heatmap") {
+    const data = heatmapData(panel);
+    const headers = ["variable_a", "variable_b", "label_a", "label_b", "pearson_r", "n_countries", "year"];
+    const rows: (string | number | null)[][] = [];
+    if (data) {
+      data.vars.forEach((varA, i) => {
+        data.vars.forEach((varB, j) => {
+          rows.push([
+            varA,
+            varB,
+            indicator(varA).name,
+            indicator(varB).name,
+            Number.isFinite(data.matrix[i][j]) ? round2(data.matrix[i][j]) : null,
+            data.samples[i][j],
+            filters.year,
+          ]);
+        });
+      });
+    }
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  const boxes = boxData(panel) ?? [];
+  const headers = [
+    "group",
+    "indicator",
+    "year",
+    "n_countries",
+    "min",
+    "q1",
+    "median",
+    "q3",
+    "max",
+    "lower_fence",
+    "upper_fence",
+    "outliers_count",
+  ];
+  const labelToShort = new Map(panelY(panel).map((varShort) => [shortLabel(varShort), varShort] as const));
+  const rows = boxes.map((box) => {
+    const summary = summarize(box.values);
+    const varShort = panel.group === "pole" ? labelToShort.get(box.label) ?? short : short;
+    return [
+      box.label,
+      varShort,
+      filters.year,
+      summary.n,
+      round2(summary.min),
+      round2(summary.q1),
+      round2(summary.median),
+      round2(summary.q3),
+      round2(summary.max),
+      round2(summary.lowerFence),
+      round2(summary.upperFence),
+      summary.outliers.length,
+    ];
+  });
   downloadCSV(`${base}.csv`, headers, rows);
   showToast("CSV du panneau actif exporté.");
 }
@@ -1549,7 +2700,7 @@ function showToast(message: string): void {
   toast.textContent = message;
   toast.classList.remove("hidden");
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.add("hidden"), 2200);
+  toastTimer = setTimeout(() => toast.classList.add("hidden"), 2400);
 }
 
 // ── Événements ──────────────────────────────────────────────────────────────
@@ -1588,6 +2739,9 @@ function bindGrid(): void {
       case "csv":
         exportPanelCSV(id);
         break;
+      case "svg":
+        exportPanelSVG(id);
+        break;
       case "activate":
         setActivePanel(id);
         break;
@@ -1616,11 +2770,10 @@ function bindToolbar(): void {
   });
 
   byId("btn-add-panel").addEventListener("click", () => addPanel());
-  byId("btn-export-png").addEventListener("click", () => {
-    if (activePanelId) exportPanelPNG(activePanelId);
-  });
+  byId("btn-export-png").addEventListener("click", exportActivePanel);
   byId("btn-export-csv").addEventListener("click", () => {
-    if (activePanelId) exportPanelCSV(activePanelId);
+    const panel = activePanel();
+    if (panel) exportPanelCSV(panel.id);
   });
   byId("btn-export-all").addEventListener("click", exportAllPNG);
   byId("btn-reset").addEventListener("click", resetStudio);
@@ -1630,10 +2783,14 @@ function bindToolbar(): void {
     const preset = target.closest<HTMLElement>("[data-preset]");
     if (preset) {
       byId<HTMLDetailsElement>("preset-menu").open = false;
+      const ys = (preset.dataset.y || DEFAULT_Y)
+        .split(",")
+        .map((value) => value.trim())
+        .filter((value) => value.length > 0);
       addPanel({
         chart: (preset.dataset.chart as ChartKind) || "scatter",
         x: preset.dataset.x || DEFAULT_X,
-        y: preset.dataset.y || DEFAULT_Y,
+        y: ys.length ? ys : [DEFAULT_Y],
         size: preset.dataset.size || DEFAULT_SIZE,
       });
       return;
@@ -1643,21 +2800,31 @@ function bindToolbar(): void {
 }
 
 function bindDrawer(): void {
-  if (drawerBound) return;
-  drawerBound = true;
-
   document.querySelectorAll<HTMLElement>("[data-cfg-type]").forEach((button) => {
     button.addEventListener("click", () => {
       draftType = (button.dataset.cfgType as ChartKind) || "scatter";
       paintDraftTypes();
       syncDrawerHints();
-      updateAutoTitlePlaceholder();
     });
   });
 
-  [cfgX(), cfgY()].forEach((select) =>
-    select.addEventListener("change", () => updateAutoTitlePlaceholder())
-  );
+  cfgX().addEventListener("change", updateAutoTitlePlaceholder);
+  cfgYList().addEventListener("change", (event) => {
+    const input = (event.target as HTMLElement).closest<HTMLInputElement>("input[data-y-key]");
+    if (!input) return;
+    enforceMaxY(cfgYList(), input, "input[data-y-key]");
+    updateYCounter();
+    updateAutoTitlePlaceholder();
+  });
+
+  byId<HTMLInputElement>("cfg-search").addEventListener("input", (event) => {
+    filterVariableList("cfg-y-list", (event.target as HTMLInputElement).value);
+  });
+  byId<HTMLInputElement>("cfg-search").addEventListener("keydown", (event) => {
+    // Entrée dans la recherche ne doit pas soumettre le formulaire (et donc
+    // appliquer/prévisualiser la configuration en cours de saisie).
+    if (event.key === "Enter") event.preventDefault();
+  });
 
   document.querySelectorAll<HTMLElement>("[data-close-drawer]").forEach((button) =>
     button.addEventListener("click", closeDrawer)
@@ -1674,10 +2841,50 @@ function bindDrawer(): void {
     closeDrawer();
     if (id) removePanel(id);
   });
+}
+
+function bindPicker(): void {
+  byId("btn-open-variables").addEventListener("click", openPicker);
+  byId("btn-picker-apply").addEventListener("click", applyPicker);
+  document.querySelectorAll<HTMLElement>("[data-close-picker]").forEach((button) =>
+    button.addEventListener("click", closePicker)
+  );
+  byId("picker-backdrop").addEventListener("click", closePicker);
+
+  byId<HTMLInputElement>("picker-search").addEventListener("input", (event) => {
+    filterVariableList("picker-list", (event.target as HTMLInputElement).value);
+  });
+
+  byId("picker-list").addEventListener("change", (event) => {
+    const target = event.target as HTMLElement;
+    const input = target.closest<HTMLInputElement>("input[data-picker-y]");
+    if (input) {
+      enforceMaxY(byId("picker-list"), input, "input[data-picker-y]");
+      updatePickerCounter();
+    }
+    const radio = target.closest<HTMLInputElement>("input[data-picker-x]");
+    if (radio) {
+      byId("picker-list")
+        .querySelectorAll<HTMLInputElement>("input[data-picker-x]")
+        .forEach((element) => {
+          element.checked = element === radio;
+        });
+    }
+  });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !byId("panel-drawer").classList.contains("hidden")) closeDrawer();
+    if (event.key !== "Escape") return;
+    if (!byId("variable-picker").classList.contains("hidden")) {
+      closePicker();
+      return;
+    }
+    if (!byId("panel-drawer").classList.contains("hidden")) closeDrawer();
   });
+}
+
+function updateVariablesButton(): void {
+  byId<HTMLButtonElement>("btn-open-variables").disabled = !dataReady;
+  byId<HTMLButtonElement>("btn-picker-apply").disabled = !dataReady;
 }
 
 // ── Bootstrap ───────────────────────────────────────────────────────────────
@@ -1689,7 +2896,9 @@ async function main(): Promise<void> {
   bindGrid();
   bindToolbar();
   bindDrawer();
+  bindPicker();
   syncFilterControls();
+  updateVariablesButton();
   renderGrid();
 
   const data: DashboardData = await loadDashboardData();
@@ -1699,11 +2908,15 @@ async function main(): Promise<void> {
     for (const meta of list) {
       indicatorByShort.set(meta.short_name, meta);
       poleByIndicator.set(meta.short_name, pole as Pole);
+      orderedIndicators.push(meta);
     }
   }
 
+  dataReady = true;
+  renderVariableLists();
+  updateVariablesButton();
   renderGrid();
-  showToast("Studio prêt — cliquez un panneau pour l'activer.");
+  showToast("Studio prêt — 13 types disponibles, cliquez un panneau pour l'activer.");
 }
 
 main().catch((error) => {

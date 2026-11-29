@@ -208,3 +208,12 @@ Les sources restent **World Bank WDI** et **IMF WEO** à ce stade ; l'architectu
 - **Nettoyage** : graphiques extrêmes filtrés (2–98e percentile) pour éviter qu'un outlier écrase l'échelle.
 
 **Sources** : toujours World Bank WDI + IMF WEO ; l'architecture d'ingestion est prête pour de nouvelles sources.
+
+### Studio v3 — palette complète
+
+- **13 types** : nuage, bulles, ligne, aire, barres classement, barres groupées, barres empilées, histogramme, donut, radar, aire polaire, heatmap de corrélation, boîtes à moustaches.
+- **Sélecteur de variables** searchable : X unique, Y multiples (jusqu'à 6, groupés par pôle), taille, groupe ; chips des Y dans chaque panneau.
+- Panneaux toujours éditables (ajouter, configurer, dupliquer, déplacer, redimensionner, supprimer), imports/exports PNG/SVG/CSV.
+- Heatmap et boîtes à moustaches en SVG natif, corrélations calculées avec n par paire.
+- Nuages robustes aux outliers (2–98e percentile).
+- Console Copilote agrandie (max 1152 px, hauteur 74dvh).

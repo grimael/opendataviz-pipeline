@@ -193,7 +193,7 @@ Guide complet, pas à pas, pour déployer l'API et le dashboard gratuitement sur
 
 Astro 5 + Tailwind CSS v4, généré statiquement (aucun rendu côté serveur à l'exécution — chaque page est du HTML pré-généré qui s'hydrate avec un peu de TypeScript vanilla par page). Voir `dashboard/README.md` pour le détail page par page, les tokens de design et le workflow de dev.
 
-Neuf pages : une vue d'ensemble (`/`), quatre pages pôle (`/economy/`, `/health/`, `/education/`, `/infrastructure/`), un catalogue de données centralisé (`/data/`), un atelier d'analyse statistique (`/statistiques/`), une page méthodologie (`/resources/`), et l'assistant IA (`/assistant/`). S'y ajoutent **54 fiches Country Intelligence** (`/country/{ISO3}/`) : scores économie/santé/éducation/infrastructures, lecture rapide, trajectoire, projections fiables et comparaison régionale.
+Dix pages : une vue d'ensemble (`/`), un **Explorer** unifié (`/explorer/`), quatre pages pôle (`/economy/`, `/health/`, `/education/`, `/infrastructure/`), un catalogue de données centralisé (`/data/`), un atelier d'analyse statistique (`/statistiques/`), une page méthodologie (`/resources/`), et l'assistant IA (`/assistant/`). S'y ajoutent **54 fiches Country Intelligence** (`/country/{ISO3}/`) : scores économie/santé/éducation/infrastructures, lecture rapide, trajectoire, projections fiables et comparaison régionale.
 
 ## L'API
 

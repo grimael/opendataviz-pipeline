@@ -8,6 +8,7 @@ const { active } = Astro.props;
 
 const navItems = [
   { key: "home", href: "/", label: "Vue d'ensemble", icon: "ic-compass" },
+  { key: "explorer", href: "/explorer/", label: "Explorer", icon: "ic-filter" },
   ...POLES.map((p) => ({ key: p, href: `/${p.toLowerCase()}/`, label: POLE_META[p].label, icon: POLE_META[p].sidebarIcon })),
 ];
 

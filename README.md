@@ -535,6 +535,27 @@ Le mart `mart_country_indicator_year` applique la priorité de source
 `is_forecast`, `source_count` et `is_multi_source`. Les tests dbt couvrent
 l'unicité des clés, les valeurs non nulles et les valeurs acceptées.
 
+## Orchestration & validation
+
+La validation des contrats bruts utilise **Pandera** (`ingest/validation.py`) :
+les schémas World Bank et IMF vérifient codes pays ISO3, année, type de valeur,
+fréquence et drapeau de prévision avant toute publication du vintage.
+
+L'orchestration est décrite avec **Dagster** (`orchestration/definitions.py`) :
+
+- assets `raw_worldbank`, `raw_imf_weo`, `dbt_mart` ;
+- job `daily_pipeline` ;
+- schedule `daily_pipeline_schedule` (06:00 UTC).
+
+```bash
+pip install -r requirements-ingest.txt -r requirements-orchestration.txt
+dagster dev -m orchestration.definitions   # UI locale optionnelle
+python -m pytest tests/test_orchestration.py -q
+```
+
+Le job CI `Orchestration (Dagster)` valide le graphe d'assets ; le job backend
+exécute les tests Pandera et d'ingestion.
+
 ## Tests
 
 ```bash

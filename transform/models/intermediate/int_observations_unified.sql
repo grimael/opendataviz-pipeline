@@ -8,6 +8,11 @@ with combined as (
     select *, 2 as source_priority
     from {{ ref('stg_imf__weo_observations') }}
 
+    union all
+
+    select *, 3 as source_priority
+    from {{ ref('stg_unicef__observations') }}
+
 ),
 
 deduplicated as (

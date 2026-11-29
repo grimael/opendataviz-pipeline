@@ -21,6 +21,8 @@ from ingest.config import (
     INGEST_DB_PATH,
     DatasetConfig,
     SourceConfig,
+    UNICEF,
+    UNICEF_GLOBAL_DATA,
     WORLD_BANK,
     WORLD_BANK_WDI,
 )
@@ -35,6 +37,12 @@ from ingest.sources.imf_weo import (
 )
 from ingest.sources.imf_weo import (
     resolve_indicator_codes as resolve_imf_indicator_codes,
+)
+from ingest.sources.unicef import (
+    UNICEF_COLUMNS,
+    parse_unicef_sdmx,
+    resolve_indicator_codes as resolve_unicef_indicator_codes,
+    unicef_observations_resource,
 )
 from ingest.sources.worldbank import (
     Fetch as WorldBankFetch,
@@ -61,6 +69,21 @@ WDI_PARQUET_SCHEMA = pa.schema(
 )
 
 WEO_PARQUET_SCHEMA = pa.schema(
+    [
+        pa.field("country_iso3", pa.string(), nullable=False),
+        pa.field("country_name", pa.string(), nullable=False),
+        pa.field("indicator_code", pa.string(), nullable=False),
+        pa.field("indicator_name", pa.string(), nullable=False),
+        pa.field("year", pa.int64(), nullable=False),
+        pa.field("value", pa.float64(), nullable=True),
+        pa.field("unit", pa.string(), nullable=False),
+        pa.field("frequency", pa.string(), nullable=False),
+        pa.field("is_forecast", pa.bool_(), nullable=False),
+        pa.field("source", pa.string(), nullable=False),
+    ]
+)
+
+UNICEF_PARQUET_SCHEMA = pa.schema(
     [
         pa.field("country_iso3", pa.string(), nullable=False),
         pa.field("country_name", pa.string(), nullable=False),
@@ -430,5 +453,87 @@ def run_imf_weo_ingestion(
         pipeline_factory=make_imf_pipeline,
         parquet_schema=WEO_PARQUET_SCHEMA,
         dlt_columns=WEO_COLUMNS,
+        started_at=started_at,
+    )
+
+
+def make_unicef_pipeline(
+    pipeline_name: str = "unicef_pipeline",
+    dataset_name: str = "unicef_dataset",
+    destination: Any = "duckdb",
+) -> dlt.Pipeline:
+    """Create a dlt pipeline instance for UNICEF."""
+    return dlt.pipeline(
+        pipeline_name=pipeline_name,
+        dataset_name=dataset_name,
+        destination=destination,
+        pipelines_dir=str(DLT_PIPELINES_DIR),
+    )
+
+
+def run_unicef_ingestion(
+    start_year: int = 2000,
+    end_year: int = 2026,
+    indicators: list[str] | tuple[str, ...] | None = None,
+    vintage: date | None = None,
+    run_id: str | None = None,
+    raw_store: RawStore | None = None,
+    dlt_pipeline: dlt.Pipeline | None = None,
+    now: datetime | None = None,
+    allow_empty: bool = False,
+) -> IngestResult:
+    """Ingest UNICEF child health/welfare observations."""
+    started_at = perf_counter()
+    retrieved_at, resolved_run_id, resolved_vintage = _resolve_run_context(
+        start_year=start_year,
+        end_year=end_year,
+        now=now,
+        run_id=run_id,
+    )
+    if vintage is not None:
+        resolved_vintage = vintage
+
+    indicator_codes = resolve_unicef_indicator_codes(indicators)
+    raw_rows: list[dict[str, Any]] = []
+
+    for rows in unicef_observations_resource(indicator_codes=indicator_codes):
+        for r in rows:
+            if start_year <= r["year"] <= end_year:
+                raw_rows.append(r)
+
+    raw_rows.sort(
+        key=lambda row: (
+            row["indicator_code"],
+            row["country_iso3"],
+            row["year"],
+        )
+    )
+
+    if not raw_rows and not allow_empty:
+        raise EmptyExtractionError(
+            endpoint=UNICEF_GLOBAL_DATA.endpoint_template,
+            indicators=indicator_codes,
+            start_year=start_year,
+            end_year=end_year,
+            source_name=UNICEF.name,
+        )
+
+    validate_observations(raw_rows, source_key=UNICEF.key)
+
+    return _archive_and_load(
+        raw_rows=raw_rows,
+        source=UNICEF,
+        dataset=UNICEF_GLOBAL_DATA,
+        indicators=indicator_codes,
+        start_year=start_year,
+        end_year=end_year,
+        retrieved_at=retrieved_at,
+        vintage=resolved_vintage,
+        run_id=resolved_run_id,
+        raw_store=raw_store,
+        dlt_pipeline=dlt_pipeline,
+        pipeline_factory=make_unicef_pipeline,
+        parquet_schema=UNICEF_PARQUET_SCHEMA,
+        dlt_columns=UNICEF_COLUMNS,
         started_at=started_at,
     )

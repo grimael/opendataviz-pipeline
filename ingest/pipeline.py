@@ -25,6 +25,7 @@ from ingest.config import (
     WORLD_BANK_WDI,
 )
 from ingest.raw_store import RawStore, StoredVintage
+from ingest.validation import validate_observations
 from ingest.sources.imf_weo import (
     Fetch as IMFFetch,
 )
@@ -342,6 +343,8 @@ def run_worldbank_ingestion(
             source_name=WORLD_BANK.name,
         )
 
+    validate_observations(raw_rows, source_key=WORLD_BANK.key)
+
     return _archive_and_load(
         raw_rows=raw_rows,
         source=WORLD_BANK,
@@ -409,6 +412,8 @@ def run_imf_weo_ingestion(
             end_year=end_year,
             source_name=IMF.name,
         )
+
+    validate_observations(raw_rows, source_key=IMF.key)
 
     return _archive_and_load(
         raw_rows=raw_rows,

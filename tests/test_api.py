@@ -595,3 +595,16 @@ def test_v1_country_intelligence_unknown_country_is_404(client):
     response = client.get("/v1/countries/ZZZ/intelligence")
 
     assert response.status_code == 404
+
+def test_v1_meta_exposes_marketplace_metadata(client):
+    response = client.get("/v1/meta")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"] == "OpenDataViz API"
+    assert body["status"] == "beta"
+    assert body["coverage"]["countries"] >= 2
+    assert any(
+        endpoint["path"] == "/v1/countries/{iso3}/intelligence"
+        for endpoint in body["endpoints"]
+    )

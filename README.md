@@ -193,7 +193,7 @@ Guide complet, pas à pas, pour déployer l'API et le dashboard gratuitement sur
 
 Astro 5 + Tailwind CSS v4, généré statiquement (aucun rendu côté serveur à l'exécution — chaque page est du HTML pré-généré qui s'hydrate avec un peu de TypeScript vanilla par page). Voir `dashboard/README.md` pour le détail page par page, les tokens de design et le workflow de dev.
 
-Dix pages : une vue d'ensemble (`/`), un **Explorer** unifié (`/explorer/`), quatre pages pôle (`/economy/`, `/health/`, `/education/`, `/infrastructure/`), un catalogue de données centralisé (`/data/`), un atelier d'analyse statistique (`/statistiques/`), une page méthodologie (`/resources/`), et l'assistant IA (`/assistant/`). S'y ajoutent **54 fiches Country Intelligence** (`/country/{ISO3}/`) : scores économie/santé/éducation/infrastructures, lecture rapide, trajectoire, projections fiables et comparaison régionale.
+Onze pages : une vue d'ensemble (`/`), un **Explorer** unifié (`/explorer/`), une page **API Marketplace** (`/marketplace/`), quatre pages pôle (`/economy/`, `/health/`, `/education/`, `/infrastructure/`), un catalogue de données centralisé (`/data/`), un atelier d'analyse statistique (`/statistiques/`), une page méthodologie (`/resources/`), et l'assistant IA (`/assistant/`). S'y ajoutent **54 fiches Country Intelligence** (`/country/{ISO3}/`) : scores économie/santé/éducation/infrastructures, lecture rapide, trajectoire, projections fiables et comparaison régionale.
 
 ## L'API
 
@@ -207,6 +207,7 @@ FastAPI, documentée en direct sur `/docs` (Swagger) et `/redoc`. Chaque route l
 | `GET /projections/{indicator}` | Projections disponibles pour un indicateur ; `reliable_only=true` limite la réponse aux lignes fiables ; chaque point expose `is_plausible` |
 | `GET /v1/countries/{iso3}/intelligence` | Digital twin pays : scores économie/santé/éducation/infrastructures, couverture observée, valeurs clés, rangs régionaux et projections fiables |
 | `POST /v1/copilot/ask` | Copilote ancré sur l'entrepôt : réponse, citations, outils utilisés et intention détectée |
+| `GET /v1/meta` | Métadonnées publiques : couverture, version, catalogue d'endpoints et paliers |
 
 ### Copilote (LangGraph)
 

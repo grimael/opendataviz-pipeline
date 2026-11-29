@@ -169,7 +169,7 @@ def parse_unicef_sdmx(
             if not country_iso3 or country_iso3 not in african_set:
                 continue
 
-            country_name = AFRICAN_COUNTRIES[country_iso3].name
+            country_name = AFRICAN_COUNTRIES[country_iso3]["name"]
             obs_dict = s_data.get("observations", {})
             for o_key, o_val in obs_dict.items():
                 val = o_val[0] if isinstance(o_val, list) and o_val else o_val

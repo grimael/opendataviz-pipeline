@@ -11,12 +11,33 @@ interface ChatMessage {
   content: string;
 }
 
-interface ToolCallLog {
+interface ToolTrace {
   name: string;
-  args: Record<string, unknown>;
+}
+
+interface Citation {
+  label: string;
+  kind: string;
+  url: string | null;
+}
+
+interface CopilotResponse {
+  answer: string;
+  citations?: Citation[];
+  tools_used?: unknown;
+  intent?: string;
+  mode?: string;
+}
+
+interface AgentChatResponse {
+  reply: string;
+  tool_calls?: unknown;
 }
 
 const TOOL_LABELS: Record<string, string> = {
+  latest_indicator: "Dernières valeurs",
+  country_intelligence: "Digital twin",
+  projections: "Projections fiables",
   list_indicators: "Liste des indicateurs",
   list_countries: "Liste des pays",
   get_indicator_timeseries: "Série temporelle",
@@ -25,31 +46,34 @@ const TOOL_LABELS: Record<string, string> = {
   get_country_profile: "Fiche pays",
   compare_countries: "Comparaison de pays",
   get_data_quality: "Qualité des données",
-  latest_indicator: "Dernières valeurs",
-  country_intelligence: "Digital twin",
-  projections: "Projections fiables",
 };
+
+const ICON_COPY = `<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></g></svg>`;
+const ICON_CHECK = `<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19.5 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON_ARROW = `<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true" class="shrink-0 text-cyan/70"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON_EXTERNAL = `<svg width="9" height="9" viewBox="0 0 24 24" aria-hidden="true" class="shrink-0 text-muted/60"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 let history: ChatMessage[] = [];
 let sending = false;
 
-const messagesEl = document.getElementById("chat-messages")!;
-const emptyEl = document.getElementById("chat-empty")!;
+const messagesEl = document.getElementById("chat-messages") as HTMLDivElement;
+const emptyEl = document.getElementById("chat-empty") as HTMLDivElement;
 const form = document.getElementById("chat-form") as HTMLFormElement;
 const input = document.getElementById("chat-input") as HTMLTextAreaElement;
 const sendBtn = document.getElementById("chat-send") as HTMLButtonElement;
+const sendIcon = document.getElementById("chat-send-icon") as unknown as SVGElement;
+const sendSpinner = document.getElementById("chat-send-spinner") as unknown as SVGElement;
 const resetBtn = document.getElementById("chat-reset") as HTMLButtonElement;
 
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-// Minimal, safe markdown: escape everything first, then re-introduce **bold**
-// and bullet lists. The system prompt asks the model to stick to this exact
-// subset, but LLMs don't always comply perfectly — as a fallback, headers
-// ("#"/"##"/"###") are downgraded to bold text, numbered lists ("1. ") are
-// treated as bullets too, and horizontal rules ("---") are dropped, so an
-// occasional slip still renders cleanly instead of showing raw syntax.
+// Minimal, safe markdown: everything is escaped first, then only a small
+// subset of formatting is reintroduced (**bold**, bullet / numbered lists).
+// The backend prompt asks for this subset; as a fallback headings are
+// downgraded to bold text and horizontal rules are dropped, so an occasional
+// slip still renders cleanly instead of leaking raw syntax.
 function renderMarkdown(text: string): string {
   const escaped = escapeHtml(text);
   const lines = escaped.split("\n");
@@ -69,7 +93,7 @@ function renderMarkdown(text: string): string {
     const bulletMatch = line.match(/^\s*(?:[-*]|\d+[.)])\s+(.*)/);
     if (bulletMatch) {
       if (!inList) {
-        html += '<ul class="list-disc pl-4 my-1 space-y-0.5">';
+        html += '<ul class="list-disc pl-4 my-1.5 space-y-0.5">';
         inList = true;
       }
       html += `<li>${bulletMatch[1]}</li>`;
@@ -82,75 +106,293 @@ function renderMarkdown(text: string): string {
   return html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
 }
 
+function normalizeTools(raw: unknown): ToolTrace[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ToolTrace[] = [];
+  for (const item of raw as unknown[]) {
+    if (typeof item === "string" && item) {
+      out.push({ name: item });
+    } else if (item && typeof item === "object") {
+      const name = (item as { name?: unknown }).name;
+      if (typeof name === "string" && name) out.push({ name });
+    }
+  }
+  return out;
+}
+
+function normalizeCitations(raw: unknown): Citation[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Citation[] = [];
+  for (const item of raw as unknown[]) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    const label = typeof record.label === "string" ? record.label.trim() : "";
+    if (!label) continue;
+    out.push({
+      label,
+      kind: typeof record.kind === "string" && record.kind ? record.kind : "source",
+      url: typeof record.url === "string" && record.url ? record.url : null,
+    });
+  }
+  return out;
+}
+
+// Only absolute http(s) links are rendered as anchors: citation labels/URLs
+// come from the API, so a defensive protocol check avoids javascript: URLs.
+function safeUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function scrollToBottom() {
   messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function autoResize() {
+  input.style.height = "auto";
+  input.style.height = `${Math.min(input.scrollHeight, 128)}px`;
+}
+
+function setSending(active: boolean) {
+  sending = active;
+  sendBtn.disabled = active;
+  resetBtn.disabled = active;
+  sendBtn.setAttribute("aria-busy", String(active));
+  sendIcon.classList.toggle("hidden", active);
+  sendSpinner.classList.toggle("hidden", !active);
+}
+
+function renderToolBadges(tools: ToolTrace[]): string {
+  if (!tools.length) return "";
+  const seen = new Set<string>();
+  const chips = tools
+    .filter((tool) => {
+      if (seen.has(tool.name)) return false;
+      seen.add(tool.name);
+      return true;
+    })
+    .map((tool) => {
+      const label = TOOL_LABELS[tool.name] ?? tool.name;
+      return `<span class="inline-flex items-center gap-1 rounded-full border border-cyan/20 bg-cyan/10 px-2 py-0.5 text-[9.5px] font-semibold text-cyan">
+        <svg width="9" height="9"><use href="#ic-node"/></svg>${escapeHtml(label)}
+      </span>`;
+    })
+    .join("");
+  return `<div class="flex flex-wrap items-center gap-1.5">
+    <span class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Outils</span>${chips}
+  </div>`;
+}
+
+function renderCitations(citations: Citation[]): string {
+  const items = citations
+    .map((citation) => {
+      const url = safeUrl(citation.url);
+      const kind = escapeHtml(citation.kind);
+      const label = escapeHtml(citation.label);
+      const dotClass = citation.kind === "model" ? "bg-gold" : "bg-cyan";
+      const body = `<span class="h-1 w-1 shrink-0 rounded-full ${dotClass}"></span>
+        <span class="max-w-[16rem] truncate">${label}</span>
+        <span class="text-[8px] uppercase tracking-[0.1em] text-muted/60">${kind}</span>`;
+      if (url) {
+        return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${label} — ${kind}" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[10px] font-semibold text-muted transition-colors hover:border-cyan/40 hover:text-ink">${body}${ICON_EXTERNAL}</a>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[10px] font-semibold text-muted">${body}</span>`;
+    })
+    .join("");
+  if (!items) return "";
+  return `<div class="flex flex-wrap items-center gap-1.5">
+    <span class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Sources</span>${items}
+  </div>`;
+}
+
+function buildFollowUps(intent: string): string[] {
+  switch (intent) {
+    case "profile":
+      return [
+        "Compare ce pays avec deux voisins",
+        "Quelles sont ses projections à 2030 ?",
+        "Quel est son score de qualité des données ?",
+      ];
+    case "compare":
+      return [
+        "Quel pays arrive en tête en 2023 ?",
+        "Montre l'évolution sur les 10 dernières années",
+        "Quelles sont les projections pour le premier pays ?",
+      ];
+    case "projection":
+      return [
+        "Compare la projection avec la dernière valeur observée",
+        "Sur quelles années le backtest est-il le plus fiable ?",
+        "Quelle est la qualité des données sources ?",
+      ];
+    case "ranking":
+      return [
+        "Montre le top 10 complet",
+        "Compare le premier et le dernier du classement",
+        "Quelle est la tendance sur 10 ans ?",
+      ];
+    case "indicator":
+      return [
+        "Compare avec deux autres pays",
+        "Montre la série des 10 dernières années",
+        "Quelles sont les projections à 2030 ?",
+      ];
+    default:
+      return [
+        "Quel est le PIB du Nigeria en 2023 ?",
+        "Compare l'espérance de vie entre le Kenya et le Ghana",
+        "Classe les 10 pays avec le meilleur accès à internet",
+      ];
+  }
+}
+
+async function copyAnswer(text: string, button: HTMLButtonElement) {
+  const original = `${ICON_COPY}<span>Copier</span>`;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Clipboard API can be unavailable (insecure context / permission).
+    try {
+      const helper = document.createElement("textarea");
+      helper.value = text;
+      helper.style.position = "fixed";
+      helper.style.opacity = "0";
+      document.body.appendChild(helper);
+      helper.select();
+      document.execCommand("copy");
+      helper.remove();
+    } catch {
+      return;
+    }
+  }
+  button.innerHTML = `${ICON_CHECK}<span>Copié</span>`;
+  button.classList.add("text-success", "border-success/40");
+  window.setTimeout(() => {
+    button.innerHTML = original;
+    button.classList.remove("text-success", "border-success/40");
+  }, 1600);
 }
 
 function appendUserMessage(text: string) {
   emptyEl.classList.add("hidden");
   const el = document.createElement("div");
-  el.className = "flex justify-end";
-  el.innerHTML = `<div class="max-w-[85%] sm:max-w-[70%] bg-cyan text-[#04121a] rounded-2xl rounded-br-md px-4 py-2.5 text-sm leading-relaxed">${escapeHtml(text)}</div>`;
+  el.className = "flex justify-end rise";
+  el.innerHTML = `<div class="max-w-[88%] rounded-2xl rounded-br-md bg-cyan px-4 py-2.5 text-[13px] font-medium leading-relaxed text-[#04121a] sm:max-w-[75%]">${escapeHtml(text)}</div>`;
   messagesEl.appendChild(el);
   scrollToBottom();
 }
 
-function appendAssistantMessage(text: string, toolCalls: ToolCallLog[]): HTMLElement {
+function appendAssistantMessage(text: string, tools: ToolTrace[], citations: Citation[], intent: string) {
   emptyEl.classList.add("hidden");
   const wrap = document.createElement("div");
-  wrap.className = "flex flex-col items-start gap-1.5";
+  wrap.className = "flex w-full flex-col items-start gap-2 rise";
 
-  const toolsHtml = toolCalls.length
-    ? `<div class="flex flex-wrap gap-1.5">${toolCalls
-        .map(
-          (tc) =>
-            `<span class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-infrastructure bg-infrastructure-soft px-2 py-1 rounded-full">
-              <svg width="10" height="10"><use href="#ic-node"/></svg> ${TOOL_LABELS[tc.name] || tc.name}
-            </span>`
-        )
-        .join("")}</div>`
+  const followUps = buildFollowUps(intent);
+  const followUpsHtml = followUps.length
+    ? `<div class="mt-0.5 w-full rounded-xl border border-border/70 bg-surface/60 p-2">
+        <div class="px-1 pb-1 text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Continuer l'analyse</div>
+        <div class="flex flex-col gap-0.5">
+          ${followUps
+            .map(
+              (question) =>
+                `<button type="button" data-followup="${escapeHtml(question)}" class="group flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-[11.5px] font-medium text-ink/90 transition-colors hover:bg-surface-2">
+                  ${ICON_ARROW}<span class="min-w-0 truncate">${escapeHtml(question)}</span>
+                </button>`
+            )
+            .join("")}
+        </div>
+      </div>`
     : "";
 
   wrap.innerHTML = `
-    ${toolsHtml}
-    <div class="max-w-[85%] sm:max-w-[70%] bg-surface-2 text-ink rounded-2xl rounded-bl-md px-4 py-2.5 text-sm leading-relaxed [&_p]:my-0.5 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0">
-      ${renderMarkdown(text)}
-    </div>
-  `;
+    ${renderToolBadges(tools)}
+    <div class="flex w-full items-start gap-2.5">
+      <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan/20 bg-cyan/10 text-cyan">
+        <svg width="14" height="14"><use href="#ic-spark"/></svg>
+      </span>
+      <div class="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-[85%]">
+        <div class="rounded-2xl rounded-tl-md border border-border bg-surface-2/70 px-4 py-3 text-[13px] leading-relaxed text-ink [&_li]:my-0.5 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_strong]:text-ink">
+          ${renderMarkdown(text)}
+        </div>
+        ${renderCitations(citations)}
+        <div class="flex items-center gap-2">
+          <button type="button" data-copy class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[10px] font-semibold text-muted transition-colors hover:border-cyan/40 hover:text-ink">
+            ${ICON_COPY}<span>Copier</span>
+          </button>
+        </div>
+        ${followUpsHtml}
+      </div>
+    </div>`;
+
   messagesEl.appendChild(wrap);
   scrollToBottom();
-  return wrap;
+
+  wrap.querySelector<HTMLButtonElement>("[data-copy]")?.addEventListener("click", (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    void copyAnswer(text, button);
+  });
+  wrap.querySelectorAll<HTMLButtonElement>("[data-followup]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const question = button.dataset.followup;
+      if (question) void sendMessage(question);
+    });
+  });
 }
 
 function appendTypingIndicator(): HTMLElement {
   emptyEl.classList.add("hidden");
   const el = document.createElement("div");
-  el.className = "flex justify-start";
+  el.className = "flex items-start gap-2.5";
   el.innerHTML = `
-    <div class="bg-surface-2 rounded-2xl rounded-bl-md px-4 py-3 flex items-center gap-1.5">
-      <span class="w-1.5 h-1.5 rounded-full bg-muted animate-bounce" style="animation-delay:0ms"></span>
-      <span class="w-1.5 h-1.5 rounded-full bg-muted animate-bounce" style="animation-delay:150ms"></span>
-      <span class="w-1.5 h-1.5 rounded-full bg-muted animate-bounce" style="animation-delay:300ms"></span>
+    <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan/20 bg-cyan/10 text-cyan">
+      <svg width="14" height="14"><use href="#ic-spark"/></svg>
+    </span>
+    <div class="flex items-center gap-2.5 rounded-2xl rounded-tl-md border border-border bg-surface-2/70 px-4 py-3">
+      <span class="flex items-center gap-1">
+        <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan" style="animation-delay:0ms"></span>
+        <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan" style="animation-delay:150ms"></span>
+        <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan" style="animation-delay:300ms"></span>
+      </span>
+      <span class="text-[11px] text-muted">Interrogation de l'entrepôt…</span>
     </div>`;
   messagesEl.appendChild(el);
   scrollToBottom();
   return el;
 }
 
-function appendErrorMessage(text: string) {
+function appendErrorMessage(text: string, title = "Réponse indisponible.") {
   emptyEl.classList.add("hidden");
   const el = document.createElement("div");
-  el.className = "flex justify-start";
-  el.innerHTML = `<div class="max-w-[85%] sm:max-w-[70%] bg-health-soft text-health rounded-2xl rounded-bl-md px-4 py-2.5 text-sm leading-relaxed font-medium">${escapeHtml(text)}</div>`;
+  el.className = "flex items-start gap-2.5 rise";
+  el.innerHTML = `
+    <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-health/25 bg-health-soft text-health">
+      <svg width="13" height="13"><use href="#ic-close"/></svg>
+    </span>
+    <div class="max-w-[85%] rounded-2xl rounded-tl-md border border-health/25 bg-health-soft/60 px-4 py-3 text-[12.5px] leading-relaxed text-health">
+      <span class="font-bold">${escapeHtml(title)}</span> ${escapeHtml(text)}
+    </div>`;
   messagesEl.appendChild(el);
   scrollToBottom();
 }
 
-async function sendMessage(text: string) {
-  if (sending || !text.trim()) return;
-  sending = true;
-  sendBtn.disabled = true;
+function rollbackUserTurn() {
+  if (history[history.length - 1]?.role === "user") history.pop();
+}
 
+async function sendMessage(raw: string) {
+  const text = raw.trim();
+  if (sending || !text) return;
+  if (text.length < 3) {
+    appendErrorMessage("Pose une question d'au moins 3 caractères pour interroger l'entrepôt.", "Question trop courte");
+    return;
+  }
+
+  setSending(true);
   appendUserMessage(text);
   history.push({ role: "user", content: text });
   const typing = appendTypingIndicator();
@@ -163,11 +405,16 @@ async function sendMessage(text: string) {
     });
 
     if (v1.ok) {
-      const body = await v1.json();
+      const body = (await v1.json()) as CopilotResponse;
       typing.remove();
-      const tools = (body.tools_used || []).map((name: string) => ({ name, args: {} }));
-      appendAssistantMessage(body.answer, tools);
-      history.push({ role: "assistant", content: body.answer });
+      const answer = typeof body.answer === "string" ? body.answer : "";
+      appendAssistantMessage(
+        answer,
+        normalizeTools(body.tools_used),
+        normalizeCitations(body.citations),
+        body.intent ?? "help"
+      );
+      history.push({ role: "assistant", content: answer });
       return;
     }
 
@@ -180,54 +427,69 @@ async function sendMessage(text: string) {
     typing.remove();
 
     if (!res.ok) {
-      const body = await res.json().catch(() => ({}) as any);
-      const detail = body?.detail || `Erreur ${res.status}`;
+      const body = (await res.json().catch(() => ({}))) as { detail?: unknown };
+      const detail =
+        typeof body.detail === "string" ? body.detail : `Erreur ${res.status} — la question n'a pas pu être traitée.`;
       appendErrorMessage(detail);
-      history.pop();
+      rollbackUserTurn();
       return;
     }
 
-    const data = await res.json();
-    appendAssistantMessage(data.reply, data.tool_calls || []);
-    history.push({ role: "assistant", content: data.reply });
-  } catch (e) {
+    const data = (await res.json()) as AgentChatResponse;
+    const reply = typeof data.reply === "string" ? data.reply : "";
+    appendAssistantMessage(reply, normalizeTools(data.tool_calls), [], "help");
+    history.push({ role: "assistant", content: reply });
+  } catch {
     typing.remove();
-    appendErrorMessage("Impossible de contacter l'API OpenDataViz. Vérifie qu'elle est bien démarrée et accessible.");
-    history.pop();
+    appendErrorMessage("Impossible de contacter l'API OpenDataViz. Vérifie que le service est démarré et accessible.");
+    rollbackUserTurn();
   } finally {
-    sending = false;
-    sendBtn.disabled = false;
+    setSending(false);
   }
 }
 
-form.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const text = input.value;
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (sending) return;
+  const text = input.value.trim();
+  if (!text) return;
   input.value = "";
-  input.style.height = "auto";
-  sendMessage(text);
+  autoResize();
+  void sendMessage(text);
 });
 
-input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) {
-    e.preventDefault();
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
     form.requestSubmit();
   }
 });
 
-input.addEventListener("input", () => {
-  input.style.height = "auto";
-  input.style.height = `${Math.min(input.scrollHeight, 128)}px`;
-});
+input.addEventListener("input", autoResize);
 
-document.getElementById("chat-starters")?.addEventListener("click", (e) => {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-starter]");
-  if (btn) sendMessage(btn.dataset.starter!);
+// One delegated listener covers the empty-state prompt cards, the
+// "3 façons d'interroger" shortcuts and every follow-up suggestion.
+document.addEventListener("click", (event) => {
+  const target = event.target as Element | null;
+  const trigger = target?.closest<HTMLElement>("[data-prompt]");
+  if (!trigger) return;
+  const question = trigger.dataset.prompt;
+  if (question) void sendMessage(question);
 });
 
 resetBtn.addEventListener("click", () => {
+  if (sending) return;
   history = [];
   messagesEl.innerHTML = "";
   messagesEl.appendChild(emptyEl);
   emptyEl.classList.remove("hidden");
+  input.value = "";
+  autoResize();
+  input.focus();
 });
+
+if (window.matchMedia("(min-width: 1024px)").matches) {
+  input.focus();
+}
+
+export {};

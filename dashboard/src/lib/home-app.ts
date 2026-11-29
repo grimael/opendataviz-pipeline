@@ -18,6 +18,7 @@ let LABELS: Record<string, string> = {};
 const CHARTS: Record<string, Chart> = {};
 let MAP: L.Map | null = null;
 let GEO_LAYER: L.GeoJSON | null = null;
+let BUBBLE_LAYER: L.LayerGroup | null = null;
 
 async function main() {
   DATA = await loadDashboardData();
@@ -30,6 +31,8 @@ async function main() {
   chartIncomeLevel();
   chartGrowthLine();
   chartScatter();
+  chartGrowthInflation();
+  renderCoverageBars();
   initMapIndicatorSelect();
   initMapObserver();
 
@@ -241,6 +244,9 @@ function initMapIndicatorSelect() {
   sel.addEventListener("change", () => {
     if (GEO_LAYER && MAP) renderChoropleth((GEO_LAYER as any)._geoData, sel.value);
   });
+  document.getElementById("map-bubble-toggle")?.addEventListener("change", () => {
+    if (GEO_LAYER && MAP) renderChoropleth((GEO_LAYER as any)._geoData, sel.value);
+  });
 }
 
 function initMapObserver() {
@@ -256,8 +262,8 @@ function initMapObserver() {
 
 async function initMap() {
   MAP = L.map("map", { scrollWheelZoom: true, zoomControl: true }).setView([2, 20], 3);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+    attribution: 'Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
     maxZoom: 8,
   }).addTo(MAP);
 
@@ -268,16 +274,84 @@ async function initMap() {
   renderChoropleth(geo, (document.getElementById("map-indicator") as HTMLSelectElement).value || "gdp");
 }
 
+const MAP_STOPS = ["#0b2b3a", "#0e5a6e", "#138fa3", "#22d3ee", "#a5f3fc"];
+
 function getColor(value: number, min: number, max: number): string {
-  if (max === min) return "#00D4FF";
+  if (max === min) return MAP_STOPS[2];
   const t = (value - min) / (max - min);
-  const colors = [
-    [244, 247, 252], [0, 212, 255], [0, 119, 190], [26, 58, 92], [10, 22, 40],
-  ];
-  const idx = Math.min(Math.floor(t * (colors.length - 1)), colors.length - 2);
-  const f = t * (colors.length - 1) - idx;
-  const [r, g, b] = colors[idx].map((c, i) => Math.round(c + f * (colors[idx + 1][i] - c)));
-  return `rgb(${r},${g},${b})`;
+  const idx = Math.min(Math.floor(t * (MAP_STOPS.length - 1)), MAP_STOPS.length - 2);
+  const f = t * (MAP_STOPS.length - 1) - idx;
+  const a = MAP_STOPS[idx];
+  const b = MAP_STOPS[idx + 1];
+  const mix = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [r1, g1, b1] = mix(a);
+  const [r2, g2, b2] = mix(b);
+  return `rgb(${Math.round(r1 + f * (r2 - r1))},${Math.round(g1 + f * (g2 - g1))},${Math.round(b1 + f * (b2 - b1))})`;
+}
+
+function renderMapLegend(min: number, max: number, indicator: string) {
+  const gradient = document.getElementById("map-legend-gradient");
+  if (gradient) gradient.style.background = `linear-gradient(90deg, ${MAP_STOPS.join(",")})`;
+  setText("map-legend-min", formatValue(min, indicator));
+  setText("map-legend-max", formatValue(max, indicator));
+}
+
+function renderMapRanking(indicator: string) {
+  const rows = Object.entries(DATA.profiles)
+    .map(([iso3, p]) => ({ iso3, name: p.name, value: p.latest?.[indicator] }))
+    .filter((r): r is { iso3: string; name: string; value: number } => typeof r.value === "number")
+    .sort((a, b) => b.value - a.value);
+  const top = rows.slice(0, 5);
+  const bottom = rows.slice(-3).reverse();
+  const el = document.getElementById("map-ranking");
+  if (!el) return;
+  setText("map-ranking-indicator", LABELS[indicator] || indicator);
+  const block = (title: string, list: typeof rows, tone: string) =>
+    `<div class="text-[9px] font-bold uppercase tracking-[0.14em] ${tone} mt-1">${title}</div>` +
+    list
+      .map(
+        (r) => `<button type="button" data-iso3="${r.iso3}" class="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface-2 transition-colors">
+          <span class="text-[11px] text-ink truncate">${r.name}</span>
+          <span class="text-[10px] font-mono text-muted tabular-nums shrink-0">${formatValue(r.value, indicator)}</span>
+        </button>`
+      )
+      .join("");
+  el.innerHTML = block("Top 5", top, "text-cyan") + block("À surveiller", bottom, "text-economy") +
+    `<p class="text-[9.5px] text-muted mt-2">${rows.length} pays couverts pour cet indicateur.</p>`;
+  el.querySelectorAll<HTMLButtonElement>("button[data-iso3]").forEach((btn) => {
+    btn.addEventListener("click", () => openCountry(btn.dataset.iso3!));
+  });
+}
+
+function renderBubbles(indicator: string) {
+  if (!MAP) return;
+  if (BUBBLE_LAYER) {
+    MAP.removeLayer(BUBBLE_LAYER);
+    BUBBLE_LAYER = null;
+  }
+  const toggle = document.getElementById("map-bubble-toggle") as HTMLInputElement | null;
+  if (!toggle?.checked) return;
+  const values = Object.entries(DATA.profiles)
+    .map(([iso3, p]) => ({ iso3, p, value: p.latest?.[indicator] }))
+    .filter((r): r is { iso3: string; p: any; value: number } => typeof r.value === "number");
+  const max = Math.max(...values.map((r) => r.value));
+  const min = Math.min(...values.map((r) => r.value));
+  const layer = L.layerGroup();
+  values.forEach(({ iso3, p, value }) => {
+    if (p.lat == null || p.lng == null) return;
+    const t = max === min ? 0.5 : (value - min) / (max - min);
+    L.circleMarker([p.lat, p.lng], {
+      radius: 4 + t * 12,
+      color: "#04121a",
+      weight: 1,
+      fillColor: t > 0.66 ? "#f5b84b" : t > 0.33 ? "#22d3ee" : "#38bdf8",
+      fillOpacity: 0.72,
+    })
+      .bindPopup(`<strong>${p.name}</strong><br>${LABELS[indicator] || indicator}: ${formatValue(value, indicator)}`)
+      .on("click", () => openCountry(iso3))
+      .addTo(layer);
+  });
+  BUBBLE_LAYER = layer.addTo(MAP);
 }
 
 function renderChoropleth(geo: any, indicator: string) {
@@ -289,12 +363,14 @@ function renderChoropleth(geo: any, indicator: string) {
   const nums = Object.values(values).filter((v): v is number => v !== null);
   const min = Math.min(...nums);
   const max = Math.max(...nums);
+  renderMapLegend(min, max, indicator);
+  renderMapRanking(indicator);
 
   GEO_LAYER = L.geoJSON(geo, {
     style: (feature: any) => {
       const iso3 = feature.properties["ISO3166-1-Alpha-3"];
       const val = values[iso3];
-      return { fillColor: val != null ? getColor(val, min, max) : "#ccc", weight: 1, color: "#fff", fillOpacity: 0.82 };
+      return { fillColor: val != null ? getColor(val, min, max) : "#101e2e", weight: 1, color: "#0a1421", fillOpacity: 0.9 };
     },
     onEachFeature: (feature: any, layer: any) => {
       const iso3 = feature.properties["ISO3166-1-Alpha-3"];
@@ -307,9 +383,71 @@ function renderChoropleth(geo: any, indicator: string) {
     },
   }).addTo(MAP);
   (GEO_LAYER as any)._geoData = geo;
+  renderBubbles(indicator);
 }
 
-// ── Country modal ────────────────────────────────────────
+function chartGrowthInflation() {
+  const canvas = document.getElementById("chart-growth-inflation") as HTMLCanvasElement | null;
+  if (!canvas) return;
+  const points = Object.entries(DATA.profiles)
+    .map(([iso3, p]) => ({ iso3, name: p.name, x: p.latest?.inflation, y: p.latest?.gdp_growth }))
+    .filter((p): p is { iso3: string; name: string; x: number; y: number } => typeof p.x === "number" && typeof p.y === "number" && p.x > -20 && p.x < 60);
+  const ctx = canvas.getContext("2d")!;
+  CHARTS.growthInflation = new Chart(ctx, {
+    type: "scatter",
+    data: {
+      datasets: [{
+        label: "Pays",
+        data: points.map((p) => ({ x: p.x, y: p.y })),
+        backgroundColor: COLORS[1] + "aa",
+        borderColor: COLORS[1],
+        pointRadius: 4,
+        pointHoverRadius: 6,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { title: { display: true, text: "Inflation (%)", color: textColor(), font: { size: 10 } }, ticks: { color: textColor(), font: { size: 9.5 } }, grid: { color: gridColor() } },
+        y: { title: { display: true, text: "Croissance (%)", color: textColor(), font: { size: 10 } }, ticks: { color: textColor(), font: { size: 9.5 } }, grid: { color: gridColor() } },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (c: any) => `${points[c.dataIndex].name}: ${c.parsed.x.toFixed(1)}% inflation, ${c.parsed.y.toFixed(1)}% croissance` } },
+      },
+      onClick: (_: any, els: any) => els[0] && openCountry(points[els[0].index].iso3),
+    } as any,
+  });
+}
+
+function renderCoverageBars() {
+  const el = document.getElementById("coverage-bars");
+  if (!el) return;
+  const poles = Object.entries(DATA.indicators);
+  el.innerHTML = poles
+    .map(([pole, list]) => {
+      let observed = 0;
+      let total = 0;
+      Object.values(DATA.profiles).forEach((p) => {
+        list.forEach((ind) => {
+          const v = p.latest?.[ind.short_name];
+          if (typeof v === "number") {
+            total += 1;
+            if (!p.latest_is_imputed?.[ind.short_name]) observed += 1;
+          }
+        });
+      });
+      const pct = total ? Math.round((100 * observed) / total) : 0;
+      const tone = pole === "Economy" ? "bg-economy" : pole === "Health" ? "bg-health" : pole === "Education" ? "bg-education" : "bg-infrastructure";
+      return `<div>
+        <div class="flex items-center justify-between text-[11px]"><span class="font-semibold">${pole}</span><span class="text-muted tabular-nums">${pct}% observé · ${total} valeurs</span></div>
+        <div class="h-1.5 rounded-full bg-surface-2 mt-1.5 overflow-hidden"><div class="h-full ${tone}" style="width:${pct}%"></div></div>
+      </div>`;
+    })
+    .join("");
+}
+
 function openCountry(iso3: string) {
   const p = DATA.profiles[iso3];
   if (!p) return;

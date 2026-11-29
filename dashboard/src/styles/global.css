@@ -155,3 +155,38 @@
     animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
+
+/* Leaflet dark surface */
+.leaflet-container {
+  background: #07111c;
+  font-family: "Manrope", ui-sans-serif, system-ui, sans-serif;
+}
+.leaflet-popup-content-wrapper,
+.leaflet-tooltip {
+  background: #0a1421;
+  color: #e9f2ff;
+  border: 1px solid #1c2e44;
+  border-radius: 10px;
+  box-shadow: 0 17px 40px rgba(0, 0, 0, 0.45);
+}
+.leaflet-popup-tip {
+  background: #0a1421;
+}
+.leaflet-popup-content {
+  margin: 10px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.leaflet-control-zoom a,
+.leaflet-control-attribution {
+  background: rgba(10, 20, 33, 0.92) !important;
+  color: #89a0b9 !important;
+  border-color: #1c2e44 !important;
+}
+.leaflet-bar {
+  border: 1px solid #1c2e44;
+  box-shadow: none;
+}
+.leaflet-control-attribution a {
+  color: #7dd3fc !important;
+}

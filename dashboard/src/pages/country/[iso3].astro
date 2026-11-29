@@ -50,6 +50,7 @@ const { profile } = Astro.props as { profile: CountryProfile };
   <section class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4">
     <BentoCard title="Scores du digital twin" subtitle="Percentiles continentaux, pondérés par la couverture observée">
       <div id="country-scores" class="grid grid-cols-2 gap-3"></div>
+      <div class="h-52 mt-1"><canvas id="chart-country-radar"></canvas></div>
       <p id="country-coverage" class="text-[11px] text-muted mt-3"></p>
     </BentoCard>
     <BentoCard title="Lecture rapide" subtitle="Générée à partir des forces et faiblesses relatives" class="lg:col-span-2">

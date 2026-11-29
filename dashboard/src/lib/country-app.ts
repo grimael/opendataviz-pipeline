@@ -2,7 +2,7 @@ import Chart from "chart.js/auto";
 
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
-import { COLORS, textColor, gridColor, compactNumber } from "./chartTheme";
+import { COLORS, textColor, gridColor, compactNumber, radarOpts } from "./chartTheme";
 import { API_BASE_URL } from "./config";
 import type { DashboardData, ProjectionPoint, TrendPoint } from "./types";
 
@@ -311,6 +311,32 @@ function renderScores() {
   );
 }
 
+function renderRadar() {
+  const canvas = document.getElementById("chart-country-radar") as HTMLCanvasElement | null;
+  if (!canvas) return;
+  const scores = API
+    ? API.scores.map((s) => ({ label: s.label, score: s.score }))
+    : computeScores().map((s) => ({ label: s.definition.label, score: s.score }));
+  const ctx = canvas.getContext("2d")!;
+  new Chart(ctx, {
+    type: "radar",
+    data: {
+      labels: scores.map((s) => s.label),
+      datasets: [{
+        label: "Score /100",
+        data: scores.map((s) => Math.round(s.score ?? 0)),
+        borderColor: COLORS[0],
+        backgroundColor: COLORS[0] + "22",
+        pointBackgroundColor: COLORS[0],
+        pointBorderColor: "#04121a",
+        borderWidth: 1.5,
+        pointRadius: 2.5,
+      }],
+    },
+    options: { ...radarOpts(), layout: { padding: { top: 4, bottom: 4, left: 18, right: 18 } } },
+  });
+}
+
 function renderSummary() {
   const components: { label: string; percentile: number; scoreLabel: string }[] = API
     ? API.scores.flatMap((score) =>
@@ -609,6 +635,7 @@ async function main() {
 
   renderKpis();
   renderScores();
+  renderRadar();
   renderSummary();
   initChartControls();
   renderProjections();

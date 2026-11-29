@@ -186,3 +186,14 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 - Rapports Phase 2 : `audit/PHASE2/01` à `07`
 - ADR : `audit/PHASE1/11-adr-transformation-dbt.md`
 - Code : `ingest/`, `transform/`, `orchestration/`, `api/`, `dashboard/`
+
+## 11. Enrichissements produit (dernière passe)
+
+- **Cartographie** : fond sombre Esri, choroplèthe + bulles proportionnelles, légende min/max, palmarès top 5 / à surveiller, clic pays.
+- **Overview** : KPI resserrés, nouveaux graphiques croissance vs inflation et couverture par pôle.
+- **Country Intelligence** : radar des quatre scores, trajectoire compacte, rangs visibles.
+- **Bibliothèque de données** : 60 indicateurs, recherche, filtres, aperçu + graphique, téléchargements CSV/Excel/Stata/SPSS/Parquet (observé ou complet), export du catalogue.
+- **Analysis Studio** : sélection manuelle X/Y par pôle, 5 types de graphiques, groupes région/revenu/pôle, presets, corrélation de Pearson, top/flop, matrice de corrélation, exports PNG/CSV.
+- **Copilote** : deux colonnes, prompts classés, réponses avec outils, citations cliquables, suggestions de suivi, panneau de contexte.
+
+Les sources restent **World Bank WDI** et **IMF WEO** à ce stade ; l'architecture d'ingestion est prête pour l'ajout de nouvelles sources.

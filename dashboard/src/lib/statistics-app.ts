@@ -1,907 +1,1455 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Analysis Studio — interactive cross-indicator analysis for the OpenDataViz
+// dashboard. Chart.js only (no extra dependency): scatter, bubble, line, bar
+// and radar views over the same 54-country / 60-indicator JSON dataset, plus
+// Pearson insights, a correlation matrix and PNG / CSV exports.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import Chart from "chart.js/auto";
-import { BoxPlotController, BoxAndWiskers, ViolinController, Violin } from "@sgratzl/chartjs-chart-boxplot";
 import { loadDashboardData } from "./data";
-import { formatValue } from "./format";
-import { COLORS, textColor, gridColor } from "./chartTheme";
-import { summarize, linearRegression, histogram, sturgesBinCount, correlationMatrix } from "./stats";
-import type { DashboardData, IndicatorMeta, IndicatorsByPole } from "./types";
+import { downloadCSV, formatValue } from "./format";
+import { COLORS, POLE_COLORS, compactNumber, gridColor, radarOpts, textColor } from "./chartTheme";
+import { correlationMatrix, linearRegression, pearson } from "./stats";
+import { POLE_META, POLES } from "./types";
+import type { CountryProfile, DashboardData, IndicatorMeta, Pole, TrendPoint } from "./types";
 
-Chart.register(BoxPlotController, BoxAndWiskers, ViolinController, Violin);
+type ChartKind = "scatter" | "bubble" | "line" | "bar" | "radar";
+type GroupKind = "region" | "income" | "pole";
 
-declare global {
-  interface Window {
-    __INDICATORS_BY_POLE__: IndicatorsByPole;
-  }
-}
+const DEFAULT_X = "gdp_per_capita_ppp";
+const DEFAULT_Y = "life_expectancy";
+const DEFAULT_MATRIX = [
+  "gdp_per_capita_ppp",
+  "gdp_growth",
+  "inflation",
+  "life_expectancy",
+  "infant_mortality",
+  "literacy_rate",
+  "internet_users",
+  "electricity_access",
+];
+const FIRST_YEAR = 2000;
+const MATRIX_MAX = 8;
 
-const INDICATORS_BY_POLE = window.__INDICATORS_BY_POLE__;
-const ALL_INDICATORS: IndicatorMeta[] = Object.values(INDICATORS_BY_POLE).flat();
-const POLE_LABELS: Record<string, string> = { Economy: "Économie", Health: "Santé", Education: "Éducation", Infrastructure: "Infrastructure" };
-
-function indByShort(short: string): IndicatorMeta | undefined {
-  return ALL_INDICATORS.find((i) => i.short_name === short);
-}
-
-let DATA: DashboardData;
-let currentChart: Chart | null = null;
-let currentCanvas: HTMLCanvasElement | null = null;
-
-type AnalysisType = "distribution" | "comparison" | "correlation" | "evolution" | "ranking";
-type ChartTypeId = "histogram" | "boxplot" | "violin" | "scatter" | "bubble" | "heatmap" | "line" | "bar";
-
-const CHART_OPTIONS: Record<AnalysisType, { id: ChartTypeId; label: string }[]> = {
-  distribution: [
-    { id: "histogram", label: "Histogramme" },
-    { id: "boxplot", label: "Boîte à moustaches" },
-    { id: "violin", label: "Violon" },
-  ],
-  comparison: [
-    { id: "scatter", label: "Nuage de points" },
-    { id: "bubble", label: "Bulles" },
-  ],
-  correlation: [{ id: "heatmap", label: "Matrice de corrélation" }],
-  evolution: [{ id: "line", label: "Courbes" }],
-  ranking: [{ id: "bar", label: "Barres" }],
+const REGION_LABELS: Record<string, string> = {
+  "Central Africa": "Afrique centrale",
+  "East Africa": "Afrique de l'Est",
+  "North Africa": "Afrique du Nord",
+  "Southern Africa": "Afrique australe",
+  "West Africa": "Afrique de l'Ouest",
 };
 
-const state = {
-  analysis: "distribution" as AnalysisType,
-  chartType: "histogram" as ChartTypeId,
-  indicatorX: "gdp",
-  indicatorY: "life_expectancy",
-  indicatorsMulti: ["gdp", "life_expectancy", "literacy_rate", "internet_users"] as string[],
-  countries: [] as string[],
-  region: "",
-  incomeLevel: "",
-  year: 2024,
-  yearFrom: 2000,
-  yearTo: 2024,
-  includeImputed: true,
-  rankTopN: 15,
-  rankOrder: "desc" as "desc" | "asc",
+const INCOME_ORDER = ["Low income", "Lower middle income", "Upper middle income", "High income"];
+const INCOME_LABELS: Record<string, string> = {
+  "Low income": "Revenu faible",
+  "Lower middle income": "Revenu intermédiaire inférieur",
+  "Upper middle income": "Revenu intermédiaire supérieur",
+  "High income": "Revenu élevé",
+};
+const INCOME_COLORS: Record<string, string> = {
+  "Low income": "#fb7185",
+  "Lower middle income": "#ff8a4c",
+  "Upper middle income": "#f5b84b",
+  "High income": "#34d399",
 };
 
-const CHIP_BG = ["#E3F8FF", "#FFE9DF", "#DCFCED", "#E2EBF3", "#FFF3DC", "#FFE1E7", "#DFEEFF", "#FFE9DF"];
-const CHIP_TEXT = ["#0077BE", "#E85A2A", "#00A85C", "#1A3A5C", "#B87800", "#D6123A", "#0A1628", "#FF6B35"];
+// Compact French labels for the correlation matrix and radar axes. Only the
+// indicators likely to be picked are mapped; the rest fall back to a cleaned
+// version of the source name.
+const SHORT_LABELS: Record<string, string> = {
+  gdp: "PIB",
+  gdp_per_capita_ppp: "PIB/hab",
+  gdp_growth: "Croissance",
+  government_debt: "Dette publ.",
+  external_debt: "Dette ext.",
+  inflation: "Inflation",
+  population: "Population",
+  unemployment: "Chômage",
+  gini_index: "Gini",
+  fdi_inflows: "IDE",
+  exports_gdp: "Exportations",
+  imports_gdp: "Importations",
+  gross_savings: "Épargne",
+  capital_formation: "Investissement",
+  life_expectancy: "Espérance de vie",
+  infant_mortality: "Mortalité infantile",
+  under5_mortality: "Mortalité <5 ans",
+  maternal_mortality: "Mortalité mat.",
+  health_expenditure_gdp: "Santé % PIB",
+  health_expenditure_capita: "Santé/hab",
+  physicians_density: "Médecins",
+  hospital_beds: "Lits hôpital",
+  immunization_dpt: "Vaccin DPT",
+  immunization_measles: "Vaccin rougeole",
+  literacy_rate: "Alphabétisation",
+  youth_literacy_rate: "Alphab. jeunes",
+  primary_enrollment: "Primaire",
+  secondary_enrollment: "Secondaire",
+  tertiary_enrollment: "Supérieur",
+  pupil_teacher_ratio: "Élèves/enseignant",
+  education_expenditure_gdp: "Éduc. % PIB",
+  internet_users: "Internet",
+  electricity_access: "Électricité",
+  electricity_access_rural: "Électricité rurale",
+  basic_water_access: "Eau potable",
+  basic_sanitation_access: "Assainissement",
+  mobile_subscriptions: "Mobile",
+  broadband_subscriptions: "Haut débit",
+  paved_roads: "Routes bitumées",
+  air_passengers: "Trafic aérien",
+  renewable_energy: "Énergies renouv.",
+};
 
-async function main() {
-  DATA = await loadDashboardData();
-  document.querySelectorAll<HTMLButtonElement>("#analysis-type-picker [data-analysis]").forEach((btn) => {
-    btn.addEventListener("click", () => selectAnalysis(btn.dataset.analysis as AnalysisType));
-  });
-  document.getElementById("btn-export-png")?.addEventListener("click", exportCurrentPNG);
-  selectAnalysis("distribution");
-}
-
-function selectAnalysis(a: AnalysisType) {
-  state.analysis = a;
-  paintAnalysisPicker();
-  renderIndicatorControls();
-  renderFilterControls();
-  renderChartTypePicker();
-  renderChartOnly();
-}
-
-function paintAnalysisPicker() {
-  document.querySelectorAll<HTMLButtonElement>("#analysis-type-picker [data-analysis]").forEach((btn) => {
-    btn.dataset.active = String(btn.dataset.analysis === state.analysis);
-  });
-}
-
-// ── Indicator / country pickers ──────────────────────────────
-
-function indicatorSelectHtml(id: string, selected: string): string {
-  const groups = Object.entries(INDICATORS_BY_POLE)
-    .map(
-      ([pole, list]) =>
-        `<optgroup label="${POLE_LABELS[pole] || pole}">${list
-          .map((i) => `<option value="${i.short_name}" ${i.short_name === selected ? "selected" : ""}>${i.name}</option>`)
-          .join("")}</optgroup>`
-    )
-    .join("");
-  return `<select id="${id}" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 w-full">${groups}</select>`;
-}
-
-function renderIndicatorControls() {
-  const el = document.getElementById("indicator-controls")!;
-
-  if (state.analysis === "distribution" || state.analysis === "ranking") {
-    el.innerHTML = `
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Indicateur</label>
-        ${indicatorSelectHtml("stat-indicator-x", state.indicatorX)}
-      </div>`;
-    bindIndicatorSelect("stat-indicator-x", (v) => (state.indicatorX = v));
-  } else if (state.analysis === "comparison") {
-    el.innerHTML = `
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Axe X</label>
-        ${indicatorSelectHtml("stat-indicator-x", state.indicatorX)}
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Axe Y</label>
-        ${indicatorSelectHtml("stat-indicator-y", state.indicatorY)}
-      </div>`;
-    bindIndicatorSelect("stat-indicator-x", (v) => (state.indicatorX = v));
-    bindIndicatorSelect("stat-indicator-y", (v) => (state.indicatorY = v));
-  } else if (state.analysis === "correlation") {
-    el.innerHTML = `
-      <div class="flex flex-col gap-1.5 relative">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Indicateurs (3 à 8)</label>
-        <div id="chip-box-corr" class="flex flex-wrap items-center gap-1.5 bg-surface-2 border border-border rounded-xl px-2 py-1.5 min-h-[42px]">
-          <input id="chip-input-corr" type="text" placeholder="Ajouter un indicateur…" autocomplete="off" class="flex-1 min-w-[100px] bg-transparent outline-none text-[13px] px-1.5 py-1 text-ink placeholder:text-muted" />
-        </div>
-        <div id="chip-results-corr" class="hidden absolute left-0 top-full mt-1.5 w-full bg-surface border border-border rounded-xl shadow-lg overflow-hidden z-30 max-h-72 overflow-y-auto"></div>
-      </div>`;
-    setupChipPicker({
-      inputId: "chip-input-corr",
-      resultsId: "chip-results-corr",
-      chipBoxId: "chip-box-corr",
-      items: ALL_INDICATORS.map((i) => ({ id: i.short_name, label: i.name })),
-      selected: state.indicatorsMulti,
-      max: 8,
-      onChange: renderChartOnly,
-    });
-  } else if (state.analysis === "evolution") {
-    el.innerHTML = `
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Indicateur</label>
-        ${indicatorSelectHtml("stat-indicator-x", state.indicatorX)}
-      </div>
-      <div class="flex flex-col gap-1.5 relative">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Pays (optionnel — vide = moyenne Afrique)</label>
-        <div id="chip-box-evo" class="flex flex-wrap items-center gap-1.5 bg-surface-2 border border-border rounded-xl px-2 py-1.5 min-h-[42px]">
-          <input id="chip-input-evo" type="text" placeholder="Ajouter un pays…" autocomplete="off" class="flex-1 min-w-[100px] bg-transparent outline-none text-[13px] px-1.5 py-1 text-ink placeholder:text-muted" />
-        </div>
-        <div id="chip-results-evo" class="hidden absolute left-0 top-full mt-1.5 w-full bg-surface border border-border rounded-xl shadow-lg overflow-hidden z-30 max-h-72 overflow-y-auto"></div>
-      </div>`;
-    bindIndicatorSelect("stat-indicator-x", (v) => (state.indicatorX = v));
-    setupChipPicker({
-      inputId: "chip-input-evo",
-      resultsId: "chip-results-evo",
-      chipBoxId: "chip-box-evo",
-      items: Object.entries(DATA.profiles).map(([iso3, p]) => ({ id: iso3, label: p.name })),
-      selected: state.countries,
-      max: 6,
-      onChange: renderChartOnly,
-    });
-  }
-}
-
-function bindIndicatorSelect(id: string, setter: (v: string) => void) {
-  document.getElementById(id)?.addEventListener("change", (e) => {
-    setter((e.target as HTMLSelectElement).value);
-    renderChartOnly();
-  });
-}
-
-function setupChipPicker(opts: {
-  inputId: string;
-  resultsId: string;
-  chipBoxId: string;
-  items: { id: string; label: string }[];
-  selected: string[];
-  max: number;
-  onChange: () => void;
-}) {
-  const input = document.getElementById(opts.inputId) as HTMLInputElement;
-  const results = document.getElementById(opts.resultsId)!;
-  const chipBox = document.getElementById(opts.chipBoxId)!;
-
-  function renderChips() {
-    chipBox.querySelectorAll("[data-chip]").forEach((el) => el.remove());
-    opts.selected.forEach((id, i) => {
-      const item = opts.items.find((it) => it.id === id);
-      const chip = document.createElement("span");
-      chip.dataset.chip = id;
-      chip.className = "inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-bold";
-      chip.style.background = CHIP_BG[i % CHIP_BG.length];
-      chip.style.color = CHIP_TEXT[i % CHIP_TEXT.length];
-      chip.innerHTML = `${item?.label || id} <svg width="12" height="12" class="cursor-pointer" data-remove="${id}"><use href="#ic-close"/></svg>`;
-      chipBox.insertBefore(chip, input);
-    });
-    chipBox.querySelectorAll<SVGElement>("[data-remove]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const idx = opts.selected.indexOf(btn.dataset.remove!);
-        if (idx >= 0) opts.selected.splice(idx, 1);
-        renderChips();
-        opts.onChange();
-      });
-    });
-  }
-
-  function showMatches() {
-    const q = input.value.trim().toLowerCase();
-    const available = opts.items.filter((it) => !opts.selected.includes(it.id));
-    if (opts.selected.length >= opts.max) {
-      results.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-muted">Maximum ${opts.max} — retirez-en un pour en ajouter un autre</div>`;
-      results.classList.remove("hidden");
-      return;
-    }
-    const matches = (q ? available.filter((it) => it.label.toLowerCase().includes(q)) : available).slice(0, 60);
-    if (!matches.length) {
-      results.classList.add("hidden");
-      return;
-    }
-    results.innerHTML = matches
-      .map((it) => `<button type="button" data-id="${it.id}" class="w-full text-left px-3.5 py-2.5 text-sm hover:bg-surface-2 transition-colors">${it.label}</button>`)
-      .join("");
-    results.classList.remove("hidden");
-  }
-
-  input.addEventListener("focus", showMatches);
-  input.addEventListener("input", showMatches);
-  document.addEventListener("click", (e) => {
-    if (!(e.target instanceof Node)) return;
-    if (!results.contains(e.target) && e.target !== input) results.classList.add("hidden");
-  });
-  results.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-id]");
-    if (!btn || opts.selected.length >= opts.max) return;
-    opts.selected.push(btn.dataset.id!);
-    input.value = "";
-    results.classList.add("hidden");
-    renderChips();
-    opts.onChange();
-  });
-
-  renderChips();
-}
-
-// ── Filters ───────────────────────────────────────────────────
-
-function regionOptions(): string[] {
-  const set = new Set<string>();
-  Object.values(DATA.profiles).forEach((p) => p.region && set.add(p.region));
-  return [...set].sort();
-}
-function incomeOptions(): string[] {
-  const set = new Set<string>();
-  Object.values(DATA.profiles).forEach((p) => p.income_level && set.add(p.income_level));
-  return [...set].sort();
-}
-function yearOptions(): number[] {
-  const years: number[] = [];
-  for (let y = 2024; y >= 2000; y--) years.push(y);
-  return years;
-}
-
-function renderFilterControls() {
-  const el = document.getElementById("filter-controls")!;
-  const isEvolution = state.analysis === "evolution";
-  const isRanking = state.analysis === "ranking";
-
-  el.innerHTML = `
-    ${
-      !isEvolution
-        ? `
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Région</label>
-      <select id="flt-region" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 min-w-[170px]">
-        <option value="">Toutes les régions</option>
-        ${regionOptions()
-          .map((r) => `<option value="${r}" ${state.region === r ? "selected" : ""}>${r}</option>`)
-          .join("")}
-      </select>
-    </div>
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Niveau de revenu</label>
-      <select id="flt-income" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 min-w-[170px]">
-        <option value="">Tous niveaux</option>
-        ${incomeOptions()
-          .map((r) => `<option value="${r}" ${state.incomeLevel === r ? "selected" : ""}>${r}</option>`)
-          .join("")}
-      </select>
-    </div>
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Année</label>
-      <select id="flt-year" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 w-[110px]">
-        ${yearOptions()
-          .map((y) => `<option value="${y}" ${state.year === y ? "selected" : ""}>${y}</option>`)
-          .join("")}
-      </select>
-    </div>`
-        : `
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">De</label>
-      <select id="flt-year-from" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 w-[110px]">
-        ${yearOptions()
-          .map((y) => `<option value="${y}" ${state.yearFrom === y ? "selected" : ""}>${y}</option>`)
-          .join("")}
-      </select>
-    </div>
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">À</label>
-      <select id="flt-year-to" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 w-[110px]">
-        ${yearOptions()
-          .map((y) => `<option value="${y}" ${state.yearTo === y ? "selected" : ""}>${y}</option>`)
-          .join("")}
-      </select>
-    </div>`
-    }
-    ${
-      isRanking
-        ? `
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Nombre de pays</label>
-      <select id="flt-topn" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 w-[150px]">
-        ${[10, 15, 20, 54]
-          .map((n) => `<option value="${n}" ${state.rankTopN === n ? "selected" : ""}>Top ${n === 54 ? "54 (tous)" : n}</option>`)
-          .join("")}
-      </select>
-    </div>
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Ordre</label>
-      <div class="flex items-center gap-1 bg-surface-2 border border-border rounded-xl p-1 h-[42px]">
-        <button type="button" data-order="desc" class="rank-order-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-colors">Plus élevé</button>
-        <button type="button" data-order="asc" class="rank-order-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-colors">Plus faible</button>
-      </div>
-    </div>`
-        : ""
-    }
-    <label class="flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer h-[42px]">
-      <input type="checkbox" id="flt-imputed" ${state.includeImputed ? "checked" : ""} class="w-4 h-4 rounded accent-brand" />
-      Inclure les valeurs imputées (ML)
-    </label>
-  `;
-
-  document.getElementById("flt-region")?.addEventListener("change", (e) => {
-    state.region = (e.target as HTMLSelectElement).value;
-    renderChartOnly();
-  });
-  document.getElementById("flt-income")?.addEventListener("change", (e) => {
-    state.incomeLevel = (e.target as HTMLSelectElement).value;
-    renderChartOnly();
-  });
-  document.getElementById("flt-year")?.addEventListener("change", (e) => {
-    state.year = Number((e.target as HTMLSelectElement).value);
-    renderChartOnly();
-  });
-  document.getElementById("flt-year-from")?.addEventListener("change", (e) => {
-    state.yearFrom = Number((e.target as HTMLSelectElement).value) || 2000;
-    renderChartOnly();
-  });
-  document.getElementById("flt-year-to")?.addEventListener("change", (e) => {
-    state.yearTo = Number((e.target as HTMLSelectElement).value) || 2024;
-    renderChartOnly();
-  });
-  document.getElementById("flt-imputed")?.addEventListener("change", (e) => {
-    state.includeImputed = (e.target as HTMLInputElement).checked;
-    renderChartOnly();
-  });
-  document.getElementById("flt-topn")?.addEventListener("change", (e) => {
-    state.rankTopN = Number((e.target as HTMLSelectElement).value);
-    renderChartOnly();
-  });
-  document.querySelectorAll<HTMLButtonElement>(".rank-order-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.rankOrder = btn.dataset.order as "desc" | "asc";
-      paintRankOrderButtons();
-      renderChartOnly();
-    });
-  });
-  paintRankOrderButtons();
-}
-
-function paintRankOrderButtons() {
-  document.querySelectorAll<HTMLButtonElement>(".rank-order-btn").forEach((btn) => {
-    const active = btn.dataset.order === state.rankOrder;
-    btn.classList.toggle("bg-cyan", active);
-    btn.classList.toggle("text-[#04121a]", active);
-    btn.classList.toggle("text-muted", !active);
-  });
-}
-
-// ── Chart-type picker ─────────────────────────────────────────
-
-function renderChartTypePicker() {
-  const el = document.getElementById("chart-type-picker")!;
-  const options = CHART_OPTIONS[state.analysis];
-  if (!options.find((o) => o.id === state.chartType)) state.chartType = options[0].id;
-  el.innerHTML = options
-    .map((o) => `<button type="button" data-chart-type="${o.id}" class="chart-type-btn px-3.5 py-2 rounded-full border border-border text-xs font-bold transition-colors">${o.label}</button>`)
-    .join("");
-  el.querySelectorAll<HTMLButtonElement>("[data-chart-type]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.chartType = btn.dataset.chartType as ChartTypeId;
-      paintChartTypePicker();
-      renderChartOnly();
-    });
-  });
-  paintChartTypePicker();
-}
-
-function paintChartTypePicker() {
-  document.querySelectorAll<HTMLButtonElement>("#chart-type-picker [data-chart-type]").forEach((btn) => {
-    const active = btn.dataset.chartType === state.chartType;
-    btn.classList.toggle("bg-cyan", active);
-    btn.classList.toggle("text-[#04121a]", active);
-    btn.classList.toggle("border-brand", active);
-    btn.classList.toggle("text-muted", !active);
-  });
-}
-
-// ── Data extraction ───────────────────────────────────────────
-
-interface Point {
+interface Cell {
   iso3: string;
   name: string;
+  region: string;
+  income: string;
   value: number;
   isImputed: boolean;
+}
+
+interface GroupDef {
+  value: string;
+  label: string;
+  color: string;
+}
+
+const state: {
+  chart: ChartKind;
+  x: string;
+  y: string;
+  size: string;
+  group: GroupKind;
+  year: number;
   region: string;
+  income: string;
+  includeImputed: boolean;
+  matrix: string[];
+} = {
+  chart: "scatter",
+  x: DEFAULT_X,
+  y: DEFAULT_Y,
+  size: "population",
+  group: "region",
+  year: 2024,
+  region: "all",
+  income: "all",
+  includeImputed: true,
+  matrix: [...DEFAULT_MATRIX],
+};
+
+let DATA: DashboardData;
+let chart: Chart | null = null;
+let profiles: [string, CountryProfile][] = [];
+const indicatorByShort = new Map<string, IndicatorMeta>();
+const poleByIndicator = new Map<string, Pole>();
+
+// ── Tiny helpers ─────────────────────────────────────────────────────────────
+
+function $(id: string): HTMLElement {
+  return document.getElementById(id) as HTMLElement;
 }
 
-function scopeOk(p: { region: string; income_level?: string }): boolean {
-  return (!state.region || p.region === state.region) && (!state.incomeLevel || p.income_level === state.incomeLevel);
+function selectEl(id: string): HTMLSelectElement {
+  return document.getElementById(id) as HTMLSelectElement;
 }
 
-function crossSection(shortName: string, year: number): Point[] {
-  const out: Point[] = [];
-  for (const [iso3, p] of Object.entries(DATA.profiles)) {
-    if (!scopeOk(p)) continue;
-    const trend = p.trends?.[shortName];
-    const pt = trend?.find((t) => t.year === year);
-    if (!pt || pt.value == null) continue;
-    if (pt.is_imputed && !state.includeImputed) continue;
-    out.push({ iso3, name: p.name, value: pt.value, isImputed: pt.is_imputed, region: p.region });
-  }
-  return out;
+function esc(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function africaAverageSeries(shortName: string, yearFrom: number, yearTo: number): { year: number; value: number }[] {
-  const byYear: Record<number, number[]> = {};
-  Object.values(DATA.profiles).forEach((p) => {
-    if (!scopeOk(p)) return;
-    (p.trends?.[shortName] || []).forEach((t) => {
-      if (t.value == null || t.year < yearFrom || t.year > yearTo) return;
-      if (t.is_imputed && !state.includeImputed) return;
-      (byYear[t.year] ||= []).push(t.value);
-    });
-  });
-  return Object.keys(byYear)
-    .map(Number)
-    .sort((a, b) => a - b)
-    .map((year) => ({ year, value: byYear[year].reduce((a, b) => a + b, 0) / byYear[year].length }));
+function indicator(short: string): IndicatorMeta {
+  return indicatorByShort.get(short) ?? { code: short, short_name: short, name: short, unit: "" };
 }
 
-function natureBreakdown(points: { isImputed: boolean }[]): string {
-  const obs = points.filter((p) => !p.isImputed).length;
-  const imp = points.length - obs;
-  return imp > 0 ? `${obs} observées, ${imp} imputées (ML)` : `${obs} observées`;
+function poleOf(short: string): Pole {
+  return poleByIndicator.get(short) ?? "Economy";
 }
 
-function unitLabel(ind: IndicatorMeta): string {
-  return ind.unit ? ` (${ind.unit})` : "";
+function poleLabel(short: string): string {
+  return POLE_META[poleOf(short)]?.label ?? poleOf(short);
 }
 
-function formatShort(n: number): string {
-  const abs = Math.abs(n);
-  if (abs >= 1e9) return (n / 1e9).toFixed(1) + "Md";
-  if (abs >= 1e6) return (n / 1e6).toFixed(1) + "M";
-  if (abs >= 1e3) return (n / 1e3).toFixed(1) + "k";
-  return n.toFixed(1);
+function axisTitle(short: string): string {
+  const meta = indicator(short);
+  return meta.unit ? `${meta.name} (${meta.unit})` : meta.name;
 }
 
-// ── Header / stats-strip / methodology ────────────────────────
-
-function setHeader(title: string, subtitle: string) {
-  document.getElementById("chart-title")!.textContent = title;
-  document.getElementById("chart-subtitle")!.textContent = subtitle;
-}
-function setStatsStrip(items: { label: string; value: string }[]) {
-  document.getElementById("chart-stats-strip")!.innerHTML = items
-    .map((i) => `<span class="px-2.5 py-1.5 rounded-full bg-surface-2 font-semibold"><span class="text-muted font-medium">${i.label} :</span> ${i.value}</span>`)
-    .join("");
-}
-function setMethodology(text: string) {
-  document.getElementById("chart-methodology-text")!.textContent = text;
-  document.getElementById("chart-methodology")!.classList.remove("hidden");
-}
-function emptyMsg(msg: string): string {
-  return `<div class="h-full flex items-center justify-center text-center text-sm text-muted px-6">${msg}</div>`;
+function shortLabel(short: string): string {
+  const override = SHORT_LABELS[short];
+  if (override) return override;
+  const name = indicator(short).name.replace(/\([^)]*\)/g, "").split(",")[0].trim();
+  return name.length > 24 ? `${name.slice(0, 23)}…` : name;
 }
 
-// ── Render dispatch ────────────────────────────────────────────
-
-function renderChartOnly() {
-  document.getElementById("chart-empty")!.classList.add("hidden");
-  const wrap = document.getElementById("chart-canvas-wrap")!;
-  wrap.classList.remove("hidden");
-  wrap.innerHTML = "";
-  wrap.style.height = "";
-  currentChart?.destroy();
-  currentChart = null;
-  currentCanvas = null;
-  document.getElementById("chart-stats-strip")!.innerHTML = "";
-  document.getElementById("chart-methodology")!.classList.add("hidden");
-
-  try {
-    if (state.analysis === "distribution") renderDistribution(wrap);
-    else if (state.analysis === "comparison") renderComparison(wrap);
-    else if (state.analysis === "correlation") renderCorrelation(wrap);
-    else if (state.analysis === "evolution") renderEvolution(wrap);
-    else if (state.analysis === "ranking") renderRanking(wrap);
-  } catch (err) {
-    console.error(err);
-    wrap.innerHTML = emptyMsg("Impossible de générer ce graphique avec la sélection actuelle.");
-  }
+function withAlpha(hex: string, alpha: number): string {
+  const clean = hex.replace("#", "");
+  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
+  const value = Number.parseInt(full, 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function makeCanvas(wrap: HTMLElement): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  wrap.appendChild(c);
-  currentCanvas = c;
-  return c;
+function ratio(part: number, total: number): string {
+  return total > 0 ? `${Math.round((part / total) * 100)}%` : "—";
 }
 
-function renderDistribution(wrap: HTMLElement) {
-  const ind = indByShort(state.indicatorX)!;
-  const points = crossSection(state.indicatorX, state.year);
-  if (points.length < 3) {
-    wrap.innerHTML = emptyMsg("Pas assez de données pour cette sélection (minimum 3 pays).");
-    return;
-  }
-  const values = points.map((p) => p.value);
-
-  if (state.chartType === "histogram") {
-    const { edges, counts } = histogram(values);
-    const labels = edges.slice(0, -1).map((e, i) => `${formatShort(e)}–${formatShort(edges[i + 1])}`);
-    const canvas = makeCanvas(wrap);
-    currentChart = new Chart(canvas.getContext("2d")!, {
-      type: "bar",
-      data: { labels, datasets: [{ label: "Nombre de pays", data: counts, backgroundColor: COLORS[0] + "cc", borderRadius: 4 }] },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          x: { ticks: { color: textColor(), font: { size: 11 }, maxRotation: 0, autoSkip: true }, grid: { display: false }, title: { display: true, text: ind.name + unitLabel(ind), color: textColor(), font: { size: 12, weight: "bold" } } },
-          y: { ticks: { color: textColor(), precision: 0 }, grid: { color: gridColor() }, title: { display: true, text: "Nombre de pays", color: textColor() } },
-        },
-        plugins: { legend: { display: false } },
-      },
-    });
-    const s = summarize(values);
-    setHeader(`Distribution — ${ind.name}`, `${points.length} pays · ${state.year}`);
-    setStatsStrip([
-      { label: "Moyenne", value: formatValue(s.mean, ind.short_name) },
-      { label: "Médiane", value: formatValue(s.median, ind.short_name) },
-      { label: "Écart-type", value: formatValue(s.stdDev, ind.short_name) },
-      { label: "Min–Max", value: `${formatValue(s.min, ind.short_name)} – ${formatValue(s.max, ind.short_name)}` },
-    ]);
-    setMethodology(`n = ${points.length} pays (${natureBreakdown(points)}) · répartition en ${sturgesBinCount(values.length)} classes (règle de Sturges).`);
-  } else {
-    const regions = [...new Set(points.map((p) => p.region))].sort();
-    const dataByRegion = regions.map((r) => points.filter((p) => p.region === r).map((p) => p.value));
-    const canvas = makeCanvas(wrap);
-    currentChart = new Chart(canvas.getContext("2d")!, {
-      type: state.chartType as "boxplot" | "violin",
-      data: {
-        labels: regions,
-        datasets: [{ label: ind.name, data: dataByRegion, backgroundColor: COLORS.map((c) => c + "33"), borderColor: COLORS, borderWidth: 1.5 } as any],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          x: { ticks: { color: textColor(), font: { size: 11 } }, grid: { display: false } },
-          y: { ticks: { color: textColor() }, grid: { color: gridColor() }, title: { display: true, text: ind.name + unitLabel(ind), color: textColor(), font: { size: 12, weight: "bold" } } },
-        },
-        plugins: { legend: { display: false } },
-      } as any,
-    });
-    setHeader(`Distribution par région — ${ind.name}`, `${points.length} pays répartis en ${regions.length} régions · ${state.year}`);
-    setStatsStrip([
-      { label: "Régions", value: String(regions.length) },
-      { label: "Pays", value: String(points.length) },
-    ]);
-    const chartLabel = state.chartType === "boxplot" ? "Boîte = médiane et quartiles (Q1–Q3) ; moustaches = 1,5×IQR ; points = valeurs atypiques" : "Largeur = densité estimée des valeurs (estimation par noyau)";
-    setMethodology(`n = ${points.length} pays (${natureBreakdown(points)}) · ${chartLabel}.`);
-  }
+function describeCorrelation(r: number | null): string {
+  if (r == null || !Number.isFinite(r)) return "données insuffisantes";
+  const abs = Math.abs(r);
+  const strength = abs >= 0.7 ? "forte" : abs >= 0.4 ? "modérée" : abs >= 0.2 ? "faible" : "quasi nulle";
+  const direction = abs < 0.05 ? "" : r > 0 ? "positive" : "négative";
+  return direction ? `${strength} ${direction}` : strength;
 }
 
-function renderComparison(wrap: HTMLElement) {
-  const indX = indByShort(state.indicatorX)!;
-  const indY = indByShort(state.indicatorY)!;
-  const xs = crossSection(state.indicatorX, state.year);
-  const ys = crossSection(state.indicatorY, state.year);
-  const byIso3Y = new Map(ys.map((p) => [p.iso3, p]));
-  const paired = xs.filter((p) => byIso3Y.has(p.iso3)).map((p) => ({ ...p, y: byIso3Y.get(p.iso3)!.value }));
-  if (paired.length < 4) {
-    wrap.innerHTML = emptyMsg("Pas assez de pays communs aux deux indicateurs pour cette sélection.");
-    return;
-  }
+// ── Data access ──────────────────────────────────────────────────────────────
 
-  const xVals = paired.map((p) => p.value);
-  const yVals = paired.map((p) => p.y);
-  const reg = linearRegression(xVals, yVals);
-  const minX = Math.min(...xVals);
-  const maxX = Math.max(...xVals);
-
-  const canvas = makeCanvas(wrap);
-  const datasets: any[] = [
-    {
-      type: state.chartType === "bubble" ? "bubble" : "scatter",
-      label: `${indX.name} vs ${indY.name}`,
-      data: paired.map((p) => ({ x: p.value, y: p.y, name: p.name })),
-      backgroundColor: COLORS[0] + "bb",
-      pointRadius: 5,
-      pointHoverRadius: 7,
-    },
-  ];
-
-  if (state.chartType === "bubble") {
-    const pops = paired.map((p) => DATA.profiles[p.iso3]?.latest?.population || 0);
-    const maxPop = Math.max(...pops, 1);
-    datasets[0].data = paired.map((p, i) => ({ x: p.value, y: p.y, r: 5 + (pops[i] / maxPop) * 20, name: p.name }));
-  } else {
-    datasets.push({
-      type: "line",
-      label: "Régression linéaire",
-      data: [
-        { x: minX, y: reg.slope * minX + reg.intercept },
-        { x: maxX, y: reg.slope * maxX + reg.intercept },
-      ],
-      borderColor: "#5A6C7D",
-      borderDash: [6, 4],
-      borderWidth: 1.5,
-      pointRadius: 0,
-      fill: false,
-    });
-  }
-
-  currentChart = new Chart(canvas.getContext("2d")!, {
-    type: state.chartType === "bubble" ? "bubble" : "scatter",
-    data: { datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: { title: { display: true, text: indX.name + unitLabel(indX), color: textColor(), font: { size: 12, weight: "bold" } }, ticks: { color: textColor() }, grid: { color: gridColor() } },
-        y: { title: { display: true, text: indY.name + unitLabel(indY), color: textColor(), font: { size: 12, weight: "bold" } }, ticks: { color: textColor() }, grid: { color: gridColor() } },
-      },
-      plugins: {
-        legend: { display: state.chartType !== "bubble", labels: { color: textColor() } },
-        tooltip: {
-          callbacks: {
-            label: (c: any) => `${c.raw.name}: ${formatValue(c.raw.x, indX.short_name)}, ${formatValue(c.raw.y, indY.short_name)}`,
-          },
-        },
-      },
-    } as any,
-  });
-
-  setHeader(`${indX.name} vs ${indY.name}`, `${paired.length} pays · ${state.year}`);
-  setStatsStrip([
-    { label: "Corrélation (r)", value: reg.r.toFixed(2) },
-    { label: "R²", value: reg.r2.toFixed(2) },
-    { label: "n", value: String(paired.length) },
-  ]);
-  const extra = state.chartType === "bubble" ? "taille des bulles = population" : "droite = régression linéaire (moindres carrés)";
-  setMethodology(`Corrélation de Pearson calculée sur ${paired.length} pays disposant des deux indicateurs pour ${state.year} · ${extra}.`);
-}
-
-function correlationColor(v: number): string {
-  const clamped = Math.max(-1, Math.min(1, v));
-  const stops: [number[], number[]] = clamped < 0 ? [[26, 58, 92], [244, 247, 252]] : [[244, 247, 252], [255, 107, 53]];
-  const t = clamped < 0 ? clamped + 1 : clamped;
-  const [r, g, b] = stops[0].map((c, i) => Math.round(c + t * (stops[1][i] - c)));
-  return `rgb(${r},${g},${b})`;
-}
-
-function truncateLabel(s: string, n: number): string {
-  return s.length > n ? s.slice(0, n - 1) + "…" : s;
-}
-
-function wrapCanvasText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number) {
-  const words = text.split(" ");
-  let line = "";
-  const lines: string[] = [];
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = w;
-    } else {
-      line = test;
-    }
-  }
-  if (line) lines.push(line);
-  const truncated = lines.slice(0, 2);
-  const startY = y - ((truncated.length - 1) * lineHeight) / 2;
-  truncated.forEach((l, i) => ctx.fillText(l, x, startY + i * lineHeight));
-}
-
-function drawHeatmap(canvas: HTMLCanvasElement, labels: string[], matrix: number[][]) {
-  const n = labels.length;
-  const cell = Math.max(46, Math.min(80, Math.floor(500 / n)));
-  const leftW = 175;
-  const topH = 125;
-  const pad = 16;
-  const width = leftW + cell * n + pad;
-  const height = topH + cell * n + pad;
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
-  canvas.style.width = width + "px";
-  canvas.style.height = height + "px";
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(dpr, dpr);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, width, height);
-
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      const v = matrix[i][j];
-      const x = leftW + j * cell;
-      const y = topH + i * cell;
-      ctx.fillStyle = isNaN(v) ? "#E4EBF2" : correlationColor(v);
-      ctx.fillRect(x, y, cell - 3, cell - 3);
-      ctx.fillStyle = !isNaN(v) && Math.abs(v) > 0.55 ? "#ffffff" : "#0A1628";
-      ctx.font = "700 12px Inter, Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(isNaN(v) ? "–" : v.toFixed(2), x + (cell - 3) / 2, y + (cell - 3) / 2);
-    }
-  }
-
-  ctx.fillStyle = "#0A1628";
-  ctx.font = "600 11.5px Inter, Arial, sans-serif";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  labels.forEach((label, i) => {
-    const y = topH + i * cell + (cell - 3) / 2;
-    wrapCanvasText(ctx, truncateLabel(label, 30), leftW - 10, y, 160, 13);
-  });
-
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  labels.forEach((label, j) => {
-    const x = leftW + j * cell + (cell - 3) / 2;
-    ctx.save();
-    ctx.translate(x, topH - 10);
-    ctx.rotate(-Math.PI / 4);
-    ctx.fillText(truncateLabel(label, 24), 0, 0);
-    ctx.restore();
-  });
-}
-
-function renderCorrelation(wrap: HTMLElement) {
-  const keys = state.indicatorsMulti;
-  if (keys.length < 3) {
-    wrap.innerHTML = emptyMsg("Choisissez au moins 3 indicateurs pour une matrice de corrélation.");
-    return;
-  }
-  const inds = keys.map((k) => indByShort(k)!);
-  const valuesByKey: Record<string, Record<string, number>> = {};
-  keys.forEach((k) => {
-    valuesByKey[k] = {};
-    crossSection(k, state.year).forEach((p) => {
-      valuesByKey[k][p.iso3] = p.value;
-    });
-  });
-  const { matrix } = correlationMatrix(valuesByKey);
-
-  const canvas = document.createElement("canvas");
-  wrap.appendChild(canvas);
-  currentCanvas = canvas;
-  drawHeatmap(canvas, inds.map((i) => i.name), matrix);
-
-  let best = { i: 0, j: 1, v: 0 };
-  for (let i = 0; i < matrix.length; i++) {
-    for (let j = 0; j < matrix.length; j++) {
-      if (i === j) continue;
-      if (!isNaN(matrix[i][j]) && Math.abs(matrix[i][j]) > Math.abs(best.v)) best = { i, j, v: matrix[i][j] };
-    }
-  }
-
-  setHeader("Matrice de corrélation", `${inds.length} indicateurs · ${state.year}`);
-  setStatsStrip([{ label: "Corrélation la plus forte", value: `${inds[best.i].name} ↔ ${inds[best.j].name} (r=${best.v.toFixed(2)})` }]);
-  setMethodology(
-    `Corrélations de Pearson calculées par paire, chacune sur les pays disposant des deux indicateurs pour ${state.year} (suppression par paire des valeurs manquantes) · ${state.includeImputed ? "observées + imputées (ML)" : "valeurs observées uniquement"}.`
+function inScope(profile: CountryProfile): boolean {
+  return (
+    (state.region === "all" || profile.region === state.region) &&
+    (state.income === "all" || profile.income_level === state.income)
   );
 }
 
-function renderEvolution(wrap: HTMLElement) {
-  const ind = indByShort(state.indicatorX)!;
-  const canvas = makeCanvas(wrap);
+function trendPoint(profile: CountryProfile, short: string, year: number): TrendPoint | undefined {
+  return (profile.trends?.[short] || []).find((point) => point.year === year);
+}
+
+function usablePoint(point: TrendPoint | undefined): point is TrendPoint & { value: number } {
+  return (
+    !!point &&
+    point.value != null &&
+    Number.isFinite(point.value) &&
+    (state.includeImputed || !point.is_imputed)
+  );
+}
+
+function crossSection(short: string): Cell[] {
+  const cells: Cell[] = [];
+  for (const [iso3, profile] of profiles) {
+    if (!inScope(profile)) continue;
+    const point = trendPoint(profile, short, state.year);
+    if (!usablePoint(point)) continue;
+    cells.push({
+      iso3,
+      name: profile.name,
+      region: profile.region,
+      income: profile.income_level,
+      value: point.value,
+      isImputed: point.is_imputed,
+    });
+  }
+  return cells;
+}
+
+function groupDefs(): GroupDef[] {
+  if (state.group === "region") {
+    const regions = [...new Set(profiles.map(([, profile]) => profile.region).filter(Boolean))].sort();
+    return regions.map((region, index) => ({
+      value: region,
+      label: REGION_LABELS[region] ?? region,
+      color: COLORS[index % COLORS.length],
+    }));
+  }
+  if (state.group === "income") {
+    const present = new Set(profiles.map(([, profile]) => profile.income_level));
+    return INCOME_ORDER.filter((income) => present.has(income)).map((income, index) => ({
+      value: income,
+      label: INCOME_LABELS[income] ?? income,
+      color: INCOME_COLORS[income] ?? COLORS[index % COLORS.length],
+    }));
+  }
+  return POLES.map((pole) => ({ value: pole, label: POLE_META[pole].label, color: POLE_COLORS[pole] ?? COLORS[0] }));
+}
+
+function groupOfCell(cell: Cell): string {
+  if (state.group === "region") return cell.region;
+  if (state.group === "income") return cell.income;
+  return poleOf(state.y);
+}
+
+function groupDimensionName(): string {
+  return state.group === "region" ? "région" : state.group === "income" ? "niveau de revenu" : "pôle";
+}
+
+function meanSeries(
+  short: string,
+  match: (profile: CountryProfile) => boolean,
+  from: number,
+  to: number,
+  normalize = false
+): { x: number; y: number; n: number }[] {
+  const points: { x: number; y: number; n: number }[] = [];
+  for (let year = from; year <= to; year++) {
+    let sum = 0;
+    let n = 0;
+    for (const [, profile] of profiles) {
+      if (!inScope(profile) || !match(profile)) continue;
+      const point = trendPoint(profile, short, year);
+      if (!usablePoint(point)) continue;
+      sum += point.value;
+      n += 1;
+    }
+    if (n > 0) points.push({ x: year, y: sum / n, n });
+  }
+  if (normalize && points.length) {
+    const base = points[0].y;
+    if (Number.isFinite(base) && base !== 0) points.forEach((point) => (point.y = (point.y / base) * 100));
+  }
+  return points;
+}
+
+function attributeForGroup(profile: CountryProfile): string {
+  return state.group === "region" ? profile.region : profile.income_level;
+}
+
+function axisScale(short: string): { min: number; max: number } {
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const [, profile] of profiles) {
+    const point = trendPoint(profile, short, state.year);
+    if (!usablePoint(point)) continue;
+    min = Math.min(min, point.value);
+    max = Math.max(max, point.value);
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: 0, max: 1 };
+  if (max === min) return { min: min - 1, max: max + 1 };
+  return { min, max };
+}
+
+function normalizedMean(short: string, groupValue: string | null): number | null {
+  const scale = axisScale(short);
+  let sum = 0;
+  let n = 0;
+  for (const [, profile] of profiles) {
+    if (!inScope(profile)) continue;
+    if (groupValue != null && attributeForGroup(profile) !== groupValue) continue;
+    const point = trendPoint(profile, short, state.year);
+    if (!usablePoint(point)) continue;
+    sum += ((point.value - scale.min) / (scale.max - scale.min)) * 100;
+    n += 1;
+  }
+  return n > 0 ? sum / n : null;
+}
+
+function radarAxisKeys(): string[] {
+  const keys: string[] = [];
+  const add = (short: string) => {
+    if (indicatorByShort.has(short) && !keys.includes(short)) keys.push(short);
+  };
+  add(state.x);
+  add(state.y);
+  state.matrix.forEach(add);
+  const limited = keys.slice(0, 6);
+  if (state.group === "pole") {
+    limited.sort((a, b) => POLES.indexOf(poleOf(a)) - POLES.indexOf(poleOf(b)));
+  }
+  return limited;
+}
+
+// ── Global chart helpers ─────────────────────────────────────────────────────
+
+function legendOptions(display = true) {
+  return {
+    display,
+    position: "bottom" as const,
+    labels: {
+      color: textColor(),
+      boxWidth: 8,
+      boxHeight: 8,
+      usePointStyle: true,
+      font: { size: 10 },
+      padding: 12,
+    },
+  };
+}
+
+function tooltipOptions() {
+  return {
+    backgroundColor: "#0a1421",
+    borderColor: "#1c2e44",
+    borderWidth: 1,
+    titleColor: "#e9f2ff",
+    bodyColor: "#c7d6e6",
+    padding: 10,
+    cornerRadius: 8,
+    displayColors: true,
+  };
+}
+
+function linearAxis(titleText: string) {
+  return {
+    type: "linear" as const,
+    title: {
+      display: true,
+      text: titleText,
+      color: textColor(),
+      font: { size: 10.5, weight: 600 as const },
+      padding: { top: 4 },
+    },
+    ticks: {
+      color: textColor(),
+      font: { size: 10 },
+      maxTicksLimit: 7,
+      callback: (value: unknown) => compactNumber(Number(value)),
+    },
+    grid: { color: gridColor() },
+    border: { display: false },
+  };
+}
+
+function valueTooltip(short: string, value: unknown): string {
+  return formatValue(Number(value), short);
+}
+
+function createChart(config: unknown) {
+  destroyChart();
+  const canvas = document.getElementById("studio-chart") as HTMLCanvasElement;
+  chart = new Chart(canvas, config as any);
+}
+
+function destroyChart() {
+  if (chart) {
+    chart.destroy();
+    chart = null;
+  }
+}
+
+function showMessage(message: string) {
+  const element = $("studio-chart-message");
+  $("studio-chart-message-text").textContent = message;
+  element.classList.remove("hidden");
+  element.classList.add("flex");
+}
+
+function hideMessage() {
+  const element = $("studio-chart-message");
+  element.classList.add("hidden");
+  element.classList.remove("flex");
+}
+
+function setHeader(title: string, subtitle: string) {
+  $("studio-chart-title").textContent = title;
+  $("studio-chart-subtitle").textContent = subtitle;
+  const canvas = document.getElementById("studio-chart");
+  if (canvas) canvas.setAttribute("aria-label", `Graphique d'analyse : ${title}. ${subtitle}`);
+}
+
+function setNote(html: string) {
+  $("studio-chart-note").innerHTML = html;
+}
+
+function showEmpty(message: string, note: string) {
+  destroyChart();
+  showMessage(message);
+  setNote(note);
+}
+
+// ── Scatter / bubble ─────────────────────────────────────────────────────────
+
+function renderScatter() {
+  const isBubble = state.chart === "bubble";
+  const xCells = crossSection(state.x);
+  const yMap = new Map(crossSection(state.y).map((cell) => [cell.iso3, cell]));
+  const sizeMap =
+    isBubble && state.size !== "none"
+      ? new Map(crossSection(state.size).map((cell) => [cell.iso3, cell]))
+      : null;
+
+  const rows = xCells
+    .filter((cell) => yMap.has(cell.iso3))
+    .map((cell) => {
+      const yCell = yMap.get(cell.iso3)!;
+      const sizeCell = sizeMap?.get(cell.iso3);
+      return {
+        ...cell,
+        y: yCell.value,
+        yImputed: yCell.isImputed,
+        size: sizeCell?.value ?? null,
+      };
+    });
+
+  const xMeta = indicator(state.x);
+  const yMeta = indicator(state.y);
+  setHeader(
+    `${xMeta.name} × ${yMeta.name}`,
+    `${groupDimensionName()} · ${state.year} · ${rows.length} pays${isBubble ? " · bulles" : ""}`
+  );
+
+  if (rows.length < 3) {
+    showEmpty(
+      "Pas assez de pays communs aux deux variables (minimum 3). Élargissez les filtres ou activez les valeurs imputées.",
+      "La sélection courante ne fournit pas deux mesures pour au moins trois pays à cette année."
+    );
+    return;
+  }
+
+  const maxSize = Math.max(...rows.map((row) => row.size ?? 0), 0);
   const datasets: any[] = [];
 
-  if (state.countries.length === 0) {
-    const series = africaAverageSeries(state.indicatorX, state.yearFrom, state.yearTo);
-    if (series.length < 2) {
-      wrap.innerHTML = emptyMsg("Pas assez de données pour cette période.");
-      return;
-    }
-    datasets.push({ label: "Moyenne Afrique", data: series.map((t) => ({ x: t.year, y: t.value })), borderColor: COLORS[0], backgroundColor: COLORS[0] + "22", pointRadius: 2.5, tension: 0.3, fill: true });
-  } else {
-    state.countries.forEach((iso3, i) => {
-      const color = COLORS[i % COLORS.length];
-      const name = DATA.profiles[iso3]?.name || iso3;
-      let trend = (DATA.profiles[iso3]?.trends?.[state.indicatorX] || []).filter((t) => t.year >= state.yearFrom && t.year <= state.yearTo);
-      if (!state.includeImputed) trend = trend.filter((t) => !t.is_imputed);
-      datasets.push({
-        label: name,
-        data: trend.map((t) => ({ x: t.year, y: t.value })),
-        borderColor: color,
-        backgroundColor: color + "22",
-        pointBackgroundColor: trend.map((t) => (t.is_imputed ? color + "55" : color)),
-        pointRadius: trend.map((t) => (t.is_imputed ? 4 : 2.5)),
-        tension: 0.3,
-        fill: false,
-      });
+  groupDefs().forEach((group) => {
+    const points = rows.filter((row) => groupOfCell(row) === group.value);
+    if (!points.length) return;
+    const color = group.color;
+    const data = points.map((row) => ({
+      x: row.value,
+      y: row.y,
+      ...(isBubble ? { r: bubbleRadius(row.size, maxSize) } : {}),
+      name: row.name,
+      iso3: row.iso3,
+      size: row.size,
+      observed: !row.isImputed && !row.yImputed,
+    }));
+    datasets.push({
+      label: group.label,
+      data,
+      backgroundColor: withAlpha(color, 0.68),
+      borderColor: color,
+      borderWidth: 1,
+      ...(isBubble
+        ? { hoverBorderWidth: 2 }
+        : { pointRadius: 5, pointHoverRadius: 7, pointBorderColor: color, pointBackgroundColor: withAlpha(color, 0.68) }),
+    });
+  });
+
+  const regression = linearRegression(
+    rows.map((row) => row.value),
+    rows.map((row) => row.y)
+  );
+  const minX = Math.min(...rows.map((row) => row.value));
+  const maxX = Math.max(...rows.map((row) => row.value));
+  if (maxX > minX) {
+    datasets.push({
+      type: "line",
+      label: `Tendance OLS (r = ${regression.r.toFixed(2)})`,
+      data: [
+        { x: minX, y: regression.slope * minX + regression.intercept },
+        { x: maxX, y: regression.slope * maxX + regression.intercept },
+      ],
+      borderColor: "#94a3b8",
+      borderDash: [5, 4],
+      borderWidth: 1.25,
+      pointRadius: 0,
+      pointHoverRadius: 0,
+      fill: false,
+      tension: 0,
     });
   }
 
-  currentChart = new Chart(canvas.getContext("2d")!, {
-    type: "line",
+  const observed = rows.filter((row) => !row.isImputed && !row.yImputed).length;
+  const imputed = rows.length - observed;
+  const sizeNote =
+    isBubble && state.size !== "none"
+      ? ` Rayon des bulles proportionnel à √${esc(indicator(state.size).name)}.`
+      : "";
+
+  createChart({
+    type: isBubble ? "bubble" : "scatter",
     data: { datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: { padding: { top: 6, right: 10, bottom: 0, left: 0 } },
+      interaction: { mode: "nearest", intersect: true },
       scales: {
-        x: { type: "linear", title: { display: true, text: "Année", color: textColor() }, ticks: { color: textColor(), maxRotation: 0, autoSkip: true, maxTicksLimit: 10 }, grid: { color: gridColor() } },
-        y: { title: { display: true, text: ind.name + unitLabel(ind), color: textColor(), font: { size: 12, weight: "bold" } }, ticks: { color: textColor() }, grid: { color: gridColor() } },
+        x: linearAxis(axisTitle(state.x)),
+        y: linearAxis(axisTitle(state.y)),
       },
-      plugins: { legend: { labels: { color: textColor(), boxWidth: 14, font: { size: 12, weight: "bold" } } } },
-    } as any,
+      plugins: {
+        legend: legendOptions(),
+        tooltip: {
+          ...tooltipOptions(),
+          callbacks: {
+            title: (items: any[]) => items[0]?.raw?.name ?? "",
+            label: (context: any) => {
+              const raw = context.raw ?? {};
+              const lines = [
+                `${xMeta.name} : ${valueTooltip(state.x, raw.x)}`,
+                `${yMeta.name} : ${valueTooltip(state.y, raw.y)}`,
+              ];
+              if (isBubble && state.size !== "none" && raw.size != null) {
+                lines.push(`${indicator(state.size).name} : ${valueTooltip(state.size, raw.size)}`);
+              }
+              return lines;
+            },
+          },
+        },
+      },
+    },
   });
 
-  const scope = state.countries.length ? state.countries.map((c) => DATA.profiles[c]?.name).join(", ") : "Moyenne Afrique";
-  setHeader(`Évolution — ${ind.name}`, `${scope} · ${state.yearFrom}–${state.yearTo}`);
-  setMethodology(`Point plein = donnée observée · point clair = valeur imputée (ML)${state.includeImputed ? "" : " (imputations exclues)"}.`);
+  const imputedNote = imputed > 0 ? `${observed} observés, ${imputed} imputés (ML)` : `${observed} observés`;
+  setNote(
+    `Chaque point = un pays (n = ${rows.length} ; ${imputedNote}). Corrélation de Pearson ` +
+      `<span class="font-semibold text-cyan">r = ${regression.r.toFixed(2)}</span> (${describeCorrelation(regression.r)}), ` +
+      `R² = ${(regression.r * regression.r).toFixed(2)}.${sizeNote} ` +
+      `Groupe : ${groupDimensionName()}. Droite pointillée = régression linéaire OLS.` +
+      (state.includeImputed ? "" : " Valeurs imputées exclues.")
+  );
 }
 
-function renderRanking(wrap: HTMLElement) {
-  const ind = indByShort(state.indicatorX)!;
-  let points = crossSection(state.indicatorX, state.year);
-  points = points.sort((a, b) => (state.rankOrder === "desc" ? b.value - a.value : a.value - b.value)).slice(0, state.rankTopN);
-  if (!points.length) {
-    wrap.innerHTML = emptyMsg("Aucune donnée pour cette sélection.");
+function bubbleRadius(size: number | null, maxSize: number): number {
+  if (size == null || !Number.isFinite(size) || size <= 0 || maxSize <= 0 || size === 0) return 4;
+  return 4 + Math.sqrt(size / maxSize) * 15;
+}
+
+// ── Line ─────────────────────────────────────────────────────────────────────
+
+function renderLine() {
+  const from = FIRST_YEAR;
+  const to = Math.max(state.year, FIRST_YEAR + 1);
+  const yMeta = indicator(state.y);
+  const datasets: any[] = [];
+  const poleMode = state.group === "pole";
+
+  if (poleMode) {
+    const xMeta = indicator(state.x);
+    const xColor = POLE_COLORS[poleOf(state.x)] ?? COLORS[0];
+    const yColor = POLE_COLORS[poleOf(state.y)] ?? COLORS[1];
+    const xSeries = meanSeries(state.x, () => true, from, state.year, true);
+    const ySeries = state.x === state.y ? [] : meanSeries(state.y, () => true, from, state.year, true);
+    if (xSeries.length < 2 && ySeries.length < 2) {
+      setHeader(`Indices — ${xMeta.name} × ${yMeta.name}`, `${from}–${state.year} · base 100`);
+      showEmpty("Pas assez de données pour tracer une évolution sur cette période.", "Élargissez la période ou activez les valeurs imputées.");
+      return;
+    }
+    datasets.push({
+      label: `${xMeta.name} (indice)`,
+      data: xSeries.map((point) => ({ x: point.x, y: point.y })),
+      borderColor: xColor,
+      backgroundColor: withAlpha(xColor, 0.12),
+      borderWidth: 2,
+      pointRadius: 0,
+      pointHoverRadius: 4,
+      fill: false,
+      tension: 0.28,
+      spanGaps: true,
+    });
+    if (ySeries.length) {
+      datasets.push({
+        label: `${yMeta.name} (indice)`,
+        data: ySeries.map((point) => ({ x: point.x, y: point.y })),
+        borderColor: yColor,
+        backgroundColor: withAlpha(yColor, 0.12),
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+        fill: false,
+        tension: 0.28,
+        spanGaps: true,
+      });
+    }
+    createChart({
+      type: "line",
+      data: { datasets },
+      options: lineOptions("Indice base 100 (première année)", to),
+    });
+    setHeader(
+      `Indices base 100 — ${xMeta.name} × ${yMeta.name}`,
+      `Moyennes Afrique · ${from}–${state.year} · groupes = pôles`
+    );
+    setNote(
+      `Chaque série est la moyenne africaine de l'indicateur, indexée à 100 sur la première année disponible : ` +
+        `les deux variables sont ainsi comparables malgré des unités différentes. ` +
+        `Filtres région / revenu appliqués.${state.includeImputed ? "" : " Valeurs imputées exclues."}`
+    );
     return;
   }
-  wrap.style.height = Math.max(384, points.length * 24) + "px";
 
-  const canvas = makeCanvas(wrap);
-  currentChart = new Chart(canvas.getContext("2d")!, {
-    type: "bar",
-    data: {
-      labels: points.map((p) => p.name),
-      datasets: [{ label: ind.name, data: points.map((p) => p.value), backgroundColor: points.map((_, i) => COLORS[i % COLORS.length] + "cc"), borderRadius: 5 }],
+  const defs = groupDefs();
+  const matchFor = (value: string) => (profile: CountryProfile) =>
+    state.group === "region" ? profile.region === value : profile.income_level === value;
+
+  defs.forEach((group) => {
+    const series = meanSeries(state.y, matchFor(group.value), from, state.year);
+    if (series.length < 2) return;
+    datasets.push({
+      label: group.label,
+      data: series.map((point) => ({ x: point.x, y: point.y })),
+      borderColor: group.color,
+      backgroundColor: withAlpha(group.color, 0.1),
+      borderWidth: 2,
+      pointRadius: 0,
+      pointHoverRadius: 4,
+      fill: false,
+      tension: 0.28,
+      spanGaps: true,
+    });
+  });
+
+  const africa = meanSeries(state.y, () => true, from, state.year);
+  if (africa.length > 1) {
+    datasets.push({
+      label: "Moyenne Afrique",
+      data: africa.map((point) => ({ x: point.x, y: point.y })),
+      borderColor: "#94a3b8",
+      backgroundColor: "transparent",
+      borderWidth: 1.5,
+      borderDash: [5, 4],
+      pointRadius: 0,
+      pointHoverRadius: 4,
+      fill: false,
+      tension: 0.28,
+      spanGaps: true,
+    });
+  }
+
+  if (datasets.length === 0) {
+    setHeader(`Évolution — ${yMeta.name}`, `${from}–${state.year}`);
+    showEmpty("Pas assez de données pour tracer une évolution sur cette période.", "Élargissez la période ou activez les valeurs imputées.");
+    return;
+  }
+
+  createChart({
+    type: "line",
+    data: { datasets },
+    options: lineOptions(axisTitle(state.y), to),
+  });
+
+  setHeader(
+    `Évolution — ${yMeta.name}`,
+    `Moyennes par ${groupDimensionName()} · ${from}–${state.year}`
+  );
+  setNote(
+    `Chaque ligne est la moyenne annuelle des pays de la sélection (filtres région / revenu appliqués). ` +
+      `La ligne pointillée grise représente la moyenne Afrique toutes régions confondues. ` +
+      `Variable X non utilisée pour ce graphique.${state.includeImputed ? "" : " Valeurs imputées exclues."}`
+  );
+}
+
+function lineOptions(yTitle: string, maxYear: number) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    layout: { padding: { top: 8, right: 10, bottom: 0, left: 0 } },
+    interaction: { mode: "nearest", intersect: false },
+    scales: {
+      x: {
+        type: "linear" as const,
+        min: FIRST_YEAR,
+        max: maxYear,
+        title: {
+          display: true,
+          text: "Année",
+          color: textColor(),
+          font: { size: 10.5, weight: 600 as const },
+        },
+        ticks: {
+          color: textColor(),
+          font: { size: 10 },
+          stepSize: 5,
+          callback: (value: unknown) => String(Math.round(Number(value))),
+        },
+        grid: { color: gridColor() },
+        border: { display: false },
+      },
+      y: linearAxis(yTitle),
     },
+    plugins: {
+      legend: legendOptions(),
+      tooltip: {
+        ...tooltipOptions(),
+        callbacks: {
+          label: (context: any) => {
+            const label = context.dataset?.label ?? "";
+            const value = Number(context.parsed?.y);
+            if (state.group === "pole") return `${label} : ${value.toFixed(1)}`;
+            return `${label} : ${valueTooltip(state.y, value)}`;
+          },
+        },
+      },
+    },
+  };
+}
+
+// ── Bar ──────────────────────────────────────────────────────────────────────
+
+function renderBar() {
+  const cells = [...crossSection(state.y)].sort((a, b) => b.value - a.value);
+  const top = cells.slice(0, 15);
+  const yMeta = indicator(state.y);
+
+  setHeader(`Classement — ${yMeta.name}`, `Top ${top.length} · ${state.year} · ${cells.length} pays`);
+  if (top.length === 0) {
+    showEmpty("Aucun pays ne dispose de cette variable pour cette année.", "Changez d'année, de variable ou activez les valeurs imputées.");
+    return;
+  }
+
+  const labels = top.map((cell) => cell.name);
+  const datasets: any[] = [];
+  groupDefs().forEach((group) => {
+    const data = top.map((cell) => (groupOfCell(cell) === group.value ? cell.value : null));
+    if (!data.some((value) => value != null)) return;
+    datasets.push({
+      label: group.label,
+      data,
+      backgroundColor: withAlpha(group.color, 0.78),
+      borderColor: group.color,
+      borderWidth: 1,
+      borderRadius: 4,
+      borderSkipped: false,
+      maxBarThickness: 16,
+    });
+  });
+
+  createChart({
+    type: "bar",
+    data: { labels, datasets },
     options: {
-      indexAxis: "y" as const,
       responsive: true,
       maintainAspectRatio: false,
+      indexAxis: "y" as const,
+      layout: { padding: { top: 4, right: 10, bottom: 0, left: 0 } },
+      interaction: { mode: "nearest", intersect: true },
       scales: {
-        x: { ticks: { color: textColor() }, grid: { color: gridColor() }, title: { display: true, text: ind.name + unitLabel(ind), color: textColor() } },
-        y: { ticks: { color: textColor(), font: { size: 11.5 } }, grid: { display: false } },
+        x: linearAxis(axisTitle(state.y)),
+        y: {
+          ticks: { color: textColor(), font: { size: 10.5 }, autoSkip: false },
+          grid: { display: false },
+          border: { display: false },
+        },
       },
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: legendOptions(),
+        tooltip: {
+          ...tooltipOptions(),
+          callbacks: {
+            title: (items: any[]) => items[0]?.label ?? "",
+            label: (context: any) =>
+              `${context.dataset?.label ?? ""} : ${valueTooltip(state.y, context.parsed?.x)}`,
+          },
+        },
+      },
     },
   });
 
-  setHeader(`Classement — ${ind.name}`, `${points.length} pays · ${state.year} · ${state.rankOrder === "desc" ? "valeurs les plus élevées" : "valeurs les plus faibles"}`);
-  setMethodology(`n = ${points.length} pays (${natureBreakdown(points)}).`);
+  setNote(
+    `Barres = les ${top.length} pays les mieux classés sur ${esc(yMeta.name)} en ${state.year}, ` +
+      `colorés par ${groupDimensionName()}. Variable X non utilisée pour ce graphique. ` +
+      `${cells.length} pays disposent d'une valeur ; ${cells.filter((cell) => !cell.isImputed).length} observées.` +
+      (state.includeImputed ? "" : " Valeurs imputées exclues.")
+  );
 }
 
-// ── Export ────────────────────────────────────────────────────
+// ── Radar ────────────────────────────────────────────────────────────────────
 
-function exportCurrentPNG() {
-  if (!currentCanvas) return;
-  const composite = document.createElement("canvas");
-  composite.width = currentCanvas.width;
-  composite.height = currentCanvas.height;
-  const ctx = composite.getContext("2d")!;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, composite.width, composite.height);
-  ctx.drawImage(currentCanvas, 0, 0);
-  const url = composite.toDataURL("image/png", 1.0);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `opendataviz-${state.analysis}-${state.chartType}.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+function renderRadar() {
+  const axes = radarAxisKeys();
+  setHeader("Profils normalisés (0–100)", `${axes.length} variables · ${groupDimensionName()} · ${state.year}`);
+
+  if (axes.length < 3) {
+    showEmpty(
+      "Le radar nécessite au moins 3 variables. Ajoutez des indicateurs à la matrice de corrélation.",
+      "Les variables X et Y sont incluses automatiquement ; complétez avec la sélection de la matrice."
+    );
+    return;
+  }
+
+  const labels = axes.map((short) => shortLabel(short));
+  const defs: GroupDef[] =
+    state.group === "pole"
+      ? POLES.map((pole) => ({ value: pole, label: POLE_META[pole].label, color: POLE_COLORS[pole] ?? COLORS[0] }))
+      : groupDefs();
+
+  const datasets: any[] = [];
+  defs.forEach((group) => {
+    const data = axes.map((short) => {
+      if (state.group === "pole" && poleOf(short) !== group.value) return null;
+      const mean = normalizedMean(short, state.group === "pole" ? null : group.value);
+      return mean == null ? null : Math.round(mean * 10) / 10;
+    });
+    if (data.every((value) => value == null)) return;
+    datasets.push({
+      label: group.label,
+      data,
+      borderColor: group.color,
+      backgroundColor: withAlpha(group.color, 0.16),
+      borderWidth: 2,
+      pointRadius: 2.5,
+      pointHoverRadius: 4,
+      pointBackgroundColor: group.color,
+      pointBorderColor: group.color,
+      fill: true,
+      spanGaps: false,
+    });
+  });
+
+  if (datasets.length === 0) {
+    showEmpty("Aucune donnée normalisable pour cette sélection.", "Vérifiez l'année, les filtres et les valeurs imputées.");
+    return;
+  }
+
+  const options: any = radarOpts();
+  options.scales.r.min = 0;
+  options.scales.r.max = 100;
+  options.scales.r.pointLabels = {
+    ...(options.scales.r.pointLabels || {}),
+    font: { size: 9.5, weight: 600 },
+  };
+  options.layout = { padding: { top: 6, bottom: 6, left: 22, right: 22 } };
+  options.plugins = {
+    ...(options.plugins || {}),
+    legend: legendOptions(),
+    tooltip: {
+      ...tooltipOptions(),
+      callbacks: {
+        label: (context: any) => {
+          const value = Number(context.raw);
+          return Number.isFinite(value) ? `${context.dataset?.label ?? ""} : ${value.toFixed(1)} / 100` : "";
+        },
+      },
+    },
+  };
+
+  createChart({ type: "radar", data: { labels, datasets }, options });
+
+  const poleNote =
+    state.group === "pole"
+      ? "En mode pôle, chaque polygone ne couvre que les variables de son propre pôle (les autres axes sont laissés vides)."
+      : `Chaque polygone est la moyenne normalisée des pays du groupe (${groupDimensionName()}).`;
+  setNote(
+    `Normalisation min-max 0–100 par variable sur les 54 pays (année ${state.year}), pour comparer des indicateurs d'unités différentes. ` +
+      `${poleNote} Axes : ${axes.map((short) => esc(shortLabel(short))).join(" · ")}.` +
+      (state.includeImputed ? "" : " Valeurs imputées exclues.")
+  );
 }
 
-main();
+// ── Insights, palmarès and matrix ────────────────────────────────────────────
+
+function updateInsights() {
+  const xCells = crossSection(state.x);
+  const yCells = crossSection(state.y);
+  const yMap = new Map(yCells.map((cell) => [cell.iso3, cell]));
+  const paired = xCells.filter((cell) => yMap.has(cell.iso3));
+  const pairedY = paired.map((cell) => yMap.get(cell.iso3)!.value);
+  const r = paired.length >= 3 ? pearson(paired.map((cell) => cell.value), pairedY) : null;
+
+  let n = paired.length;
+  let nDetail = "couples X × Y";
+  if (state.chart === "line") {
+    n = yCells.length;
+    nDetail = "pays à l'année de fin";
+  } else if (state.chart === "bar") {
+    n = yCells.length;
+    nDetail = "pays classés (top 15 affichés)";
+  } else if (state.chart === "radar") {
+    n = new Set([...xCells.map((cell) => cell.iso3), ...yCells.map((cell) => cell.iso3)]).size;
+    nDetail = "pays avec au moins une variable";
+  }
+  $("kpi-n").textContent = String(n);
+  $("kpi-n-detail").textContent = nDetail;
+
+  const rElement = $("kpi-r");
+  const r2Element = $("kpi-r2");
+  const rDetail = $("kpi-r-detail");
+  rElement.classList.remove("text-cyan", "text-error", "text-muted");
+  if (r == null || !Number.isFinite(r)) {
+    rElement.textContent = "—";
+    rElement.classList.add("text-muted");
+    r2Element.textContent = "—";
+    rDetail.textContent = "données insuffisantes";
+  } else {
+    rElement.textContent = `${r >= 0 ? "+" : ""}${r.toFixed(2)}`;
+    rElement.classList.add(r >= 0 ? "text-cyan" : "text-error");
+    r2Element.textContent = (r * r).toFixed(2);
+    rDetail.textContent = `${paired.length} couples · ${describeCorrelation(r)}`;
+  }
+
+  const observedX = xCells.filter((cell) => !cell.isImputed).length;
+  const observedY = yCells.filter((cell) => !cell.isImputed).length;
+  const totalValues = xCells.length + yCells.length;
+  $("kpi-coverage").textContent = ratio(observedX + observedY, totalValues);
+  $("kpi-coverage-detail").textContent = `X ${ratio(observedX, xCells.length)} · Y ${ratio(observedY, yCells.length)}`;
+}
+
+function renderPalmares() {
+  fillPalmares(state.x, "x");
+  fillPalmares(state.y, "y");
+}
+
+function fillPalmares(short: string, slot: "x" | "y") {
+  const cells = [...crossSection(short)].sort((a, b) => b.value - a.value);
+  $("palmares-" + slot + "-name").textContent = indicator(short).name;
+  renderList($("top-" + slot + "-list"), cells.slice(0, 3), short);
+  renderList($("flop-" + slot + "-list"), cells.slice(-3).reverse(), short);
+}
+
+function renderList(container: HTMLElement, cells: Cell[], short: string) {
+  if (!cells.length) {
+    container.innerHTML = `<p class="px-1 text-[10px] text-muted">Aucune donnée.</p>`;
+    return;
+  }
+  container.innerHTML = cells
+    .map(
+      (cell, index) => `<div class="flex min-w-0 items-center gap-1.5 rounded-lg border border-border/60 bg-surface-2/40 px-2 py-1.5">
+        <span class="w-3 shrink-0 font-mono text-[9px] font-bold text-muted num">${index + 1}</span>
+        <span class="min-w-0 flex-1 truncate text-[10.5px] font-semibold text-ink" title="${esc(cell.name)}">${esc(cell.name)}</span>
+        ${cell.isImputed ? `<span class="shrink-0 text-[7.5px] font-bold uppercase tracking-wide text-warning/80">ML</span>` : ""}
+        <span class="shrink-0 font-mono text-[9.5px] font-bold text-cyan num">${formatValue(cell.value, short)}</span>
+      </div>`
+    )
+    .join("");
+}
+
+// ── Correlation matrix ───────────────────────────────────────────────────────
+
+function corrColor(value: number): string {
+  if (!Number.isFinite(value)) return "#101e2e";
+  const clamped = Math.max(-1, Math.min(1, value));
+  const base = [10, 20, 33];
+  const target = clamped >= 0 ? [245, 184, 75] : [34, 211, 238];
+  const weight = Math.pow(Math.abs(clamped), 0.9);
+  const rgb = base.map((channel, index) => Math.round(channel + (target[index] - channel) * weight));
+  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
+function corrTextColor(value: number): string {
+  return Math.abs(value) >= 0.55 ? "#04121a" : "#cfe0f4";
+}
+
+function renderMatrixChips() {
+  $("matrix-chips").innerHTML = state.matrix
+    .map(
+      (short) => `<span class="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-surface-2 py-1 pl-2 pr-1 text-[10px] font-semibold text-ink" title="${esc(indicator(short).name)}">
+        <span class="max-w-[130px] truncate">${esc(shortLabel(short))}</span>
+        <button type="button" data-matrix-remove="${short}" aria-label="Retirer ${esc(indicator(short).name)}" class="flex h-4 w-4 shrink-0 items-center justify-center rounded text-muted transition-colors hover:bg-surface-2 hover:text-error">
+          <svg width="9" height="9"><use href="#ic-close"/></svg>
+        </button>
+      </span>`
+    )
+    .join("");
+}
+
+function renderMatrix() {
+  const keys = state.matrix.filter((short) => indicatorByShort.has(short));
+  const container = $("matrix-table");
+  const best = $("matrix-best");
+
+  if (keys.length < 2) {
+    container.innerHTML = `<p class="px-1 py-4 text-[11px] text-muted">Ajoutez au moins deux indicateurs pour calculer une matrice.</p>`;
+    best.textContent = "—";
+    return;
+  }
+
+  const valuesByKey: Record<string, Record<string, number>> = {};
+  keys.forEach((short) => {
+    valuesByKey[short] = {};
+    crossSection(short).forEach((cell) => {
+      valuesByKey[short][cell.iso3] = cell.value;
+    });
+  });
+  const { matrix, sampleSizes } = correlationMatrix(valuesByKey);
+
+  const header = keys
+    .map(
+      (short) => `<th scope="col" class="p-0 align-bottom">
+        <div class="mx-auto w-[56px] break-words px-1 text-center text-[8.5px] font-semibold leading-tight text-muted" title="${esc(indicator(short).name)}">${esc(shortLabel(short))}</div>
+      </th>`
+    )
+    .join("");
+
+  const body = keys
+    .map((rowShort, rowIndex) => {
+      const cells = keys
+        .map((colShort, colIndex) => {
+          const value = matrix[rowIndex][colIndex];
+          const n = sampleSizes[rowIndex][colIndex];
+          if (rowIndex === colIndex) {
+            return `<td style="background:#16273c;color:#7e95ad" class="rounded-[4px] text-center" title="${esc(shortLabel(rowShort))}"><span class="num block px-1 py-1.5 text-[10px] font-bold">1.00</span></td>`;
+          }
+          const label = Number.isFinite(value) ? value.toFixed(2) : "–";
+          const background = corrColor(value);
+          const foreground = Number.isFinite(value) ? corrTextColor(value) : "#7e95ad";
+          return `<td style="background:${background};color:${foreground}" class="rounded-[4px] text-center" title="${esc(shortLabel(rowShort))} × ${esc(shortLabel(colShort))} — r = ${label} (n = ${n})"><span class="num block px-1 py-1.5 text-[10px] font-bold">${label}</span></td>`;
+        })
+        .join("");
+      return `<tr>
+        <th scope="row" class="whitespace-nowrap py-0 pr-2 text-right align-middle">
+          <span class="inline-block max-w-[150px] truncate align-middle text-[9.5px] font-semibold text-muted" title="${esc(indicator(rowShort).name)}">${esc(shortLabel(rowShort))}</span>
+        </th>
+        ${cells}
+      </tr>`;
+    })
+    .join("");
+
+  container.innerHTML = `<table class="mx-auto border-separate" style="border-spacing:3px">
+    <thead><tr><th class="p-0"></th>${header}</tr></thead>
+    <tbody>${body}</tbody>
+  </table>`;
+
+  let strongest = { i: -1, j: -1, value: 0 };
+  for (let i = 0; i < keys.length; i++) {
+    for (let j = 0; j < keys.length; j++) {
+      if (i === j) continue;
+      const value = matrix[i][j];
+      if (Number.isFinite(value) && Math.abs(value) > Math.abs(strongest.value)) strongest = { i, j, value };
+    }
+  }
+
+  if (strongest.i >= 0) {
+    const sample = sampleSizes[strongest.i][strongest.j];
+    best.innerHTML =
+      `Corrélation la plus forte : <span class="font-semibold text-cyan">${esc(shortLabel(keys[strongest.i]))} ↔ ${esc(shortLabel(keys[strongest.j]))}</span> ` +
+      `(r = ${strongest.value.toFixed(2)}, n = ${sample}) · ${keys.length} indicateurs · ${state.year} · ` +
+      (state.includeImputed ? "observées + imputées" : "observées uniquement");
+  } else {
+    best.textContent = "Pas assez de valeurs communes pour calculer les corrélations.";
+  }
+}
+
+// ── Export ───────────────────────────────────────────────────────────────────
+
+function exportPNG() {
+  if (!chart) return;
+  const source = chart.canvas;
+  if (!source) return;
+  const dpr = source.clientWidth > 0 ? source.width / source.clientWidth : 1;
+  const headerHeight = Math.round(62 * dpr);
+  const output = document.createElement("canvas");
+  output.width = source.width;
+  output.height = source.height + headerHeight;
+  const context = output.getContext("2d");
+  if (!context) return;
+
+  context.fillStyle = "#050a12";
+  context.fillRect(0, 0, output.width, output.height);
+  context.fillStyle = "#0a1421";
+  context.fillRect(0, 0, output.width, headerHeight);
+  context.fillStyle = "#22d3ee";
+  context.fillRect(0, headerHeight - Math.max(1, Math.round(2 * dpr)), output.width, Math.max(1, Math.round(2 * dpr)));
+
+  const title = $("studio-chart-title").textContent || "Analysis Studio";
+  const subtitle = $("studio-chart-subtitle").textContent || "";
+  context.textBaseline = "middle";
+  context.fillStyle = "#e9f2ff";
+  context.font = `700 ${Math.round(17 * dpr)}px Sora, Manrope, system-ui, sans-serif`;
+  context.fillText(title, Math.round(22 * dpr), Math.round(24 * dpr));
+  context.fillStyle = "#89a0b9";
+  context.font = `500 ${Math.round(10.5 * dpr)}px Manrope, system-ui, sans-serif`;
+  context.fillText(subtitle, Math.round(22 * dpr), Math.round(45 * dpr));
+  context.fillStyle = "#22d3ee";
+  context.font = `700 ${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
+  context.textAlign = "right";
+  context.fillText("OPENDATAVIZ · ANALYSIS STUDIO", output.width - Math.round(22 * dpr), Math.round(24 * dpr));
+
+  context.drawImage(source, 0, headerHeight);
+
+  const url = output.toDataURL("image/png");
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `opendataviz-analysis-${state.chart}-${state.year}.png`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function exportCSV() {
+  const base = `opendataviz-analysis-${state.chart}-${state.year}`;
+
+  if (state.chart === "scatter" || state.chart === "bubble") {
+    const xMap = new Map(crossSection(state.x).map((cell) => [cell.iso3, cell]));
+    const yMap = new Map(crossSection(state.y).map((cell) => [cell.iso3, cell]));
+    const sizeMap =
+      state.chart === "bubble" && state.size !== "none"
+        ? new Map(crossSection(state.size).map((cell) => [cell.iso3, cell]))
+        : null;
+    const headers = [
+      "iso3",
+      "country",
+      "region",
+      "income",
+      "year",
+      `x_${state.x}`,
+      "x_is_imputed",
+      `y_${state.y}`,
+      "y_is_imputed",
+      "size_indicator",
+      "size_value",
+      "size_is_imputed",
+    ];
+    const rows = [...xMap.values()]
+      .filter((cell) => yMap.has(cell.iso3))
+      .map((cell) => {
+        const yCell = yMap.get(cell.iso3)!;
+        const sizeCell = sizeMap?.get(cell.iso3);
+        return [
+          cell.iso3,
+          cell.name,
+          cell.region,
+          cell.income,
+          state.year,
+          cell.value,
+          cell.isImputed ? "true" : "false",
+          yCell.value,
+          yCell.isImputed ? "true" : "false",
+          sizeMap ? state.size : "",
+          sizeCell?.value ?? null,
+          sizeCell ? (sizeCell.isImputed ? "true" : "false") : "",
+        ];
+      });
+    downloadCSV(`${base}.csv`, headers, rows);
+    return;
+  }
+
+  if (state.chart === "line") {
+    const headers = ["year", "group", "indicator", "mean_value", "n_countries"];
+    const rows: (string | number | null)[][] = [];
+    if (state.group === "pole") {
+      meanSeries(state.x, () => true, FIRST_YEAR, state.year, true).forEach((point) =>
+        rows.push([point.x, poleLabel(state.x), state.x, round2(point.y), point.n])
+      );
+      meanSeries(state.y, () => true, FIRST_YEAR, state.year, true).forEach((point) =>
+        rows.push([point.x, poleLabel(state.y), state.y, round2(point.y), point.n])
+      );
+      rows.sort((a, b) => Number(a[0]) - Number(b[0]) || String(a[1]).localeCompare(String(b[1])));
+    } else {
+      groupDefs().forEach((group) => {
+        const match = (profile: CountryProfile) =>
+          state.group === "region" ? profile.region === group.value : profile.income_level === group.value;
+        meanSeries(state.y, match, FIRST_YEAR, state.year).forEach((point) =>
+          rows.push([point.x, group.label, state.y, round2(point.y), point.n])
+        );
+      });
+    }
+    downloadCSV(`${base}.csv`, headers, rows);
+    return;
+  }
+
+  if (state.chart === "bar") {
+    const cells = [...crossSection(state.y)].sort((a, b) => b.value - a.value);
+    const headers = ["rank", "iso3", "country", "region", "income", "year", `y_${state.y}`, "y_is_imputed"];
+    const rows = cells.map((cell, index) => [
+      index + 1,
+      cell.iso3,
+      cell.name,
+      cell.region,
+      cell.income,
+      state.year,
+      cell.value,
+      cell.isImputed ? "true" : "false",
+    ]);
+    downloadCSV(`${base}.csv`, headers, rows);
+    return;
+  }
+
+  const axes = radarAxisKeys();
+  const headers = ["iso3", "country", "region", "income", "year", ...axes];
+  const axisMaps = axes.map((short) => new Map(crossSection(short).map((cell) => [cell.iso3, cell.value])));
+  const rows = profiles
+    .filter(([, profile]) => inScope(profile))
+    .map(([iso3, profile]) => [
+      iso3,
+      profile.name,
+      profile.region,
+      profile.income_level,
+      state.year,
+      ...axisMaps.map((map) => map.get(iso3) ?? null),
+    ]);
+  downloadCSV(`${base}.csv`, headers, rows);
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+// ── UI wiring ────────────────────────────────────────────────────────────────
+
+function paintChartTypes() {
+  document.querySelectorAll<HTMLButtonElement>("#studio-chart-types [data-chart]").forEach((button) => {
+    button.dataset.active = String(button.dataset.chart === state.chart);
+  });
+}
+
+function paintPresets() {
+  document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) => {
+    const active =
+      button.dataset.x === state.x &&
+      button.dataset.y === state.y &&
+      button.dataset.chart === state.chart &&
+      (button.dataset.size ?? "population") === state.size;
+    button.dataset.active = String(active);
+  });
+}
+
+function syncControls() {
+  selectEl("ctl-x").value = state.x;
+  selectEl("ctl-y").value = state.y;
+  selectEl("ctl-size").value = state.size;
+  selectEl("ctl-group").value = state.group;
+  selectEl("ctl-year").value = String(state.year);
+  selectEl("ctl-region").value = state.region;
+  selectEl("ctl-income").value = state.income;
+  (document.getElementById("ctl-imputed") as HTMLInputElement).checked = state.includeImputed;
+}
+
+function syncHints() {
+  const xUnused = state.chart === "bar" || (state.chart === "line" && state.group !== "pole");
+  $("field-x").classList.toggle("opacity-50", xUnused);
+  $("hint-x").textContent = xUnused
+    ? "non utilisée ici"
+    : state.chart === "radar"
+      ? "axe du radar"
+      : "axe horizontal";
+  const sizeIdle = state.chart !== "bubble";
+  $("field-size").classList.toggle("opacity-50", sizeIdle);
+}
+
+function applyPreset(button: HTMLButtonElement) {
+  state.x = button.dataset.x || state.x;
+  state.y = button.dataset.y || state.y;
+  state.size = button.dataset.size || state.size;
+  state.chart = (button.dataset.chart as ChartKind) || state.chart;
+  syncControls();
+  paintChartTypes();
+  paintPresets();
+  syncHints();
+  renderAll();
+}
+
+function renderAll() {
+  renderChart();
+  updateInsights();
+  renderPalmares();
+  renderMatrix();
+}
+
+function renderChart() {
+  hideMessage();
+  destroyChart();
+  if (!indicatorByShort.has(state.x) || !indicatorByShort.has(state.y)) {
+    showMessage("Sélectionnez deux variables valides.");
+    return;
+  }
+  try {
+    if (state.chart === "scatter" || state.chart === "bubble") renderScatter();
+    else if (state.chart === "line") renderLine();
+    else if (state.chart === "bar") renderBar();
+    else renderRadar();
+  } catch (error) {
+    console.error("[analysis-studio]", error);
+    showEmpty(
+      "Impossible de tracer ce graphique avec la sélection courante.",
+      "Essayez une autre combinaison de variables ou de filtres."
+    );
+  }
+}
+
+function bind() {
+  document.querySelectorAll<HTMLButtonElement>("#studio-chart-types [data-chart]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.chart = button.dataset.chart as ChartKind;
+      paintChartTypes();
+      paintPresets();
+      syncHints();
+      renderAll();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) => {
+    button.addEventListener("click", () => applyPreset(button));
+  });
+
+  selectEl("ctl-x").addEventListener("change", (event) => {
+    state.x = (event.target as HTMLSelectElement).value;
+    paintPresets();
+    renderAll();
+  });
+  selectEl("ctl-y").addEventListener("change", (event) => {
+    state.y = (event.target as HTMLSelectElement).value;
+    paintPresets();
+    renderAll();
+  });
+  selectEl("ctl-size").addEventListener("change", (event) => {
+    state.size = (event.target as HTMLSelectElement).value;
+    paintPresets();
+    renderAll();
+  });
+  selectEl("ctl-group").addEventListener("change", (event) => {
+    state.group = (event.target as HTMLSelectElement).value as GroupKind;
+    paintPresets();
+    syncHints();
+    renderAll();
+  });
+  selectEl("ctl-year").addEventListener("change", (event) => {
+    state.year = Number((event.target as HTMLSelectElement).value) || 2024;
+    renderAll();
+  });
+  selectEl("ctl-region").addEventListener("change", (event) => {
+    state.region = (event.target as HTMLSelectElement).value;
+    renderAll();
+  });
+  selectEl("ctl-income").addEventListener("change", (event) => {
+    state.income = (event.target as HTMLSelectElement).value;
+    renderAll();
+  });
+  (document.getElementById("ctl-imputed") as HTMLInputElement).addEventListener("change", (event) => {
+    state.includeImputed = (event.target as HTMLInputElement).checked;
+    renderAll();
+  });
+
+  document.getElementById("btn-export-png")?.addEventListener("click", exportPNG);
+  document.getElementById("btn-export-csv")?.addEventListener("click", exportCSV);
+
+  selectEl("matrix-add").addEventListener("change", (event) => {
+    const select = event.target as HTMLSelectElement;
+    const short = select.value;
+    select.value = "";
+    if (!short) return;
+    if (state.matrix.includes(short)) return;
+    if (state.matrix.length >= MATRIX_MAX) {
+      $("matrix-best").innerHTML = `<span class="text-warning">Maximum ${MATRIX_MAX} indicateurs — retirez-en un avant d'en ajouter un autre.</span>`;
+      return;
+    }
+    state.matrix.push(short);
+    renderMatrixChips();
+    renderMatrix();
+    renderChart();
+  });
+
+  $("matrix-chips").addEventListener("click", (event) => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-matrix-remove]");
+    if (!target) return;
+    const short = target.dataset.matrixRemove;
+    if (!short || state.matrix.length <= 2) return;
+    state.matrix = state.matrix.filter((key) => key !== short);
+    renderMatrixChips();
+    renderMatrix();
+    renderChart();
+  });
+
+  document.getElementById("matrix-reset")?.addEventListener("click", () => {
+    state.matrix = [...DEFAULT_MATRIX];
+    renderMatrixChips();
+    renderMatrix();
+    renderChart();
+  });
+}
+
+async function main() {
+  DATA = await loadDashboardData();
+  profiles = Object.entries(DATA.profiles);
+
+  for (const [pole, list] of Object.entries(DATA.indicators)) {
+    for (const meta of list) {
+      indicatorByShort.set(meta.short_name, meta);
+      poleByIndicator.set(meta.short_name, pole as Pole);
+    }
+  }
+
+  bind();
+  syncControls();
+  paintChartTypes();
+  paintPresets();
+  syncHints();
+  renderMatrixChips();
+  renderAll();
+}
+
+main().catch((error) => {
+  console.error("[analysis-studio]", error);
+  showMessage("Impossible de charger les données (/data/*.json). Vérifiez que le pipeline a généré les fichiers publics.");
+  setNote("Les fichiers de données n'ont pas pu être chargés : vérifiez le dossier public/data.");
+});

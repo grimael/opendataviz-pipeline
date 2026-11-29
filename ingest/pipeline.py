@@ -19,19 +19,41 @@ from ingest.config import (
     IMF,
     IMF_WEO,
     INGEST_DB_PATH,
+    AFDB,
+    AFDB_DATA,
+    COMTRADE,
+    COMTRADE_DATA,
     DatasetConfig,
     FAOSTAT,
     FAOSTAT_DATA,
     ILOSTAT,
     ILOSTAT_DATA,
+    ITU,
+    ITU_DATA,
     SourceConfig,
+    UNESCO,
+    UNESCO_DATA,
     UNICEF,
     UNICEF_GLOBAL_DATA,
+    WHO,
+    WHO_GHO,
     WORLD_BANK,
     WORLD_BANK_WDI,
 )
 from ingest.raw_store import RawStore, StoredVintage
 from ingest.validation import validate_observations
+from ingest.sources.afdb import (
+    AFDB_COLUMNS,
+    parse_afdb_data,
+    resolve_indicator_codes as resolve_afdb_indicator_codes,
+    afdb_observations_resource,
+)
+from ingest.sources.comtrade import (
+    COMTRADE_COLUMNS,
+    parse_comtrade_data,
+    resolve_indicator_codes as resolve_comtrade_indicator_codes,
+    comtrade_observations_resource,
+)
 from ingest.sources.faostat import (
     FAOSTAT_COLUMNS,
     parse_faostat_data,
@@ -46,43 +68,33 @@ from ingest.sources.ilostat import (
 )
 from ingest.sources.imf_weo import (
     Fetch as IMFFetch,
-)
-from ingest.sources.faostat import (
-    FAOSTAT_COLUMNS,
-    parse_faostat_data,
-    resolve_indicator_codes as resolve_faostat_indicator_codes,
-    faostat_observations_resource,
-)
-from ingest.sources.ilostat import (
-    ILOSTAT_COLUMNS,
-    parse_ilostat_sdmx,
-    resolve_indicator_codes as resolve_ilostat_indicator_codes,
-    ilostat_observations_resource,
-)
-from ingest.sources.imf_weo import (
     WEO_COLUMNS,
     imf_weo_resource,
-)
-from ingest.sources.faostat import (
-    FAOSTAT_COLUMNS,
-    parse_faostat_data,
-    resolve_indicator_codes as resolve_faostat_indicator_codes,
-    faostat_observations_resource,
-)
-from ingest.sources.ilostat import (
-    ILOSTAT_COLUMNS,
-    parse_ilostat_sdmx,
-    resolve_indicator_codes as resolve_ilostat_indicator_codes,
-    ilostat_observations_resource,
-)
-from ingest.sources.imf_weo import (
     resolve_indicator_codes as resolve_imf_indicator_codes,
+)
+from ingest.sources.itu import (
+    ITU_COLUMNS,
+    parse_itu_data,
+    resolve_indicator_codes as resolve_itu_indicator_codes,
+    itu_observations_resource,
+)
+from ingest.sources.unesco import (
+    UNESCO_COLUMNS,
+    parse_unesco_sdmx,
+    resolve_indicator_codes as resolve_unesco_indicator_codes,
+    unesco_observations_resource,
 )
 from ingest.sources.unicef import (
     UNICEF_COLUMNS,
     parse_unicef_sdmx,
     resolve_indicator_codes as resolve_unicef_indicator_codes,
     unicef_observations_resource,
+)
+from ingest.sources.who import (
+    WHO_COLUMNS,
+    parse_who_data,
+    resolve_indicator_codes as resolve_who_indicator_codes,
+    who_observations_resource,
 )
 from ingest.sources.worldbank import (
     Fetch as WorldBankFetch,
@@ -770,4 +782,142 @@ def run_faostat_ingestion(
         parquet_schema=FAOSTAT_PARQUET_SCHEMA,
         dlt_columns=FAOSTAT_COLUMNS,
         started_at=started_at,
+    )
+
+
+# --- PIPELINE BUILDERS & RUNNERS FOR SOURCES 6 TO 10 ---
+
+def _build_generic_pipeline(source_key: str) -> dlt.Pipeline:
+    return dlt.pipeline(
+        pipeline_name=f"{source_key}_pipeline",
+        dataset_name=f"{source_key}_dataset",
+        destination="duckdb",
+        pipelines_dir=str(DLT_PIPELINES_DIR),
+    )
+
+
+def run_generic_source_ingestion(
+    source_cfg: SourceConfig,
+    dataset_cfg: DatasetConfig,
+    resource_fn: Callable[..., Iterator[list[dict[str, Any]]]],
+    resolve_codes_fn: Callable[[Sequence[str] | None], Sequence[str]],
+    parquet_schema: pa.Schema,
+    columns: dict[str, Any],
+    start_year: int = 2000,
+    end_year: int = 2026,
+    indicators: list[str] | tuple[str, ...] | None = None,
+    vintage: date | None = None,
+    run_id: str | None = None,
+    raw_store: RawStore | None = None,
+    dlt_pipeline: dlt.Pipeline | None = None,
+    now: datetime | None = None,
+    allow_empty: bool = False,
+) -> IngestResult:
+    started_at = perf_counter()
+    retrieved_at, resolved_run_id, resolved_vintage = _resolve_run_context(
+        start_year=start_year,
+        end_year=end_year,
+        now=now,
+        run_id=run_id,
+    )
+    if vintage is not None:
+        resolved_vintage = vintage
+
+    indicator_codes = resolve_codes_fn(indicators)
+    raw_rows: list[dict[str, Any]] = []
+
+    for rows in resource_fn(indicator_codes=indicator_codes):
+        for r in rows:
+            if start_year <= r["year"] <= end_year:
+                raw_rows.append(r)
+
+    raw_rows.sort(key=lambda r: (r["indicator_code"], r["country_iso3"], r["year"]))
+
+    if not raw_rows and not allow_empty:
+        raise EmptyExtractionError(
+            endpoint=dataset_cfg.endpoint_template,
+            indicators=indicator_codes,
+            start_year=start_year,
+            end_year=end_year,
+            source_name=source_cfg.name,
+        )
+
+    validate_observations(raw_rows, source_key=source_cfg.key)
+
+    return _archive_and_load(
+        raw_rows=raw_rows,
+        source=source_cfg,
+        dataset=dataset_cfg,
+        indicators=indicator_codes,
+        start_year=start_year,
+        end_year=end_year,
+        retrieved_at=retrieved_at,
+        vintage=resolved_vintage,
+        run_id=resolved_run_id,
+        raw_store=raw_store,
+        dlt_pipeline=dlt_pipeline,
+        pipeline_factory=lambda: _build_generic_pipeline(source_cfg.key),
+        parquet_schema=parquet_schema,
+        dlt_columns=columns,
+        started_at=started_at,
+    )
+
+
+def run_who_ingestion(**kwargs: Any) -> IngestResult:
+    return run_generic_source_ingestion(
+        source_cfg=WHO,
+        dataset_cfg=WHO_GHO,
+        resource_fn=who_observations_resource,
+        resolve_codes_fn=resolve_who_indicator_codes,
+        parquet_schema=FAOSTAT_PARQUET_SCHEMA,
+        columns=WHO_COLUMNS,
+        **kwargs,
+    )
+
+
+def run_itu_ingestion(**kwargs: Any) -> IngestResult:
+    return run_generic_source_ingestion(
+        source_cfg=ITU,
+        dataset_cfg=ITU_DATA,
+        resource_fn=itu_observations_resource,
+        resolve_codes_fn=resolve_itu_indicator_codes,
+        parquet_schema=FAOSTAT_PARQUET_SCHEMA,
+        columns=ITU_COLUMNS,
+        **kwargs,
+    )
+
+
+def run_unesco_ingestion(**kwargs: Any) -> IngestResult:
+    return run_generic_source_ingestion(
+        source_cfg=UNESCO,
+        dataset_cfg=UNESCO_DATA,
+        resource_fn=unesco_observations_resource,
+        resolve_codes_fn=resolve_unesco_indicator_codes,
+        parquet_schema=FAOSTAT_PARQUET_SCHEMA,
+        columns=UNESCO_COLUMNS,
+        **kwargs,
+    )
+
+
+def run_comtrade_ingestion(**kwargs: Any) -> IngestResult:
+    return run_generic_source_ingestion(
+        source_cfg=COMTRADE,
+        dataset_cfg=COMTRADE_DATA,
+        resource_fn=comtrade_observations_resource,
+        resolve_codes_fn=resolve_comtrade_indicator_codes,
+        parquet_schema=FAOSTAT_PARQUET_SCHEMA,
+        columns=COMTRADE_COLUMNS,
+        **kwargs,
+    )
+
+
+def run_afdb_ingestion(**kwargs: Any) -> IngestResult:
+    return run_generic_source_ingestion(
+        source_cfg=AFDB,
+        dataset_cfg=AFDB_DATA,
+        resource_fn=afdb_observations_resource,
+        resolve_codes_fn=resolve_afdb_indicator_codes,
+        parquet_schema=FAOSTAT_PARQUET_SCHEMA,
+        columns=AFDB_COLUMNS,
+        **kwargs,
     )

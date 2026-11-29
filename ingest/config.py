@@ -19,6 +19,11 @@ IMF_BASE_URL = "https://api.imf.org/external/sdmx/2.1"
 UNICEF_BASE_URL = "https://sdmx.data.unicef.org/ws/public/sdmxapi/rest"
 ILOSTAT_BASE_URL = "https://sdmx.ilo.org/rest"
 FAOSTAT_BASE_URL = "https://fenixservices.fao.org/faostat/api/v1/en"
+WHO_BASE_URL = "https://ghoapi.azureedge.net/api"
+ITU_BASE_URL = "https://data.itu.int/api/v1"
+UNESCO_BASE_URL = "https://api.uis.unesco.org/sdmx/data"
+COMTRADE_BASE_URL = "https://comtradeapi.un.org/public/v1"
+AFDB_BASE_URL = "https://dataportal.opendataforafrica.org/api/v1"
 
 
 @dataclass(frozen=True)
@@ -296,12 +301,143 @@ FAOSTAT_INDICATORS_BY_CODE = {
     for indicator in FAOSTAT_INDICATORS
 }
 
+# --- 6. WHO GHO (Global Health Observatory) ---
+WHO_LICENSE = LicenseConfig(
+    name="Creative Commons Attribution-NonCommercial-ShareAlike 3.0 IGO",
+    url="https://www.who.int/about/policies/publishing/copyright",
+)
+WHO = SourceConfig(
+    key="who",
+    name="World Health Organization",
+    base_url=WHO_BASE_URL,
+    license=WHO_LICENSE,
+)
+WHO_GHO = DatasetConfig(
+    key="gho",
+    name="Global Health Observatory",
+    source_key=WHO.key,
+    endpoint_template=f"{WHO_BASE_URL}/{{indicator}}",
+    raw_path=RAW_DATA_DIR / WHO.key / "gho",
+)
+WHO_INDICATORS = (
+    IndicatorConfig(code="WHOSIS_000001", name="Life expectancy at birth", unit="years"),
+    IndicatorConfig(code="MALARIA_EST_DEATHS", name="Estimated malaria deaths", unit="deaths"),
+    IndicatorConfig(code="HIV_0000000001", name="Prevalence of HIV", unit="%"),
+    IndicatorConfig(code="GHED_CHE_GDP_SHA2011", name="Current health expenditure", unit="% GDP"),
+)
+WHO_INDICATORS_BY_CODE = {i.code: i for i in WHO_INDICATORS}
+
+# --- 7. ITU (International Telecommunication Union) ---
+ITU_LICENSE = LicenseConfig(
+    name="ITU Terms and Conditions of Use",
+    url="https://www.itu.int/en/ITU-D/Statistics/Pages/stat/default.aspx",
+)
+ITU = SourceConfig(
+    key="itu",
+    name="International Telecommunication Union",
+    base_url=ITU_BASE_URL,
+    license=ITU_LICENSE,
+)
+ITU_DATA = DatasetConfig(
+    key="telecom",
+    name="ITU Telecommunications & ICT Indicators",
+    source_key=ITU.key,
+    endpoint_template=f"{ITU_BASE_URL}/data/{{indicator}}",
+    raw_path=RAW_DATA_DIR / ITU.key / "telecom",
+)
+ITU_INDICATORS = (
+    IndicatorConfig(code="INT_USERS", name="Internet users (% of population)", unit="%"),
+    IndicatorConfig(code="MOB_SUB", name="Mobile-cellular telephone subscriptions", unit="per 100 inhab"),
+    IndicatorConfig(code="BBD_SUB", name="Fixed-broadband subscriptions", unit="per 100 inhab"),
+)
+ITU_INDICATORS_BY_CODE = {i.code: i for i in ITU_INDICATORS}
+
+# --- 8. UNESCO Institute for Statistics (UIS) ---
+UNESCO_LICENSE = LicenseConfig(
+    name="Creative Commons Attribution-ShareAlike 3.0 IGO",
+    url="http://uis.unesco.org/en/terms-use",
+)
+UNESCO = SourceConfig(
+    key="unesco",
+    name="UNESCO Institute for Statistics",
+    base_url=UNESCO_BASE_URL,
+    license=UNESCO_LICENSE,
+)
+UNESCO_DATA = DatasetConfig(
+    key="education",
+    name="UNESCO Education Statistics",
+    source_key=UNESCO.key,
+    endpoint_template=f"{UNESCO_BASE_URL}/UNESCO,EDU/{{indicator}}",
+    raw_path=RAW_DATA_DIR / UNESCO.key / "education",
+)
+UNESCO_INDICATORS = (
+    IndicatorConfig(code="LR_AG15T24", name="Youth literacy rate (15-24 years)", unit="%"),
+    IndicatorConfig(code="NER_1", name="Net enrolment rate, primary education", unit="%"),
+    IndicatorConfig(code="GENDER_PARITY_PRIM", name="Gender parity index for gross enrolment ratio in primary", unit="ratio"),
+)
+UNESCO_INDICATORS_BY_CODE = {i.code: i for i in UNESCO_INDICATORS}
+
+# --- 9. UN COMTRADE ---
+COMTRADE_LICENSE = LicenseConfig(
+    name="UN Comtrade Data Policy",
+    url="https://comtradeplus.un.org/TermsOfUse",
+)
+COMTRADE = SourceConfig(
+    key="comtrade",
+    name="United Nations Commodity Trade Statistics",
+    base_url=COMTRADE_BASE_URL,
+    license=COMTRADE_LICENSE,
+)
+COMTRADE_DATA = DatasetConfig(
+    key="trade",
+    name="UN Comtrade Merchandise Trade",
+    source_key=COMTRADE.key,
+    endpoint_template=f"{COMTRADE_BASE_URL}/get/C/A/HS",
+    raw_path=RAW_DATA_DIR / COMTRADE.key / "trade",
+)
+COMTRADE_INDICATORS = (
+    IndicatorConfig(code="TOTAL_EXPORT", name="Total Merchandise Exports", unit="USD"),
+    IndicatorConfig(code="TOTAL_IMPORT", name="Total Merchandise Imports", unit="USD"),
+    IndicatorConfig(code="TRADE_BALANCE", name="Trade Balance", unit="USD"),
+)
+COMTRADE_INDICATORS_BY_CODE = {i.code: i for i in COMTRADE_INDICATORS}
+
+# --- 10. AfDB (African Development Bank) ---
+AFDB_LICENSE = LicenseConfig(
+    name="AfDB Open Data Terms of Use",
+    url="https://www.afdb.org/en/terms-conditions",
+)
+AFDB = SourceConfig(
+    key="afdb",
+    name="African Development Bank",
+    base_url=AFDB_BASE_URL,
+    license=AFDB_LICENSE,
+)
+AFDB_DATA = DatasetConfig(
+    key="socio_economic",
+    name="AfDB Socio-Economic Indicators",
+    source_key=AFDB.key,
+    endpoint_template=f"{AFDB_BASE_URL}/data/AFDB/{{indicator}}",
+    raw_path=RAW_DATA_DIR / AFDB.key / "socio_economic",
+)
+AFDB_INDICATORS = (
+    IndicatorConfig(code="INFR_INDEX", name="Africa Infrastructure Development Index (AIDI)", unit="index"),
+    IndicatorConfig(code="INTRA_AFR_TRADE", name="Intra-African Trade Share", unit="%"),
+    IndicatorConfig(code="ELEC_ACCESS", name="Electricity Access Rate", unit="%"),
+)
+AFDB_INDICATORS_BY_CODE = {i.code: i for i in AFDB_INDICATORS}
+
 SOURCES = {
     WORLD_BANK.key: WORLD_BANK,
     IMF.key: IMF,
     UNICEF.key: UNICEF,
     ILOSTAT.key: ILOSTAT,
     FAOSTAT.key: FAOSTAT,
+    WHO.key: WHO,
+    ITU.key: ITU,
+    UNESCO.key: UNESCO,
+    COMTRADE.key: COMTRADE,
+    AFDB.key: AFDB,
 }
 
 DATASETS = {
@@ -310,4 +446,9 @@ DATASETS = {
     f"{UNICEF.key}.{UNICEF_GLOBAL_DATA.key}": UNICEF_GLOBAL_DATA,
     f"{ILOSTAT.key}.{ILOSTAT_DATA.key}": ILOSTAT_DATA,
     f"{FAOSTAT.key}.{FAOSTAT_DATA.key}": FAOSTAT_DATA,
+    f"{WHO.key}.{WHO_GHO.key}": WHO_GHO,
+    f"{ITU.key}.{ITU_DATA.key}": ITU_DATA,
+    f"{UNESCO.key}.{UNESCO_DATA.key}": UNESCO_DATA,
+    f"{COMTRADE.key}.{COMTRADE_DATA.key}": COMTRADE_DATA,
+    f"{AFDB.key}.{AFDB_DATA.key}": AFDB_DATA,
 }

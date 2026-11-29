@@ -1,0 +1,107 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import Layout from "../../layouts/Layout.astro";
+import BentoCard from "../../components/BentoCard.astro";
+import KpiTile from "../../components/KpiTile.astro";
+import type { CountryProfile } from "../../lib/types";
+
+export function getStaticPaths() {
+  const profilesPath = path.join(process.cwd(), "public", "data", "country_profiles.json");
+  const profiles: Record<string, CountryProfile> = JSON.parse(fs.readFileSync(profilesPath, "utf-8"));
+  return Object.entries(profiles).map(([iso3, profile]) => ({
+    params: { iso3 },
+    props: { profile },
+  }));
+}
+
+const { iso3 } = Astro.params;
+const { profile } = Astro.props as { profile: CountryProfile };
+---
+
+<Layout
+  title={`${profile.name} — Intelligence pays | OpenDataViz`}
+  description={`Digital twin de ${profile.name} : indicateurs, scores, comparaison régionale et projections.`}
+  active="home"
+  eyebrow="Country Intelligence"
+  pageTitle={profile.name}
+>
+  <section class="flex flex-wrap items-center gap-3 text-sm">
+    <a href="/" class="text-brand font-semibold hover:underline">← Vue d'ensemble</a>
+    <span class="text-muted">·</span>
+    <span class="text-muted">{profile.region}</span>
+    <span class="text-muted">·</span>
+    <span class="text-muted">{profile.income_level}</span>
+    <span class="text-muted">·</span>
+    <span class="text-muted">Capitale : {profile.capital_city || "—"}</span>
+  </section>
+
+  <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+    <KpiTile id="country-kpi-gdp" label="PIB" icon="ic-coin" accent="economy" />
+    <KpiTile id="country-kpi-growth" label="Croissance PIB" icon="ic-trend" accent="economy" />
+    <KpiTile id="country-kpi-life" label="Espérance de vie" icon="ic-pulse" accent="health" />
+    <KpiTile id="country-kpi-internet" label="Accès internet" icon="ic-node" accent="infrastructure" />
+    <KpiTile id="country-kpi-literacy" label="Alphabétisation" icon="ic-cap" accent="education" />
+    <KpiTile id="country-kpi-debt" label="Dette publique" icon="ic-grid" accent="economy" />
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <BentoCard title="Scores du digital twin" subtitle="Percentiles continentaux, pondérés par la couverture observée">
+      <div id="country-scores" class="grid grid-cols-2 gap-3"></div>
+      <p id="country-coverage" class="text-[11px] text-muted mt-3"></p>
+    </BentoCard>
+    <BentoCard title="Lecture rapide" subtitle="Générée à partir des forces et faiblesses relatives" class="lg:col-span-2">
+      <p id="country-summary" class="text-sm leading-relaxed text-ink/90"></p>
+      <div id="country-flags" class="flex flex-wrap gap-2 mt-4"></div>
+    </BentoCard>
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <BentoCard title="Trajectoire" subtitle="Observé, imputé et projeté" class="lg:col-span-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <select id="country-indicator" class="text-sm rounded-full border border-border bg-surface-2 px-3 py-1.5"></select>
+        <span id="country-chart-note" class="text-[10.5px] text-muted"></span>
+      </div>
+      <div class="h-80"><canvas id="chart-country"></canvas></div>
+    </BentoCard>
+    <BentoCard title="Projections fiables" subtitle="Uniquement les séries validées par backtest">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-muted text-[11px] font-bold uppercase tracking-wide">
+              <th class="py-2 pr-2">Indicateur</th>
+              <th class="py-2 pr-2 text-right">2029</th>
+              <th class="py-2 text-right">MASE</th>
+            </tr>
+          </thead>
+          <tbody id="country-projections"></tbody>
+        </table>
+      </div>
+    </BentoCard>
+  </section>
+
+  <section class="grid grid-cols-1 gap-4">
+    <BentoCard title="Comparaison régionale" subtitle="Rang continental et rang dans la région">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-muted text-[11px] font-bold uppercase tracking-wide">
+              <th class="py-2 pr-3">Indicateur</th>
+              <th class="py-2 pr-3 text-right">Valeur</th>
+              <th class="py-2 pr-3 text-right">Rang Afrique</th>
+              <th class="py-2 text-right">Rang région</th>
+            </tr>
+          </thead>
+          <tbody id="country-regional"></tbody>
+        </table>
+      </div>
+    </BentoCard>
+  </section>
+</Layout>
+
+<script define:vars={{ iso3 }}>
+  window.__COUNTRY_ISO3__ = iso3;
+</script>
+<script>
+  import "../../lib/country-app";
+</script>

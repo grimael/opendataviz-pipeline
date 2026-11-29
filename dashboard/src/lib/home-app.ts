@@ -315,7 +315,7 @@ function openCountry(iso3: string) {
   if (!p) return;
   setText("modal-title", p.name);
   const meta = document.getElementById("modal-meta")!;
-  meta.innerHTML = `${p.region} · ${p.income_level} · Capitale : ${p.capital_city || "—"}`;
+  meta.innerHTML = `${p.region} · ${p.income_level} · Capitale : ${p.capital_city || "—"} · <a class="text-brand font-semibold hover:underline" href="/country/${iso3}/">Fiche pays complète →</a>`;
 
   const indicators = ["gdp", "gdp_growth", "population", "inflation", "life_expectancy", "literacy_rate", "internet_users", "electricity_access"];
   const grid = document.getElementById("modal-indicators")!;

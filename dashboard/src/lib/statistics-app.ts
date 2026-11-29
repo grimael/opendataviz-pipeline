@@ -41,6 +41,14 @@ type ChartKind =
 type GroupKind = "region" | "income" | "pole";
 type PanelWidth = 1 | 2;
 
+/** Périmètre de données propre à un panneau. */
+interface PanelScope {
+  year: number;
+  region: string;
+  income: string;
+  includeImputed: boolean;
+}
+
 interface PanelModel {
   id: string;
   /** null = titre auto-généré à partir du type et des variables. */
@@ -50,6 +58,10 @@ interface PanelModel {
   /** Variables Y (1 à 6). La première sert d'axe principal pour certains types. */
   y: string[];
   size: string;
+  year: number;
+  region: string;
+  income: string;
+  includeImputed: boolean;
   group: GroupKind;
   width: PanelWidth;
 }
@@ -279,12 +291,15 @@ const SHORT_LABELS: Record<string, string> = {
   renewable_energy: "Énergies renouv.",
 };
 
-const filters = {
+const DEFAULT_SCOPE: PanelScope = {
   year: 2024,
   region: "all",
   income: "all",
   includeImputed: true,
 };
+
+/** Défauts appliqués UNIQUEMENT aux nouveaux panneaux. */
+const defaultScope: PanelScope = { ...DEFAULT_SCOPE };
 
 let profiles: [string, CountryProfile][] = [];
 const orderedIndicators: IndicatorMeta[] = [];
@@ -390,8 +405,8 @@ function slug(value: string): string {
   return clean || "panneau";
 }
 
-function endYear(): number {
-  return Math.max(filters.year, FIRST_YEAR + 1);
+function endYear(scope: PanelScope): number {
+  return Math.max(scope.year, FIRST_YEAR + 1);
 }
 
 function formatBin(value: number): string {
@@ -404,12 +419,12 @@ function isCustomType(chart: ChartKind): boolean {
   return chart === "heatmap" || chart === "box";
 }
 
-// ── Data access (filtres globaux) ────────────────────────────────────────────
+// ── Data access (périmètre du panneau) ──────────────────────────────────────
 
-function inScope(profile: CountryProfile): boolean {
+function inScope(profile: CountryProfile, scope: PanelScope): boolean {
   return (
-    (filters.region === "all" || profile.region === filters.region) &&
-    (filters.income === "all" || profile.income_level === filters.income)
+    (scope.region === "all" || profile.region === scope.region) &&
+    (scope.income === "all" || profile.income_level === scope.income)
   );
 }
 
@@ -417,21 +432,21 @@ function trendPoint(profile: CountryProfile, short: string, year: number): Trend
   return (profile.trends?.[short] || []).find((point) => point.year === year);
 }
 
-function usablePoint(point: TrendPoint | undefined): point is TrendPoint & { value: number } {
+function usablePoint(point: TrendPoint | undefined, scope: PanelScope): point is TrendPoint & { value: number } {
   return (
     !!point &&
     point.value != null &&
     Number.isFinite(point.value) &&
-    (filters.includeImputed || !point.is_imputed)
+    (scope.includeImputed || !point.is_imputed)
   );
 }
 
-function crossSection(short: string): Cell[] {
+function crossSection(short: string, scope: PanelScope): Cell[] {
   const cells: Cell[] = [];
   for (const [iso3, profile] of profiles) {
-    if (!inScope(profile)) continue;
-    const point = trendPoint(profile, short, filters.year);
-    if (!usablePoint(point)) continue;
+    if (!inScope(profile, scope)) continue;
+    const point = trendPoint(profile, short, scope.year);
+    if (!usablePoint(point, scope)) continue;
     cells.push({
       iso3,
       name: profile.name,
@@ -449,6 +464,7 @@ function meanSeries(
   match: (profile: CountryProfile) => boolean,
   from: number,
   to: number,
+  scope: PanelScope,
   normalize = false
 ): SeriesPoint[] {
   const points: SeriesPoint[] = [];
@@ -456,9 +472,9 @@ function meanSeries(
     let total = 0;
     let count = 0;
     for (const [, profile] of profiles) {
-      if (!inScope(profile) || !match(profile)) continue;
+      if (!inScope(profile, scope) || !match(profile)) continue;
       const point = trendPoint(profile, short, year);
-      if (!usablePoint(point)) continue;
+      if (!usablePoint(point, scope)) continue;
       total += point.value;
       count += 1;
     }
@@ -471,13 +487,13 @@ function meanSeries(
   return points;
 }
 
-function axisScale(short: string): { min: number; max: number } {
+function axisScale(short: string, scope: PanelScope): { min: number; max: number } {
   let min = Number.POSITIVE_INFINITY;
   let max = Number.NEGATIVE_INFINITY;
   for (const [, profile] of profiles) {
-    if (!inScope(profile)) continue;
-    const point = trendPoint(profile, short, filters.year);
-    if (!usablePoint(point)) continue;
+    if (!inScope(profile, scope)) continue;
+    const point = trendPoint(profile, short, scope.year);
+    if (!usablePoint(point, scope)) continue;
     min = Math.min(min, point.value);
     max = Math.max(max, point.value);
   }
@@ -486,18 +502,23 @@ function axisScale(short: string): { min: number; max: number } {
   return { min, max };
 }
 
-function normalizedMean(short: string, group: GroupKind, groupValue: string | null): number | null {
-  const scale = axisScale(short);
+function normalizedMean(
+  short: string,
+  group: GroupKind,
+  groupValue: string | null,
+  scope: PanelScope
+): number | null {
+  const scale = axisScale(short, scope);
   let total = 0;
   let count = 0;
   for (const [, profile] of profiles) {
-    if (!inScope(profile)) continue;
+    if (!inScope(profile, scope)) continue;
     if (group !== "pole" && groupValue != null) {
       const attribute = group === "region" ? profile.region : profile.income_level;
       if (attribute !== groupValue) continue;
     }
-    const point = trendPoint(profile, short, filters.year);
-    if (!usablePoint(point)) continue;
+    const point = trendPoint(profile, short, scope.year);
+    if (!usablePoint(point, scope)) continue;
     total += ((point.value - scale.min) / (scale.max - scale.min)) * 100;
     count += 1;
   }
@@ -550,15 +571,39 @@ function makePanel(seed: Partial<PanelModel>): PanelModel {
     x: seed.x ?? DEFAULT_X,
     y,
     size: seed.size ?? DEFAULT_SIZE,
+    year: seed.year ?? defaultScope.year,
+    region: seed.region ?? defaultScope.region,
+    income: seed.income ?? defaultScope.income,
+    includeImputed: seed.includeImputed ?? defaultScope.includeImputed,
     group: seed.group ?? "region",
     width: seed.width ?? 1,
   };
 }
 
 function defaultPanels(): PanelModel[] {
+  // Périmètres volontairement différents pour démontrer l'indépendance.
   return [
-    makePanel({ chart: "bubble", x: DEFAULT_X, y: [DEFAULT_Y], size: "population", group: "region" }),
-    makePanel({ chart: "scatter", x: "gdp_growth", y: ["inflation"], group: "region" }),
+    makePanel({
+      chart: "bubble",
+      x: DEFAULT_X,
+      y: [DEFAULT_Y],
+      size: "population",
+      group: "region",
+      year: 2024,
+      region: "all",
+      income: "all",
+      includeImputed: true,
+    }),
+    makePanel({
+      chart: "scatter",
+      x: "gdp_growth",
+      y: ["inflation"],
+      group: "region",
+      year: 2020,
+      region: "West Africa",
+      income: "all",
+      includeImputed: true,
+    }),
   ];
 }
 
@@ -618,25 +663,25 @@ function panelSubtitle(panel: PanelModel): string {
   const group = groupDimensionName(panel.group);
   const yCount = panelY(panel).length > 1 ? ` · ${panelY(panel).length} var. Y` : "";
   if (panel.chart === "line" || panel.chart === "area") {
-    return `${CHART_LABELS[panel.chart]} · moyennes par ${group} · ${FIRST_YEAR}–${endYear()}${yCount}`;
+    return `${CHART_LABELS[panel.chart]} · moyennes par ${group} · ${FIRST_YEAR}–${endYear(panel)}${yCount}`;
   }
-  if (panel.chart === "heatmap") return `${CHART_LABELS.heatmap} · ${heatmapVariables(panel).length} variables · ${filters.year}`;
-  if (panel.chart === "box") return `${CHART_LABELS.box} · ${group} · ${filters.year}`;
+  if (panel.chart === "heatmap") return `${CHART_LABELS.heatmap} · ${heatmapVariables(panel).length} variables · ${panel.year}`;
+  if (panel.chart === "box") return `${CHART_LABELS.box} · ${group} · ${panel.year}`;
   if (panel.chart === "donut") {
     const mode = panel.group === "pole" ? "parts par variable" : group === "région" ? "parts par région" : `parts par ${group}`;
-    return `${CHART_LABELS.donut} · ${mode} · ${filters.year}`;
+    return `${CHART_LABELS.donut} · ${mode} · ${panel.year}`;
   }
-  return `${CHART_LABELS[panel.chart]} · ${group} · ${filters.year}${yCount}`;
+  return `${CHART_LABELS[panel.chart]} · ${group} · ${panel.year}${yCount}`;
 }
 
 // ── Données dérivées par panneau ────────────────────────────────────────────
 
 function scatterRows(panel: PanelModel): ScatterRow[] {
   const yShort = primaryY(panel);
-  const xMap = new Map(crossSection(panel.x).map((cell) => [cell.iso3, cell] as const));
-  const yMap = new Map(crossSection(yShort).map((cell) => [cell.iso3, cell] as const));
+  const xMap = new Map(crossSection(panel.x, panel).map((cell) => [cell.iso3, cell] as const));
+  const yMap = new Map(crossSection(yShort, panel).map((cell) => [cell.iso3, cell] as const));
   const useSize = panel.chart === "bubble" && panel.size !== "none";
-  const sizeMap = useSize ? new Map(crossSection(panel.size).map((cell) => [cell.iso3, cell] as const)) : null;
+  const sizeMap = useSize ? new Map(crossSection(panel.size, panel).map((cell) => [cell.iso3, cell] as const)) : null;
   const rows: ScatterRow[] = [];
   for (const [iso3, xCell] of xMap) {
     const yCell = yMap.get(iso3);
@@ -674,18 +719,18 @@ function scatterRows(panel: PanelModel): ScatterRow[] {
 }
 
 function barCells(panel: PanelModel): Cell[] {
-  return [...crossSection(primaryY(panel))].sort((a, b) => b.value - a.value);
+  return [...crossSection(primaryY(panel), panel)].sort((a, b) => b.value - a.value);
 }
 
 function lineSeries(panel: PanelModel): Series[] {
   const from = FIRST_YEAR;
-  const to = filters.year;
+  const to = panel.year;
   const ys = panelY(panel);
   const series: Series[] = [];
 
   if (ys.length > 1) {
     ys.forEach((short, index) => {
-      const points = meanSeries(short, () => true, from, to);
+      const points = meanSeries(short, () => true, from, to, panel);
       if (points.length > 1) {
         series.push({
           label: shortLabel(short),
@@ -700,7 +745,7 @@ function lineSeries(panel: PanelModel): Series[] {
 
   const short = ys[0];
   if (panel.group === "pole") {
-    const points = meanSeries(short, () => true, from, to);
+    const points = meanSeries(short, () => true, from, to, panel);
     if (points.length > 1) {
       series.push({ label: shortLabel(short), short, color: POLE_COLORS[poleOf(short)] ?? COLORS[0], points });
     }
@@ -708,12 +753,12 @@ function lineSeries(panel: PanelModel): Series[] {
   }
 
   for (const group of groupDefs(panel.group)) {
-    const points = meanSeries(short, axisMatch(panel.group, group.value), from, to);
+    const points = meanSeries(short, axisMatch(panel.group, group.value), from, to, panel);
     if (points.length > 1) {
       series.push({ label: group.label, short, color: group.color, points });
     }
   }
-  const africa = meanSeries(short, () => true, from, to);
+  const africa = meanSeries(short, () => true, from, to, panel);
   if (africa.length > 1) {
     series.push({ label: "Moyenne Afrique", short, color: "#94a3b8", dashed: true, points: africa });
   }
@@ -722,7 +767,7 @@ function lineSeries(panel: PanelModel): Series[] {
 
 function histogramData(panel: PanelModel): HistogramData | null {
   const short = primaryY(panel);
-  const cells = crossSection(short);
+  const cells = crossSection(short, panel);
   if (cells.length < 2) return null;
   const values = cells.map((cell) => cell.value);
   const min = Math.min(...values);
@@ -766,12 +811,12 @@ function donutData(panel: PanelModel): DonutData | null {
       const existing = byPole.get(pole);
       const slice =
         existing ?? { label: POLE_META[pole].label, color: POLE_COLORS[pole] ?? COLORS[0], values: [] };
-      crossSection(short).forEach((cell) => slice.values.push(cell.value));
+      crossSection(short, panel).forEach((cell) => slice.values.push(cell.value));
       byPole.set(pole, slice);
     }
     slices.push(...[...byPole.values()].filter((slice) => slice.values.length > 0));
   } else {
-    const cells = crossSection(primaryY(panel));
+    const cells = crossSection(primaryY(panel), panel);
     for (const group of groupDefs(panel.group)) {
       const matching = cells.filter((cell) => groupKeyOfCell(panel, cell) === group.value);
       if (!matching.length) continue;
@@ -813,7 +858,7 @@ function heatmapVariables(panel: PanelModel): string[] {
 function heatmapData(panel: PanelModel): HeatmapData | null {
   const vars = heatmapVariables(panel);
   if (vars.length < 2) return null;
-  const maps = vars.map((short) => new Map(crossSection(short).map((cell) => [cell.iso3, cell.value] as const)));
+  const maps = vars.map((short) => new Map(crossSection(short, panel).map((cell) => [cell.iso3, cell.value] as const)));
   const matrix: number[][] = Array.from({ length: vars.length }, () => new Array<number>(vars.length).fill(NaN));
   const samples: number[][] = Array.from({ length: vars.length }, () => new Array<number>(vars.length).fill(0));
   for (let i = 0; i < vars.length; i++) {
@@ -838,13 +883,13 @@ function boxData(panel: PanelModel): BoxDatum[] | null {
       .map((short, index) => ({
         label: shortLabel(short),
         color: POLE_COLORS[poleOf(short)] ?? COLORS[index % COLORS.length],
-        values: crossSection(short).map((cell) => cell.value),
+        values: crossSection(short, panel).map((cell) => cell.value),
       }))
       .filter((box) => box.values.length >= 2);
     return boxes.length ? boxes : null;
   }
   const short = primaryY(panel);
-  const cells = crossSection(short);
+  const cells = crossSection(short, panel);
   const boxes = groupDefs(panel.group)
     .map((group) => ({
       label: group.label,
@@ -862,35 +907,35 @@ function panelInsight(panel: PanelModel): PanelInsight {
     const rows = scatterRows(panel);
     const r =
       rows.length >= 3 ? linearRegression(rows.map((row) => row.x), rows.map((row) => row.y)).r : null;
-    return { n: rows.length, r, extra: String(filters.year) };
+    return { n: rows.length, r, extra: String(panel.year) };
   }
   if (panel.chart === "line" || panel.chart === "area") {
-    return { n: crossSection(primaryY(panel)).length, r: null, extra: `${FIRST_YEAR}–${endYear()}` };
+    return { n: crossSection(primaryY(panel), panel).length, r: null, extra: `${FIRST_YEAR}–${endYear(panel)}` };
   }
   if (panel.chart === "bar") {
-    return { n: barCells(panel).length, r: null, extra: `${filters.year} · top ${BAR_LIMIT}` };
+    return { n: barCells(panel).length, r: null, extra: `${panel.year} · top ${BAR_LIMIT}` };
   }
   if (panel.chart === "groupedBar" || panel.chart === "stackedBar") {
-    return { n: barCells(panel).length, r: null, extra: `${filters.year} · top ${MULTI_BAR_LIMIT}` };
+    return { n: barCells(panel).length, r: null, extra: `${panel.year} · top ${MULTI_BAR_LIMIT}` };
   }
   if (panel.chart === "histogram") {
     const data = histogramData(panel);
     const bins = data ? data.edges.length - 1 : 0;
-    return { n: crossSection(primaryY(panel)).length, r: null, extra: `${bins} bins · ${filters.year}` };
+    return { n: crossSection(primaryY(panel), panel).length, r: null, extra: `${bins} bins · ${panel.year}` };
   }
   if (panel.chart === "donut") {
     const data = donutData(panel);
     const mode = data?.mode === "count" ? "effectifs" : "somme";
-    return { n: data?.labels.length ?? 0, r: null, extra: `${mode} · ${filters.year}` };
+    return { n: data?.labels.length ?? 0, r: null, extra: `${mode} · ${panel.year}` };
   }
   if (panel.chart === "heatmap") {
-    return { n: heatmapVariables(panel).length, r: null, extra: `${filters.year} · Pearson` };
+    return { n: heatmapVariables(panel).length, r: null, extra: `${panel.year} · Pearson` };
   }
   if (panel.chart === "box") {
-    return { n: boxData(panel)?.length ?? 0, r: null, extra: `${filters.year} · min/q1/méd/q3/max` };
+    return { n: boxData(panel)?.length ?? 0, r: null, extra: `${panel.year} · min/q1/méd/q3/max` };
   }
   const axes = radarAxes(panel);
-  return { n: axes.length, r: null, extra: `${filters.year} · 0–100` };
+  return { n: axes.length, r: null, extra: `${panel.year} · 0–100` };
 }
 
 // ── Options Chart.js communes ───────────────────────────────────────────────
@@ -912,10 +957,10 @@ function legendOptions(display = true) {
 
 function tooltipOptions() {
   return {
-    backgroundColor: "#0a1421",
-    borderColor: "#1c2e44",
+    backgroundColor: "#fffdf8",
+    borderColor: "#ddd2bf",
     borderWidth: 1,
-    titleColor: "#e9f2ff",
+    titleColor: "#14201d",
     bodyColor: "#c7d6e6",
     padding: 9,
     cornerRadius: 8,
@@ -1065,7 +1110,7 @@ function buildLine(panel: PanelModel, filled: boolean): BuildResult {
   if (!series.length) {
     return { message: "Pas assez de données pour tracer une évolution sur cette période." };
   }
-  const to = endYear();
+  const to = endYear(panel);
   const ys = panelY(panel);
   const yTitle = ys.length > 1 ? "Valeurs (unités multiples)" : axisTitle(ys[0]);
   const shorts = series.map((item) => item.short);
@@ -1202,7 +1247,7 @@ function buildMultiBar(panel: PanelModel, stacked: boolean): BuildResult {
   }
   const top = cells.slice(0, MULTI_BAR_LIMIT);
   const valueMaps = ys.map(
-    (short) => new Map(crossSection(short).map((cell) => [cell.iso3, cell.value] as const))
+    (short) => new Map(crossSection(short, panel).map((cell) => [cell.iso3, cell.value] as const))
   );
   const datasets = ys.map((short, index) => ({
     label: shortLabel(short),
@@ -1335,7 +1380,7 @@ function buildDonut(panel: PanelModel): BuildResult {
           {
             data: data.values,
             backgroundColor: data.colors.map((color) => withAlpha(color, 0.82)),
-            borderColor: "#0a1421",
+            borderColor: "#fffdf8",
             borderWidth: 2,
             hoverOffset: 6,
           },
@@ -1376,7 +1421,7 @@ function buildRadar(panel: PanelModel): BuildResult {
   const datasets: any[] = [];
   if (panel.group === "pole") {
     const data = axes.map((short) => {
-      const mean = normalizedMean(short, "pole", null);
+      const mean = normalizedMean(short, "pole", null, panel);
       return mean == null ? null : round1(mean);
     });
     if (data.every((value) => value == null)) {
@@ -1385,7 +1430,7 @@ function buildRadar(panel: PanelModel): BuildResult {
     datasets.push({
       label: "Moyenne Afrique",
       data,
-      borderColor: "#22d3ee",
+      borderColor: "#0b5d4b",
       backgroundColor: "rgba(34, 211, 238, 0.12)",
       borderWidth: 2,
       pointRadius: 3,
@@ -1398,7 +1443,7 @@ function buildRadar(panel: PanelModel): BuildResult {
   } else {
     for (const group of groupDefs(panel.group)) {
       const data = axes.map((short) => {
-        const mean = normalizedMean(short, panel.group, group.value);
+        const mean = normalizedMean(short, panel.group, group.value, panel);
         return mean == null ? null : round1(mean);
       });
       if (data.every((value) => value == null)) continue;
@@ -1461,7 +1506,7 @@ function buildPolar(panel: PanelModel): BuildResult {
   let datasets: any[] = [];
   if (panel.group === "pole") {
     const data = axes.map((short) => {
-      const mean = normalizedMean(short, "pole", null);
+      const mean = normalizedMean(short, "pole", null, panel);
       return mean == null ? 0 : round1(mean);
     });
     datasets.push({
@@ -1474,7 +1519,7 @@ function buildPolar(panel: PanelModel): BuildResult {
   } else {
     for (const group of groupDefs(panel.group)) {
       const data = axes.map((short) => {
-        const mean = normalizedMean(short, panel.group, group.value);
+        const mean = normalizedMean(short, panel.group, group.value, panel);
         return mean == null ? 0 : round1(mean);
       });
       if (data.every((value) => value === 0)) continue;
@@ -1563,10 +1608,10 @@ function buildPanelConfig(panel: PanelModel): BuildResult {
 // ── Rendu custom SVG : heatmap & boîtes à moustaches ────────────────────────
 
 function corrColor(value: number): string {
-  if (!Number.isFinite(value)) return "#101e2e";
+  if (!Number.isFinite(value)) return "#efe8da";
   const clamped = Math.max(-1, Math.min(1, value));
-  const base = [10, 20, 33];
-  const target = clamped >= 0 ? [245, 184, 75] : [34, 211, 238];
+  const base = [246, 241, 231];
+  const target = clamped >= 0 ? [217, 85, 43] : [14, 116, 144];
   const weight = Math.pow(Math.abs(clamped), 0.9);
   const rgb = base.map((channel, index) => Math.round(channel + (target[index] - channel) * weight));
   return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
@@ -1574,7 +1619,7 @@ function corrColor(value: number): string {
 
 function corrTextColor(value: number): string {
   if (!Number.isFinite(value)) return "#7e95ad";
-  return Math.abs(value) >= 0.55 ? "#04121a" : "#cfe0f4";
+  return "#14201d";
 }
 
 function buildHeatmapSvg(data: HeatmapData): string {
@@ -1589,26 +1634,26 @@ function buildHeatmapSvg(data: HeatmapData): string {
   parts.push(
     `<svg viewBox="0 0 ${width} ${height}" class="block h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Matrice de corrélation de Pearson" xmlns="http://www.w3.org/2000/svg">`
   );
-  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#0a1421"/>`);
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#fffdf8"/>`);
 
   data.vars.forEach((short, index) => {
     const center = labelWidth + index * cell + cell / 2;
     parts.push(
-      `<text x="${center}" y="${top - 12}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="7.5" font-weight="700" fill="#89a0b9">${esc(truncate(shortLabel(short), 11))}</text>`
+      `<text x="${center}" y="${top - 12}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="7.5" font-weight="700" fill="#6b7a74">${esc(truncate(shortLabel(short), 11))}</text>`
     );
   });
 
   for (let row = 0; row < n; row++) {
     const y = top + row * rowHeight;
     parts.push(
-      `<text x="${labelWidth - 8}" y="${y + rowHeight / 2 + 3}" text-anchor="end" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#c7d6e6">${esc(truncate(shortLabel(data.vars[row]), 14))}</text>`
+      `<text x="${labelWidth - 8}" y="${y + rowHeight / 2 + 3}" text-anchor="end" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#14201d">${esc(truncate(shortLabel(data.vars[row]), 14))}</text>`
     );
     for (let col = 0; col < n; col++) {
       const x = labelWidth + col * cell;
       const value = data.matrix[row][col];
       const sample = data.samples[row][col];
       const isDiagonal = row === col;
-      const fill = isDiagonal ? "#16273c" : corrColor(value);
+      const fill = isDiagonal ? "#e7e0d2" : corrColor(value);
       const text = isDiagonal ? "1.00" : Number.isFinite(value) ? value.toFixed(2) : "–";
       const foreground = isDiagonal ? "#7e95ad" : corrTextColor(value);
       const title = `${shortLabel(data.vars[row])} × ${shortLabel(data.vars[col])} — r = ${Number.isFinite(value) ? value.toFixed(2) : "n/a"} (n = ${sample})`;
@@ -1618,7 +1663,7 @@ function buildHeatmapSvg(data: HeatmapData): string {
     }
   }
   parts.push(
-    `<text x="${labelWidth}" y="${height - 3}" font-family="Manrope, system-ui, sans-serif" font-size="7.5" fill="#89a0b9">Pearson · bleu = négatif · or = positif</text>`
+    `<text x="${labelWidth}" y="${height - 3}" font-family="Manrope, system-ui, sans-serif" font-size="7.5" fill="#6b7a74">Pearson · bleu = négatif · or = positif</text>`
   );
   parts.push("</svg>");
   return parts.join("");
@@ -1652,16 +1697,16 @@ function buildBoxSvg(boxes: BoxDatum[]): string {
   parts.push(
     `<svg viewBox="0 0 ${width} ${height}" class="block h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Boîtes à moustaches par groupe" xmlns="http://www.w3.org/2000/svg">`
   );
-  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#0a1421"/>`);
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#fffdf8"/>`);
 
   for (let tick = 0; tick <= 4; tick++) {
     const value = min + ((max - min) * tick) / 4;
     const y = yScale(value);
     parts.push(
-      `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="#1c2e44" stroke-width="1"/>`
+      `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="#ddd2bf" stroke-width="1"/>`
     );
     parts.push(
-      `<text x="${left - 7}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="8" fill="#89a0b9">${compactNumber(value)}</text>`
+      `<text x="${left - 7}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="8" fill="#6b7a74">${compactNumber(value)}</text>`
     );
   }
 
@@ -1698,15 +1743,15 @@ function buildBoxSvg(boxes: BoxDatum[]): string {
     });
     parts.push("</g>");
     parts.push(
-      `<text x="${center}" y="${height - bottom + 18}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#c7d6e6">${esc(truncate(item.label, 13))}</text>`
+      `<text x="${center}" y="${height - bottom + 18}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#14201d">${esc(truncate(item.label, 13))}</text>`
     );
     parts.push(
-      `<text x="${center}" y="${height - bottom + 31}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" fill="#89a0b9">n=${summary.n}</text>`
+      `<text x="${center}" y="${height - bottom + 31}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" fill="#6b7a74">n=${summary.n}</text>`
     );
   });
 
   parts.push(
-    `<line x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="#1c2e44" stroke-width="1"/>`
+    `<line x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="#ddd2bf" stroke-width="1"/>`
   );
   parts.push("</svg>");
   return parts.join("");
@@ -1781,6 +1826,10 @@ function insightHtml(panel: PanelModel): string {
   return parts.join('<span class="text-muted/30">·</span>');
 }
 
+function scopeChipHtml(label: string, title: string): string {
+  return `<button type="button" data-action="config" title="${esc(title)}" class="max-w-[148px] truncate rounded border border-cyan/25 bg-cyan/[0.06] px-1.5 py-[1px] font-mono text-[8px] font-semibold text-cyan/90 transition-colors hover:border-cyan/50 hover:text-cyan">${esc(label)}</button>`;
+}
+
 function chipsHtml(panel: PanelModel): string {
   const ys = panelY(panel);
   const shown = ys.slice(0, 3);
@@ -1791,7 +1840,18 @@ function chipsHtml(panel: PanelModel): string {
     )
     .join("");
   const more = ys.length > shown.length ? `<span class="font-mono text-[8px] text-muted/70">+${ys.length - shown.length}</span>` : "";
-  return `<span class="inline-flex min-w-0 flex-wrap items-center gap-1">${chips}${more}</span>`;
+  const region = panel.region === "all" ? "Toutes régions" : REGION_LABELS[panel.region] ?? panel.region;
+  const income = panel.income === "all" ? "Tous revenus" : INCOME_LABELS[panel.income] ?? panel.income;
+  const scopeChips = [
+    scopeChipHtml(String(panel.year), `Année ${panel.year}`),
+    scopeChipHtml(region, `Région : ${region}`),
+    scopeChipHtml(income, `Revenu : ${income}`),
+    scopeChipHtml(
+      panel.includeImputed ? "ML inclus" : "Observé seul",
+      panel.includeImputed ? "Valeurs imputées incluses" : "Valeurs imputées exclues"
+    ),
+  ].join("");
+  return `<span class="inline-flex min-w-0 flex-wrap items-center gap-1">${chips}${more}<span class="mx-0.5 h-2.5 w-px shrink-0 bg-border"></span>${scopeChips}</span>`;
 }
 
 function panelCardHtml(panel: PanelModel, index: number, total: number): string {
@@ -1989,6 +2049,10 @@ function duplicatePanel(id: string): void {
     x: source.x,
     y: [...source.y],
     size: source.size,
+    year: source.year,
+    region: source.region,
+    income: source.income,
+    includeImputed: source.includeImputed,
     group: source.group,
     width: source.width,
   });
@@ -2132,6 +2196,18 @@ function cfgSize(): HTMLSelectElement {
 function cfgGroup(): HTMLSelectElement {
   return byId<HTMLSelectElement>("cfg-group");
 }
+function cfgYear(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-year");
+}
+function cfgRegion(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-region");
+}
+function cfgIncome(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-income");
+}
+function cfgImputed(): HTMLInputElement {
+  return byId<HTMLInputElement>("cfg-imputed");
+}
 
 function paintDraftTypes(): void {
   document.querySelectorAll<HTMLElement>("[data-cfg-type]").forEach((button) => {
@@ -2162,7 +2238,7 @@ function syncDrawerHints(): void {
                 ? "Matrice X + toutes les variables Y (7 max)."
                 : "En mode pôle : une boîte par variable Y ; sinon 1re variable Y par groupe.";
   byId("cfg-note").textContent =
-    "Les filtres globaux (année, région, revenu, imputées) s'appliquent en direct à ce panneau. " +
+    "Le périmètre (année, région, revenu, imputées) est propre à ce panneau ; les autres ne bougent pas. " +
     (draftType === "bubble"
       ? "La taille est réservée aux bulles."
       : draftType === "heatmap" || draftType === "box"
@@ -2186,6 +2262,10 @@ function syncDrawer(panel: PanelModel): void {
   cfgX().disabled = !(panel.chart === "scatter" || panel.chart === "bubble" || panel.chart === "heatmap");
   cfgSize().value = panel.size;
   cfgGroup().value = panel.group;
+  cfgYear().value = String(panel.year);
+  cfgRegion().value = panel.region;
+  cfgIncome().value = panel.income;
+  cfgImputed().checked = panel.includeImputed;
   const selected = new Set(panelY(panel));
   cfgYList().querySelectorAll<HTMLInputElement>("input[data-y-key]").forEach((input) => {
     input.checked = selected.has(input.dataset.yKey ?? "");
@@ -2231,6 +2311,10 @@ function applyDrawer(): void {
   panel.y = ys.slice(0, MAX_Y);
   panel.size = cfgSize().value;
   panel.group = cfgGroup().value as GroupKind;
+  panel.year = Number(cfgYear().value) || 2024;
+  panel.region = cfgRegion().value;
+  panel.income = cfgIncome().value;
+  panel.includeImputed = cfgImputed().checked;
   closeDrawer();
   renderGrid();
   showToast("Panneau mis à jour.");
@@ -2350,27 +2434,27 @@ function exportPanelPNG(id: string): void {
   const context = output.getContext("2d");
   if (!context) return;
 
-  context.fillStyle = "#050a12";
+  context.fillStyle = "#f6f1e7";
   context.fillRect(0, 0, output.width, output.height);
-  context.fillStyle = "#0a1421";
+  context.fillStyle = "#fffdf8";
   context.fillRect(0, 0, output.width, headerHeight);
-  context.fillStyle = "#22d3ee";
+  context.fillStyle = "#0b5d4b";
   context.fillRect(0, headerHeight - Math.max(1, Math.round(2 * dpr)), output.width, Math.max(1, Math.round(2 * dpr)));
 
   context.textBaseline = "middle";
-  context.fillStyle = "#e9f2ff";
-  context.font = `700 ${Math.round(16 * dpr)}px Sora, Manrope, system-ui, sans-serif`;
+  context.fillStyle = "#14201d";
+  context.font = `700 ${Math.round(16 * dpr)}px Fraunces, Manrope, system-ui, sans-serif`;
   context.fillText(displayTitle(panel), Math.round(18 * dpr), Math.round(22 * dpr), output.width - Math.round(200 * dpr));
-  context.fillStyle = "#89a0b9";
+  context.fillStyle = "#6b7a74";
   context.font = `500 ${Math.round(10 * dpr)}px Manrope, system-ui, sans-serif`;
   context.fillText(panelSubtitle(panel), Math.round(18 * dpr), Math.round(41 * dpr), output.width - Math.round(160 * dpr));
-  context.fillStyle = "#22d3ee";
+  context.fillStyle = "#0b5d4b";
   context.font = `700 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
   context.textAlign = "right";
   context.fillText("OPENDATAVIZ · STUDIO", output.width - Math.round(18 * dpr), Math.round(22 * dpr));
 
   context.drawImage(source, 0, headerHeight);
-  downloadCanvas(output, `opendataviz-studio-${slug(displayTitle(panel))}-${filters.year}.png`);
+  downloadCanvas(output, `opendataviz-studio-${slug(displayTitle(panel))}-${panel.year}.png`);
   showToast("PNG du panneau actif exporté.");
 }
 
@@ -2382,7 +2466,7 @@ function exportPanelSVG(id: string): void {
     showToast("Aucun graphique SVG à exporter pour ce panneau.");
     return;
   }
-  downloadSvg(svg, `opendataviz-studio-${slug(displayTitle(panel))}-${filters.year}.svg`);
+  downloadSvg(svg, `opendataviz-studio-${slug(displayTitle(panel))}-${panel.year}.svg`);
   showToast("SVG du panneau actif exporté.");
 }
 
@@ -2410,11 +2494,15 @@ function exportAllPNG(): void {
     return;
   }
 
+  const years = [...new Set(entries.map((entry) => entry.panel.year))].sort((a, b) => a - b);
+  const yearLabel = years.length === 1 ? String(years[0]) : "perimetres-multiples";
+  const periodLabel = years.length === 1 ? String(years[0]) : `périmètres ${years.join(", ")}`;
+
   const firstCanvas = entries[0].chart.canvas;
   const dpr = firstCanvas.clientWidth > 0 ? firstCanvas.width / firstCanvas.clientWidth : 1;
   const pad = Math.round(18 * dpr);
   const gap = Math.round(14 * dpr);
-  const headerHeight = Math.round(42 * dpr);
+  const headerHeight = Math.round(50 * dpr);
   const footerHeight = Math.round(26 * dpr);
   const width = Math.max(...entries.map((entry) => entry.chart.canvas.width)) + pad * 2;
   const height =
@@ -2428,43 +2516,51 @@ function exportAllPNG(): void {
   const context = output.getContext("2d");
   if (!context) return;
 
-  context.fillStyle = "#050a12";
+  context.fillStyle = "#f6f1e7";
   context.fillRect(0, 0, width, height);
 
   let y = pad;
   entries.forEach((entry, index) => {
-    context.fillStyle = "#0a1421";
+    context.fillStyle = "#fffdf8";
     context.fillRect(pad, y, width - pad * 2, headerHeight);
-    context.fillStyle = "#22d3ee";
+    context.fillStyle = "#0b5d4b";
     context.fillRect(pad, y, Math.round(3 * dpr), headerHeight);
     context.textBaseline = "middle";
     context.textAlign = "left";
-    context.fillStyle = "#e9f2ff";
-    context.font = `700 ${Math.round(13 * dpr)}px Sora, Manrope, system-ui, sans-serif`;
+    context.fillStyle = "#14201d";
+    context.font = `700 ${Math.round(12.5 * dpr)}px Fraunces, Manrope, system-ui, sans-serif`;
     context.fillText(
       displayTitle(entry.panel),
       pad + Math.round(14 * dpr),
-      y + headerHeight / 2,
+      y + Math.round(17 * dpr),
       width - pad * 2 - Math.round(90 * dpr)
     );
-    context.fillStyle = "#89a0b9";
+    context.fillStyle = "#6b7a74";
+    context.font = `500 ${Math.round(8.5 * dpr)}px Manrope, system-ui, sans-serif`;
+    context.fillText(
+      panelSubtitle(entry.panel),
+      pad + Math.round(14 * dpr),
+      y + Math.round(33 * dpr),
+      width - pad * 2 - Math.round(90 * dpr)
+    );
+    context.fillStyle = "#6b7a74";
     context.font = `600 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
     context.textAlign = "right";
-    context.fillText(String(index + 1).padStart(2, "0"), width - pad - Math.round(12 * dpr), y + headerHeight / 2);
+    context.fillText(String(index + 1).padStart(2, "0"), width - pad - Math.round(12 * dpr), y + Math.round(17 * dpr));
     context.drawImage(entry.chart.canvas, pad, y + headerHeight);
     y += headerHeight + entry.chart.canvas.height + gap;
   });
 
   context.textAlign = "left";
-  context.fillStyle = "#89a0b9";
+  context.fillStyle = "#6b7a74";
   context.font = `500 ${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
   context.fillText(
-    `OPENDATAVIZ · STUDIO D'ANALYSE — ${filters.year} — ${entries.length} panneaux bitmap${skipped ? ` (+${skipped} SVG ignorés)` : ""}`,
+    `OPENDATAVIZ · STUDIO D'ANALYSE — ${periodLabel} — ${entries.length} panneaux bitmap${skipped ? ` (+${skipped} SVG ignorés)` : ""}`,
     pad,
     height - pad
   );
 
-  downloadCanvas(output, `opendataviz-studio-complet-${filters.year}.png`);
+  downloadCanvas(output, `opendataviz-studio-complet-${yearLabel}.png`);
   showToast(skipped ? `PNG exporté (${skipped} panneau(x) SVG ignoré(s)).` : "Export PNG du studio généré.");
 }
 
@@ -2472,7 +2568,7 @@ function exportPanelCSV(id: string): void {
   const panel = panelById(id);
   if (!panel) return;
   const short = primaryY(panel);
-  const base = `opendataviz-studio-${slug(displayTitle(panel))}-${filters.year}`;
+  const base = `opendataviz-studio-${slug(displayTitle(panel))}-${panel.year}`;
 
   if (panel.chart === "scatter" || panel.chart === "bubble") {
     const rows = scatterRows(panel);
@@ -2494,7 +2590,7 @@ function exportPanelCSV(id: string): void {
       row.name,
       row.region,
       row.income,
-      filters.year,
+      panel.year,
       row.x,
       row.xImputed ? "true" : "false",
       row.y,
@@ -2529,7 +2625,7 @@ function exportPanelCSV(id: string): void {
       cell.name,
       cell.region,
       cell.income,
-      filters.year,
+      panel.year,
       cell.value,
       cell.isImputed ? "true" : "false",
     ]);
@@ -2541,14 +2637,14 @@ function exportPanelCSV(id: string): void {
   if (panel.chart === "groupedBar" || panel.chart === "stackedBar") {
     const ys = panelY(panel);
     const top = barCells(panel).slice(0, MULTI_BAR_LIMIT);
-    const maps = ys.map((varShort) => new Map(crossSection(varShort).map((cell) => [cell.iso3, cell.value] as const)));
+    const maps = ys.map((varShort) => new Map(crossSection(varShort, panel).map((cell) => [cell.iso3, cell.value] as const)));
     const headers = ["iso3", "country", "region", "income", "year", ...ys];
     const rows = top.map((cell) => [
       cell.iso3,
       cell.name,
       cell.region,
       cell.income,
-      filters.year,
+      panel.year,
       ...maps.map((map) => map.get(cell.iso3) ?? null),
     ]);
     downloadCSV(`${base}.csv`, headers, rows);
@@ -2580,7 +2676,7 @@ function exportPanelCSV(id: string): void {
       const total = data.values.reduce((acc, value) => acc + value, 0);
       data.labels.forEach((label, index) => {
         const value = data.values[index];
-        rows.push([label, value, total > 0 ? round2((value / total) * 100) : 0, data.mode, filters.year]);
+        rows.push([label, value, total > 0 ? round2((value / total) * 100) : 0, data.mode, panel.year]);
       });
     }
     downloadCSV(`${base}.csv`, headers, rows);
@@ -2594,14 +2690,14 @@ function exportPanelCSV(id: string): void {
     const rows: (string | number | null)[][] = [];
     if (panel.group === "pole") {
       axes.forEach((varShort) => {
-        const mean = normalizedMean(varShort, "pole", null);
-        rows.push(["Moyenne Afrique", varShort, indicator(varShort).name, mean == null ? null : round2(mean), filters.year]);
+        const mean = normalizedMean(varShort, "pole", null, panel);
+        rows.push(["Moyenne Afrique", varShort, indicator(varShort).name, mean == null ? null : round2(mean), panel.year]);
       });
     } else {
       groupDefs(panel.group).forEach((group) => {
         axes.forEach((varShort) => {
-          const mean = normalizedMean(varShort, panel.group, group.value);
-          rows.push([group.label, varShort, indicator(varShort).name, mean == null ? null : round2(mean), filters.year]);
+          const mean = normalizedMean(varShort, panel.group, group.value, panel);
+          rows.push([group.label, varShort, indicator(varShort).name, mean == null ? null : round2(mean), panel.year]);
         });
       });
     }
@@ -2624,7 +2720,7 @@ function exportPanelCSV(id: string): void {
             indicator(varB).name,
             Number.isFinite(data.matrix[i][j]) ? round2(data.matrix[i][j]) : null,
             data.samples[i][j],
-            filters.year,
+            panel.year,
           ]);
         });
       });
@@ -2656,7 +2752,7 @@ function exportPanelCSV(id: string): void {
     return [
       box.label,
       varShort,
-      filters.year,
+      panel.year,
       summary.n,
       round2(summary.min),
       round2(summary.q1),
@@ -2674,23 +2770,34 @@ function exportPanelCSV(id: string): void {
 
 // ── Filtres globaux ─────────────────────────────────────────────────────────
 
-function syncFilterControls(): void {
-  byId<HTMLSelectElement>("flt-year").value = String(filters.year);
-  byId<HTMLSelectElement>("flt-region").value = filters.region;
-  byId<HTMLSelectElement>("flt-income").value = filters.income;
-  byId<HTMLInputElement>("flt-imputed").checked = filters.includeImputed;
+function syncDefaultControls(): void {
+  byId<HTMLSelectElement>("flt-year").value = String(defaultScope.year);
+  byId<HTMLSelectElement>("flt-region").value = defaultScope.region;
+  byId<HTMLSelectElement>("flt-income").value = defaultScope.income;
+  byId<HTMLInputElement>("flt-imputed").checked = defaultScope.includeImputed;
+  updateDefaultsLabel();
+}
+
+function updateDefaultsLabel(): void {
+  const label = document.getElementById("defaults-label");
+  if (!label) return;
+  const region = defaultScope.region === "all" ? "toutes régions" : REGION_LABELS[defaultScope.region] ?? defaultScope.region;
+  const income = defaultScope.income === "all" ? "tous revenus" : INCOME_LABELS[defaultScope.income] ?? defaultScope.income;
+  label.textContent =
+    String(defaultScope.year) +
+    " · " +
+    region +
+    (defaultScope.income !== "all" ? " · " + income : "") +
+    (defaultScope.includeImputed ? " · ML" : "");
 }
 
 function resetStudio(): void {
   panels = defaultPanels();
   activePanelId = panels[0]?.id ?? null;
-  filters.year = 2024;
-  filters.region = "all";
-  filters.income = "all";
-  filters.includeImputed = true;
-  syncFilterControls();
+  Object.assign(defaultScope, DEFAULT_SCOPE);
+  syncDefaultControls();
   renderGrid();
-  showToast("Studio réinitialisé.");
+  showToast("Studio réinitialisé (périmètres par défaut).");
 }
 
 // ── Toast ───────────────────────────────────────────────────────────────────
@@ -2753,22 +2860,23 @@ function bindGrid(): void {
 
 function bindToolbar(): void {
   byId<HTMLSelectElement>("flt-year").addEventListener("change", (event) => {
-    filters.year = Number((event.target as HTMLSelectElement).value) || 2024;
-    renderGrid();
+    defaultScope.year = Number((event.target as HTMLSelectElement).value) || 2024;
+    updateDefaultsLabel();
   });
   byId<HTMLSelectElement>("flt-region").addEventListener("change", (event) => {
-    filters.region = (event.target as HTMLSelectElement).value;
-    renderGrid();
+    defaultScope.region = (event.target as HTMLSelectElement).value;
+    updateDefaultsLabel();
   });
   byId<HTMLSelectElement>("flt-income").addEventListener("change", (event) => {
-    filters.income = (event.target as HTMLSelectElement).value;
-    renderGrid();
+    defaultScope.income = (event.target as HTMLSelectElement).value;
+    updateDefaultsLabel();
   });
   byId<HTMLInputElement>("flt-imputed").addEventListener("change", (event) => {
-    filters.includeImputed = (event.target as HTMLInputElement).checked;
-    renderGrid();
+    defaultScope.includeImputed = (event.target as HTMLInputElement).checked;
+    updateDefaultsLabel();
   });
 
+  byId("btn-add-panel").addEventListener("click", () => addPanel());
   byId("btn-add-panel").addEventListener("click", () => addPanel());
   byId("btn-export-png").addEventListener("click", exportActivePanel);
   byId("btn-export-csv").addEventListener("click", () => {
@@ -2787,11 +2895,16 @@ function bindToolbar(): void {
         .split(",")
         .map((value) => value.trim())
         .filter((value) => value.length > 0);
+      const imputedAttr = preset.dataset.imputed;
       addPanel({
         chart: (preset.dataset.chart as ChartKind) || "scatter",
         x: preset.dataset.x || DEFAULT_X,
         y: ys.length ? ys : [DEFAULT_Y],
         size: preset.dataset.size || DEFAULT_SIZE,
+        year: Number(preset.dataset.year) || defaultScope.year,
+        region: preset.dataset.region || defaultScope.region,
+        income: preset.dataset.income || defaultScope.income,
+        includeImputed: imputedAttr == null ? defaultScope.includeImputed : imputedAttr === "true",
       });
       return;
     }
@@ -2897,7 +3010,7 @@ async function main(): Promise<void> {
   bindToolbar();
   bindDrawer();
   bindPicker();
-  syncFilterControls();
+  syncDefaultControls();
   updateVariablesButton();
   renderGrid();
 

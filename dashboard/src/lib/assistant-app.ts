@@ -282,7 +282,7 @@ function appendUserMessage(text: string) {
   emptyEl.classList.add("hidden");
   const el = document.createElement("div");
   el.className = "flex justify-end rise";
-  el.innerHTML = `<div class="max-w-[88%] rounded-2xl rounded-br-md bg-cyan px-4 py-2.5 text-[13px] font-medium leading-relaxed text-[#04121a] sm:max-w-[75%]">${escapeHtml(text)}</div>`;
+  el.innerHTML = `<div class="max-w-[88%] rounded-2xl rounded-br-md bg-cyan px-4 py-2.5 text-[13px] font-medium leading-relaxed text-white sm:max-w-[75%]">${escapeHtml(text)}</div>`;
   messagesEl.appendChild(el);
   scrollToBottom();
 }

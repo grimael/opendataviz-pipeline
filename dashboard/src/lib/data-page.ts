@@ -386,7 +386,7 @@ function renderMulti(entries: CatalogueEntry[]): void {
       const badge = POLE_BADGE[entry.pole] ?? POLE_BADGE.Economy;
       return `<li class="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface-2/40 p-3 sm:flex-row sm:items-center sm:justify-between">
         <span class="flex min-w-0 items-start gap-2.5">
-          <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-cyan text-[#04121a]">
+          <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-brand text-white">
             <svg width="12" height="12"><use href="#ic-check"/></svg>
           </span>
           <span class="min-w-0">

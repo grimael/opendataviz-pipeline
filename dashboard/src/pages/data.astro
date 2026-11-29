@@ -284,7 +284,7 @@ const cataloguePayload = catalogue.map((entry) => ({
                 type="button"
                 data-pole-filter="all"
                 data-active="true"
-                class="pole-filter group inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-[11.5px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink data-[active=true]:border-cyan data-[active=true]:bg-cyan data-[active=true]:text-[#04121a]"
+                class="pole-filter group inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-[11.5px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink data-[active=true]:border-cyan data-[active=true]:bg-brand data-[active=true]:text-white"
               >
                 Tous
               </button>
@@ -293,7 +293,7 @@ const cataloguePayload = catalogue.map((entry) => ({
                   type="button"
                   data-pole-filter={pole}
                   data-active="false"
-                  class="pole-filter group inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-[11.5px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink data-[active=true]:border-cyan data-[active=true]:bg-cyan data-[active=true]:text-[#04121a]"
+                  class="pole-filter group inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-[11.5px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink data-[active=true]:border-cyan data-[active=true]:bg-brand data-[active=true]:text-white"
                 >
                   <span class:list={["h-1.5 w-1.5 rounded-full transition-colors group-data-[active=true]:bg-[#04121a]", POLE_DOT[pole]]}></span>
                   {POLE_META[pole].label}
@@ -404,7 +404,7 @@ const cataloguePayload = catalogue.map((entry) => ({
           >
             <span class="flex items-start justify-between gap-2">
               <span class:list={["inline-flex items-center rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em]", POLE_BADGE[entry.pole]]}>{entry.poleLabel}</span>
-              <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 border-border bg-surface text-transparent transition-all duration-200 group-data-[selected=true]:border-cyan group-data-[selected=true]:bg-cyan group-data-[selected=true]:text-[#04121a]">
+              <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 border-border bg-surface text-transparent transition-all duration-200 group-data-[selected=true]:border-cyan group-data-[selected=true]:bg-brand group-data-[selected=true]:text-white">
                 <svg width="13" height="13"><use href="#ic-check"/></svg>
               </span>
             </span>

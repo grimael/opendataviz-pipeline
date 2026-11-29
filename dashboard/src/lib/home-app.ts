@@ -259,7 +259,7 @@ function initMapObserver() {
 
 async function initMap() {
   MAP = L.map("map", { scrollWheelZoom: true, zoomControl: true }).setView([2, 20], 3);
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
     attribution: 'Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
     maxZoom: 8,
   }).addTo(MAP);
@@ -271,7 +271,7 @@ async function initMap() {
   renderChoropleth(geo, (document.getElementById("map-indicator") as HTMLSelectElement).value || "gdp");
 }
 
-const MAP_STOPS = ["#0b2b3a", "#0e5a6e", "#138fa3", "#22d3ee", "#a5f3fc"];
+const MAP_STOPS = ["#e7f2ed", "#b9dcd0", "#7cbfae", "#2f8a73", "#0b5d4b"];
 
 function getColor(value: number, min: number, max: number): string {
   if (max === min) return MAP_STOPS[2];
@@ -339,12 +339,12 @@ function renderBubbles(indicator: string) {
     const t = max === min ? 0.5 : (value - min) / (max - min);
     L.circleMarker([p.lat, p.lng], {
       radius: 4 + t * 12,
-      color: "#04121a",
+      color: "#fffdf8",
       weight: 1,
-      fillColor: t > 0.66 ? "#f5b84b" : t > 0.33 ? "#22d3ee" : "#38bdf8",
+      fillColor: t > 0.66 ? "#d9552b" : t > 0.33 ? "#0b5d4b" : "#0e7490",
       fillOpacity: 0.72,
     })
-      .bindPopup(`<strong>${p.name}</strong><br>${LABELS[indicator] || indicator}: ${formatValue(value, indicator)}`)
+      .bindTooltip(`<strong>${p.name}</strong><br>${LABELS[indicator] || indicator}: ${formatValue(value, indicator)}`, { sticky: true })
       .on("click", () => openCountry(iso3))
       .addTo(layer);
   });
@@ -367,14 +367,14 @@ function renderChoropleth(geo: any, indicator: string) {
     style: (feature: any) => {
       const iso3 = feature.properties["ISO3166-1-Alpha-3"];
       const val = values[iso3];
-      return { fillColor: val != null ? getColor(val, min, max) : "#101e2e", weight: 1, color: "#0a1421", fillOpacity: 0.9 };
+      return { fillColor: val != null ? getColor(val, min, max) : "#e9e0d0", weight: 1, color: "#fffdf8", fillOpacity: 0.95 };
     },
     onEachFeature: (feature: any, layer: any) => {
       const iso3 = feature.properties["ISO3166-1-Alpha-3"];
       const profile = DATA.profiles[iso3];
       if (profile) {
         const val = profile.latest?.[indicator];
-        layer.bindPopup(`<strong>${profile.name}</strong><br>${LABELS[indicator] || indicator}: ${val != null ? formatValue(val, indicator) : "N/A"}`);
+        layer.bindTooltip(`<strong>${profile.name}</strong><br>${LABELS[indicator] || indicator}: ${val != null ? formatValue(val, indicator) : "N/A"}`, { sticky: true });
         layer.on("click", () => openCountry(iso3));
       }
     },
@@ -405,6 +405,7 @@ function chartGrowthInflation() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: { padding: { bottom: 28, left: 6, right: 10 } },
       scales: {
         x: { title: { display: true, text: "Inflation (%)", color: textColor(), font: { size: 10 } }, ticks: { color: textColor(), font: { size: 9.5 } }, grid: { color: gridColor() } },
         y: { title: { display: true, text: "Croissance (%)", color: textColor(), font: { size: 10 } }, ticks: { color: textColor(), font: { size: 9.5 } }, grid: { color: gridColor() } },
@@ -446,6 +447,7 @@ function renderCoverageBars() {
 }
 
 function openCountry(iso3: string) {
+  MAP?.closePopup();
   const p = DATA.profiles[iso3];
   if (!p) return;
   setText("modal-title", p.name);

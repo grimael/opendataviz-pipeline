@@ -28,11 +28,11 @@ const countries = Object.entries(profiles)
         <option value={`${country.name} — ${country.iso3}`}></option>
       ))}
     </datalist>
-    <button type="submit" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3.5 py-2 text-[11.5px] font-extrabold text-[#04121a] hover:bg-cyan-soft transition-colors shrink-0">
+    <button type="submit" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3.5 py-2 text-[11.5px] font-extrabold text-white hover:bg-brand-light transition-colors shrink-0">
       Ouvrir
       <svg width="12" height="12"><use href="#ic-arrow-right"/></svg>
     </button>
-    <button type="submit" class="sm:hidden w-9 h-9 rounded-lg bg-cyan text-[#04121a] flex items-center justify-center shrink-0" aria-label="Ouvrir la fiche pays">
+    <button type="submit" class="sm:hidden w-9 h-9 rounded-lg bg-brand text-white flex items-center justify-center shrink-0" aria-label="Ouvrir la fiche pays">
       <svg width="14" height="14"><use href="#ic-arrow-right"/></svg>
     </button>
   </div>

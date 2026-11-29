@@ -217,3 +217,12 @@ Les sources restent **World Bank WDI** et **IMF WEO** à ce stade ; l'architectu
 - Heatmap et boîtes à moustaches en SVG natif, corrélations calculées avec n par paire.
 - Nuages robustes aux outliers (2–98e percentile).
 - Console Copilote agrandie (max 1152 px, hauteur 74dvh).
+
+### Refonte lumière & corrections UX
+
+- **Identité claire éditoriale** : papier chaud, jade profond, terracotta et or ; **Fraunces** pour les titres, Manrope pour l'interface, JetBrains Mono pour les chiffres.
+- **Studio** : filtres **strictement locaux à chaque panneau** (année, région, revenu, imputées) ; les défauts ne touchent que les nouveaux panneaux ; chips de périmètre cliquables.
+- **Overview** : suppression du popup de carte qui restait derrière la modale ; modale plein écran renforcée ; graphiques sur 2 colonnes, hauteurs augmentées, axes non tronqués.
+- **Explorer** : ajout d'une grille « Tous les pays » (54 cartes) pour ne plus perdre la vue complète après suppression du tableau.
+- **Copilote** : console élargie à 1152 px.
+- **Mobile** : scrollWidth = viewport vérifié sur Overview, Explorer, Studio, Données, Copilote.

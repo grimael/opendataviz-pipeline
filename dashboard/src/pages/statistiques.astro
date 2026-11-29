@@ -61,46 +61,66 @@ const PRESETS = [
     chart: "bubble",
     size: "population",
     icon: "ic-coin",
+    year: 2024,
+    region: "all",
+    income: "all",
+    includeImputed: true,
   },
   {
     id: "croissance-inflation",
     label: "Croissance × Inflation",
-    hint: "Nuage de points",
+    hint: "Nuage · Afrique de l'Ouest 2020",
     x: "gdp_growth",
     y: "inflation",
     chart: "scatter",
     size: "population",
     icon: "ic-trend",
+    year: 2020,
+    region: "West Africa",
+    income: "all",
+    includeImputed: true,
   },
   {
     id: "alphabetisation-internet",
     label: "Alphabétisation × Internet",
-    hint: "Nuage de points",
+    hint: "Nuage · revenu intermédiaire",
     x: "literacy_rate",
     y: "internet_users",
     chart: "scatter",
     size: "population",
     icon: "ic-cap",
+    year: 2024,
+    region: "all",
+    income: "Lower middle income",
+    includeImputed: true,
   },
   {
     id: "dette-croissance",
     label: "Dette × Croissance",
-    hint: "Nuage de points",
+    hint: "Nuage · Afrique de l'Est 2022",
     x: "government_debt",
     y: "gdp_growth",
     chart: "scatter",
     size: "population",
     icon: "ic-pulse",
+    year: 2022,
+    region: "East Africa",
+    income: "all",
+    includeImputed: true,
   },
   {
     id: "aire-esperance-vie",
     label: "Aire — Espérance de vie",
-    hint: "Moyenne Afrique 2000→année",
+    hint: "Moyenne Afrique 2000→2024",
     x: "gdp_per_capita_ppp",
     y: "life_expectancy",
     chart: "area",
     size: "population",
     icon: "ic-trend",
+    year: 2024,
+    region: "all",
+    income: "all",
+    includeImputed: true,
   },
   {
     id: "barres-groupees-sante",
@@ -111,6 +131,10 @@ const PRESETS = [
     chart: "groupedBar",
     size: "population",
     icon: "ic-bars",
+    year: 2024,
+    region: "all",
+    income: "Upper middle income",
+    includeImputed: true,
   },
   {
     id: "heatmap-correlations",
@@ -121,16 +145,24 @@ const PRESETS = [
     chart: "heatmap",
     size: "population",
     icon: "ic-grid",
+    year: 2024,
+    region: "all",
+    income: "all",
+    includeImputed: true,
   },
   {
     id: "boites-esperance-vie",
     label: "Boîtes — Espérance de vie",
-    hint: "Distribution par région",
+    hint: "Distribution · Afrique de l'Ouest 2020",
     x: "life_expectancy",
     y: "life_expectancy",
     chart: "box",
     size: "population",
     icon: "ic-users",
+    year: 2020,
+    region: "West Africa",
+    income: "all",
+    includeImputed: true,
   },
 ];
 
@@ -175,7 +207,7 @@ const btnPrimary =
 
 <Layout
   title="OpenDataViz — Studio d'analyse"
-  description="Studio d'analyse éditable : 13 types de graphiques, sélection multi-variables, croisement des indicateurs africains (année, région, revenu), export PNG, SVG et CSV."
+  description="Studio d'analyse éditable : 13 types de graphiques, sélection multi-variables, périmètre indépendant par panneau (année, région, revenu, imputées), export PNG, SVG et CSV."
   active="statistics"
   eyebrow="Analyse"
   pageTitle="Studio d'analyse"
@@ -188,45 +220,62 @@ const btnPrimary =
     >
       <div class="h-[2px] w-full rounded-t-2xl bg-gradient-to-r from-cyan/90 via-cyan/25 to-transparent"></div>
       <div class="flex flex-col gap-3 p-3 sm:p-3.5">
-        <!-- Filtres globaux -->
+        <!-- Périmètre : réglé panneau par panneau -->
         <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div class="flex min-w-0 flex-1 flex-wrap items-end gap-2 sm:gap-2.5">
-            <div class="flex flex-col gap-1">
-              <label for="flt-year" class={labelClass}>Année</label>
-              <select id="flt-year" class={toolSelect} aria-label="Année">
-                {YEARS.map((year) => (
-                  <option value={year} selected={year === 2024}>{year}</option>
-                ))}
-              </select>
-            </div>
-            <div class="flex min-w-0 flex-col gap-1">
-              <label for="flt-region" class={labelClass}>Région</label>
-              <select id="flt-region" class={toolSelect} aria-label="Filtre région">
-                <option value="all" selected>Toutes les régions</option>
-                {REGIONS.map((region) => (
-                  <option value={region.value}>{region.label}</option>
-                ))}
-              </select>
-            </div>
-            <div class="flex min-w-0 flex-col gap-1">
-              <label for="flt-income" class={labelClass}>Revenu</label>
-              <select id="flt-income" class={toolSelect} aria-label="Filtre niveau de revenu">
-                <option value="all" selected>Tous niveaux</option>
-                {INCOMES.map((income) => (
-                  <option value={income.value}>{income.label}</option>
-                ))}
-              </select>
-            </div>
-            <label
-              class="flex h-[33px] cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-2/50 px-2.5 text-[10.5px] font-semibold text-ink transition-colors hover:border-cyan/40"
-              title="Inclure les valeurs estimées par ML"
-            >
-              <input id="flt-imputed" type="checkbox" checked class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
-              Inclure les imputées
-            </label>
+          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 rounded-lg border border-cyan/25 bg-cyan/[0.06] px-2.5 py-1.5 text-[10px] font-bold text-cyan">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16L14 13v6l-4 2v-8L4 5.5Z" /></svg>
+              Périmètre par panneau
+            </span>
+            <p class="max-w-[520px] text-[9.5px] leading-snug text-muted">
+              Année, région, revenu et imputées se règlent indépendamment dans chaque panneau (bouton ⚙ ou chips du header). Modifier un panneau ne touche jamais les autres.
+            </p>
           </div>
-
-          <!-- Presets -->
+          <div class="flex flex-wrap items-center gap-2">
+            <details id="defaults-menu" class="relative shrink-0">
+              <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-dashed border-border bg-surface-2/40 px-2.5 py-2 text-[10.5px] font-bold text-muted transition-colors hover:border-cyan/40 hover:text-ink [&::-webkit-details-marker]:hidden">
+                <span>Défauts</span>
+                <span id="defaults-label" class="inline-block max-w-[190px] truncate align-middle font-mono text-[9px] font-semibold text-cyan/80">2024 · toutes régions</span>
+                <svg width="10" height="10"><use href="#ic-chevron" /></svg>
+              </summary>
+              <div class="absolute right-0 top-[calc(100%+6px)] z-40 w-[336px] max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-3 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+                <p class="text-[8.5px] font-bold uppercase tracking-[0.16em] text-muted">Défauts des nouveaux panneaux</p>
+                <p class="mt-1 text-[9px] leading-snug text-muted/80">Ces valeurs ne modifient jamais les panneaux existants.</p>
+                <div class="mt-2.5 grid grid-cols-2 gap-2">
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <label for="flt-year" class={labelClass}>Année</label>
+                    <select id="flt-year" class={toolSelect} aria-label="Année par défaut">
+                      {YEARS.map((year) => (
+                        <option value={year} selected={year === 2024}>{year}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <label for="flt-region" class={labelClass}>Région</label>
+                    <select id="flt-region" class={toolSelect} aria-label="Région par défaut">
+                      <option value="all" selected>Toutes les régions</option>
+                      {REGIONS.map((region) => (
+                        <option value={region.value}>{region.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <label for="flt-income" class={labelClass}>Revenu</label>
+                    <select id="flt-income" class={toolSelect} aria-label="Revenu par défaut">
+                      <option value="all" selected>Tous niveaux</option>
+                      {INCOMES.map((income) => (
+                        <option value={income.value}>{income.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <label class="mt-2 flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-2/40 px-2 py-1.5 text-[10px] font-semibold text-ink">
+                  <input id="flt-imputed" type="checkbox" checked class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
+                  Inclure les imputées
+                </label>
+              </div>
+            </details>
+            <!-- Presets -->
           <details id="preset-menu" class="relative shrink-0">
             <summary
               class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan [&::-webkit-details-marker]:hidden"
@@ -249,6 +298,10 @@ const btnPrimary =
                   data-y={preset.y}
                   data-chart={preset.chart}
                   data-size={preset.size}
+                  data-year={preset.year}
+                  data-region={preset.region}
+                  data-income={preset.income}
+                  data-imputed={preset.includeImputed}
                   class="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
                 >
                   <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-2 text-brand">
@@ -262,9 +315,10 @@ const btnPrimary =
               ))}
             </div>
           </details>
+          </div>
         </div>
 
-        <!-- Actions + statut -->
+                <!-- Actions + statut -->
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
           <div class="flex flex-wrap items-center gap-1.5">
             <button id="btn-add-panel" type="button" class={btnPrimary}>
@@ -326,7 +380,7 @@ const btnPrimary =
       <div>
         <p class="font-display text-[14px] font-bold text-ink">Composez votre studio</p>
         <p class="mt-1 max-w-md text-[11px] leading-relaxed text-muted">
-          13 types de graphiques, jusqu'à 6 variables Y par panneau. Chaque carte se configure, se duplique, se déplace, se redimensionne et s'exporte indépendamment.
+          13 types de graphiques, jusqu'à 6 variables Y par panneau. Chaque carte possède son propre périmètre, se configure, se duplique, se déplace, se redimensionne et s'exporte indépendamment.
         </p>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-2">
@@ -344,6 +398,10 @@ const btnPrimary =
             data-y={preset.y}
             data-chart={preset.chart}
             data-size={preset.size}
+                  data-year={preset.year}
+                  data-region={preset.region}
+                  data-income={preset.income}
+                  data-imputed={preset.includeImputed}
             class="rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan"
           >
             {preset.label}
@@ -353,7 +411,7 @@ const btnPrimary =
     </div>
 
     <p class="px-1 text-[9.5px] leading-relaxed text-muted/70">
-      Studio local : les filtres s'appliquent à tous les panneaux ; corrélations de Pearson sur valeurs communes (suppression par paire), boîtes à moustaches min/q1/médiane/q3/max.
+      Studio local : chaque panneau possède son propre périmètre (année, région, revenu, imputées) ; corrélations de Pearson sur valeurs communes (suppression par paire), boîtes à moustaches min/q1/médiane/q3/max.
       Sources : Banque mondiale et API OpenDataViz (données observées, imputées et projetées). Aucune donnée ne quitte votre navigateur.
     </p>
   </section>
@@ -472,8 +530,48 @@ const btnPrimary =
             </div>
           </div>
 
-          <div class="rounded-xl border border-border/70 bg-surface-2/30 px-3 py-2.5 text-[10px] leading-relaxed text-muted">
-            <p id="cfg-note">Les filtres globaux (année, région, revenu, imputées) s'appliquent en direct à ce panneau.</p>
+                    <div class="flex flex-col gap-2 rounded-xl border border-cyan/20 bg-cyan/[0.035] p-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class={labelClass}>Périmètre du panneau</span>
+              <span class="rounded border border-cyan/25 bg-cyan/[0.08] px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wide text-cyan/90">indépendant</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="flex min-w-0 flex-col gap-1">
+                <label for="cfg-year" class={labelClass}>Année</label>
+                <select id="cfg-year" class={drawerSelect} aria-label="Année du panneau">
+                  {YEARS.map((year) => (
+                    <option value={year} selected={year === 2024}>{year}</option>
+                  ))}
+                </select>
+              </div>
+              <div class="flex min-w-0 flex-col gap-1">
+                <label for="cfg-region" class={labelClass}>Région</label>
+                <select id="cfg-region" class={drawerSelect} aria-label="Région du panneau">
+                  <option value="all" selected>Toutes les régions</option>
+                  {REGIONS.map((region) => (
+                    <option value={region.value}>{region.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div class="flex min-w-0 flex-col gap-1">
+                <label for="cfg-income" class={labelClass}>Revenu</label>
+                <select id="cfg-income" class={drawerSelect} aria-label="Revenu du panneau">
+                  <option value="all" selected>Tous niveaux</option>
+                  {INCOMES.map((income) => (
+                    <option value={income.value}>{income.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-2/40 px-2 py-1.5 text-[10px] font-semibold text-ink">
+              <input id="cfg-imputed" type="checkbox" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
+              Inclure les valeurs imputées (ML)
+            </label>
+            <p class="text-[9px] leading-snug text-muted/80">Ce périmètre ne s'applique qu'à ce panneau ; les autres gardent le leur.</p>
+          </div>
+
+<div class="rounded-xl border border-border/70 bg-surface-2/30 px-3 py-2.5 text-[10px] leading-relaxed text-muted">
+            <p id="cfg-note">Le périmètre (année, région, revenu, imputées) est propre à ce panneau ; les autres ne bougent pas.</p>
           </div>
         </div>
 

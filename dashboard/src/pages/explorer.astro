@@ -85,6 +85,16 @@ import BentoCard from "../components/BentoCard.astro";
       </div>
     </div>
   </section>
+  <section class="rounded-2xl border border-border bg-surface p-4 sm:p-5">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h3 class="font-display text-[13.5px] font-semibold">Tous les pays</h3>
+        <p class="text-[11px] text-muted mt-0.5">Vue complète de la sélection · cliquez une carte pour la fiche pays</p>
+      </div>
+      <span id="exp-countries-count" class="text-[10px] font-semibold text-muted"></span>
+    </div>
+    <div id="exp-countries" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5"></div>
+  </section>
 </Layout>
 
 <script>

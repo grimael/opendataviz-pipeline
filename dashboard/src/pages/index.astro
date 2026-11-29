@@ -81,8 +81,8 @@ import CountrySearch from "../components/CountrySearch.astro";
         </div>
       </div>
       <div class="relative">
-        <div id="map" class="w-full h-[460px] bg-[#07111c]"></div>
-        <div class="absolute left-3 bottom-3 z-[500] rounded-xl border border-white/10 bg-[#050a12]/85 px-3 py-2 backdrop-blur">
+        <div id="map" class="w-full h-[460px] bg-[#efe8da]"></div>
+        <div class="absolute left-3 bottom-3 z-[500] rounded-xl border border-border bg-surface/90 px-3 py-2 backdrop-blur">
           <div class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Légende</div>
           <div id="map-legend-gradient" class="h-1.5 w-36 rounded-full mt-1.5"></div>
           <div class="flex justify-between text-[9px] text-muted mt-1">
@@ -101,40 +101,40 @@ import CountrySearch from "../components/CountrySearch.astro";
         </div>
         <div id="map-ranking" class="mt-3 flex flex-col gap-1.5"></div>
       </div>
-      <div class="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-        <div class="flex items-center justify-between">
-          <h3 class="font-display text-[13.5px] font-semibold">Qualité des données</h3>
-          <span class="text-[9px] font-bold text-success flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-success"></span> LIVE</span>
-        </div>
-        <div id="quality-mini" class="grid grid-cols-2 gap-2.5 mt-3"></div>
-      </div>
     </div>
   </section>
 
   <!-- ============ GRAPHIQUES PRINCIPAUX ============ -->
-  <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-    <BentoCard title="PIB par pays (Top 10)" subtitle="Milliards US$ courants" class="lg:col-span-2" bodyClass="h-[300px]">
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <BentoCard title="PIB par pays (Top 10)" subtitle="Milliards US$ courants" bodyClass="h-[360px]">
       <canvas id="chart-gdp-bar"></canvas>
     </BentoCard>
-    <BentoCard title="Croissance du PIB dans le temps" subtitle="Moyenne Afrique, 2000–2024" bodyClass="h-[300px]">
+    <BentoCard title="Croissance du PIB dans le temps" subtitle="Moyenne Afrique, 2000–2024" bodyClass="h-[360px]">
       <canvas id="chart-growth-line"></canvas>
     </BentoCard>
   </section>
 
-  <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-    <BentoCard title="Espérance de vie vs PIB/habitant" subtitle="Taille = population" bodyClass="h-[300px]">
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <BentoCard title="Espérance de vie vs PIB/habitant" subtitle="Taille des points = population" bodyClass="h-[380px]">
       <canvas id="chart-scatter"></canvas>
     </BentoCard>
-    <BentoCard title="Croissance vs inflation" subtitle="Dernière année disponible" bodyClass="h-[300px]">
+    <BentoCard title="Croissance vs inflation" subtitle="Dernière année disponible" bodyClass="h-[380px]">
       <canvas id="chart-growth-inflation"></canvas>
     </BentoCard>
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <BentoCard title="Couverture des données" subtitle="Part observée par pôle">
-      <div id="coverage-bars" class="flex flex-col gap-3"></div>
+      <div id="coverage-bars" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3"></div>
+    </BentoCard>
+    <BentoCard title="Qualité & provenance" subtitle="Ce que l'on sait de chaque valeur">
+      <div id="quality-mini" class="grid grid-cols-2 gap-2.5"></div>
+      <p class="text-[10.5px] text-muted mt-3 leading-relaxed">Les valeurs observées, imputées (ML) et projetées sont distinguées dans chaque écran et dans l'API.</p>
     </BentoCard>
   </section>
 
   <!-- Country detail modal -->
-  <div id="country-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+  <div id="country-modal" role="dialog" aria-modal="true" class="fixed inset-0 z-[1000] hidden items-center justify-center bg-[#08131f]/85 backdrop-blur-md p-4">
     <div class="bg-surface rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-border">
       <div class="p-5 sm:p-6">
         <div class="flex items-center justify-between mb-4">

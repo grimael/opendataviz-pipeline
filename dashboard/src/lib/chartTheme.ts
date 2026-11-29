@@ -2,27 +2,27 @@ import { Chart } from "chart.js";
 import { isDark } from "./theme";
 
 Chart.defaults.font.family = "Manrope, ui-sans-serif, system-ui, sans-serif";
-Chart.defaults.color = "#89a0b9";
-Chart.defaults.borderColor = "#1c2e44";
+Chart.defaults.color = "#6b7a74";
+Chart.defaults.borderColor = "#e4dccd";
 
-// Terminal palette: signal cyan, amber, coral, indigo, emerald.
+// Editorial palette: jade, terracotta, ochre, teal, wine, indigo.
 export const COLORS = [
-  "#22d3ee", "#f5b84b", "#fb7185", "#818cf8", "#34d399", "#ff8a4c",
-  "#38bdf8", "#f472b6", "#a3e635", "#94a3b8", "#2dd4bf", "#fbbf24",
+  "#0b5d4b", "#d9552b", "#c98a1b", "#0e7490", "#9f1239", "#4f46e5",
+  "#15803d", "#b45309", "#7c3aed", "#0f766e", "#be123c", "#a16207",
 ];
 
 export const POLE_COLORS: Record<string, string> = {
-  Economy: "#f5b84b",
-  Health: "#fb7185",
-  Education: "#22d3ee",
-  Infrastructure: "#818cf8",
+  Economy: "#c2410c",
+  Health: "#9f1239",
+  Education: "#0e7490",
+  Infrastructure: "#4f46e5",
 };
 
 export function textColor(): string {
-  return isDark() ? "#89a0b9" : "#5a6c7d";
+  return isDark() ? "#5e6e68" : "#5e6e68";
 }
 export function gridColor(): string {
-  return isDark() ? "#1c2e44" : "#dbe4f0";
+  return isDark() ? "#e4dccd" : "#e4dccd";
 }
 
 export function compactNumber(value: number): string {
@@ -31,6 +31,16 @@ export function compactNumber(value: number): string {
     maximumFractionDigits: 1,
   }).format(value);
 }
+
+const tooltip = {
+  backgroundColor: "#fffdf8",
+  borderColor: "#ddd2bf",
+  borderWidth: 1,
+  titleColor: "#14201d",
+  bodyColor: "#14201d",
+  padding: 10,
+  boxPadding: 4,
+};
 
 export function barOpts() {
   return {
@@ -46,7 +56,7 @@ export function barOpts() {
       },
       y: { ticks: { color: textColor(), font: { size: 10.5 } }, grid: { display: false }, border: { display: false } },
     },
-    plugins: { legend: { display: false }, tooltip: { backgroundColor: "#0a1421", borderColor: "#1c2e44", borderWidth: 1 } },
+    plugins: { legend: { display: false }, tooltip },
   };
 }
 
@@ -69,7 +79,7 @@ export function lineOpts() {
     },
     plugins: {
       legend: { labels: { color: textColor(), font: { size: 10.5 }, boxWidth: 10, boxHeight: 10, usePointStyle: true } },
-      tooltip: { backgroundColor: "#0a1421", borderColor: "#1c2e44", borderWidth: 1 },
+      tooltip,
     },
   };
 }
@@ -84,7 +94,7 @@ export function donutOpts() {
         position: "bottom" as const,
         labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, font: { size: 10 }, color: textColor(), padding: 10 },
       },
-      tooltip: { backgroundColor: "#0a1421", borderColor: "#1c2e44", borderWidth: 1 },
+      tooltip,
     },
   };
 }
@@ -104,7 +114,7 @@ export function radarOpts() {
     },
     plugins: {
       legend: { labels: { color: textColor(), boxWidth: 8, boxHeight: 8, usePointStyle: true, font: { size: 10 } } },
-      tooltip: { backgroundColor: "#0a1421", borderColor: "#1c2e44", borderWidth: 1 },
+      tooltip,
     },
   };
 }

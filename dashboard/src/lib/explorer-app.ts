@@ -246,10 +246,33 @@ function renderHighlights(data: ExplorerRow[]) {
   });
 }
 
+function renderCountryGrid(data: ExplorerRow[]) {
+  const el = document.getElementById("exp-countries");
+  if (!el) return;
+  document.getElementById("exp-countries-count")!.textContent = `${data.length} pays`;
+  el.innerHTML = data
+    .map((row) => `<button type="button" data-iso3="${row.iso3}" class="group rounded-xl border border-border bg-surface-2/40 p-3 text-left hover:border-cyan/40 hover:bg-surface-2/80 transition-colors">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[12px] font-semibold text-ink truncate">${row.name}</span>
+        <span class="text-[9px] font-bold uppercase tracking-[0.1em] ${row.isImputed ? "text-economy" : "text-muted"}">${row.isImputed ? "ML" : "OBS"}</span>
+      </div>
+      <div class="mt-2 font-display text-[18px] font-bold num text-ink">${formatValue(row.value, state.indicator)}</div>
+      <div class="mt-1 flex items-center justify-between gap-2 text-[9.5px] text-muted">
+        <span class="truncate">${row.region}</span>
+        <span>${row.year}</span>
+      </div>
+    </button>`)
+    .join("");
+  el.querySelectorAll<HTMLButtonElement>("button[data-iso3]").forEach((btn) => {
+    btn.addEventListener("click", () => { window.location.href = `/country/${btn.dataset.iso3}/`; });
+  });
+}
+
 function render() {
   const data = rows();
   renderKpis(data);
   renderChart(data);
+  renderCountryGrid(data);
 }
 
 function bind() {

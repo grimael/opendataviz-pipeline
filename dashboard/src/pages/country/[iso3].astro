@@ -22,12 +22,14 @@ const { profile } = Astro.props as { profile: CountryProfile };
 <Layout
   title={`${profile.name} — Intelligence pays | OpenDataViz`}
   description={`Digital twin de ${profile.name} : indicateurs, scores, comparaison régionale et projections.`}
-  active="home"
+  active="explorer"
   eyebrow="Country Intelligence"
   pageTitle={profile.name}
 >
   <section class="flex flex-wrap items-center gap-3 text-sm">
     <a href="/" class="text-brand font-semibold hover:underline">← Vue d'ensemble</a>
+    <span class="text-muted">·</span>
+    <a href="/explorer/" class="text-brand font-semibold hover:underline">Explorer</a>
     <span class="text-muted">·</span>
     <span class="text-muted">{profile.region}</span>
     <span class="text-muted">·</span>

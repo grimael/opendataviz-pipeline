@@ -2,6 +2,7 @@
 import Layout from "../layouts/Layout.astro";
 import BentoCard from "../components/BentoCard.astro";
 import KpiTile from "../components/KpiTile.astro";
+import CountrySearch from "../components/CountrySearch.astro";
 ---
 
 <Layout
@@ -11,6 +12,41 @@ import KpiTile from "../components/KpiTile.astro";
   eyebrow="Tableau de bord"
   pageTitle="Overview"
 >
+  <CountrySearch />
+
+  <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <a href="/explorer/" class="group rounded-2xl border border-border bg-surface p-4 flex items-center gap-3 hover:border-cyan/60 hover:shadow-[0_10px_30px_rgba(10,22,40,0.08)] transition-all">
+      <span class="w-10 h-10 rounded-xl bg-education-soft text-education flex items-center justify-center shrink-0">
+        <svg width="18" height="18"><use href="#ic-filter"/></svg>
+      </span>
+      <div class="min-w-0">
+        <div class="text-sm font-bold">Explorer</div>
+        <div class="text-[11px] text-muted">60 indicateurs, 54 pays, filtres croisés</div>
+      </div>
+      <span class="ml-auto text-muted group-hover:text-cyan-deep transition-colors">→</span>
+    </a>
+    <a href="/marketplace/" class="group rounded-2xl border border-border bg-surface p-4 flex items-center gap-3 hover:border-cyan/60 hover:shadow-[0_10px_30px_rgba(10,22,40,0.08)] transition-all">
+      <span class="w-10 h-10 rounded-xl bg-economy-soft text-economy flex items-center justify-center shrink-0">
+        <svg width="18" height="18"><use href="#ic-grid"/></svg>
+      </span>
+      <div class="min-w-0">
+        <div class="text-sm font-bold">API Marketplace</div>
+        <div class="text-[11px] text-muted">API v1, paliers et documentation</div>
+      </div>
+      <span class="ml-auto text-muted group-hover:text-cyan-deep transition-colors">→</span>
+    </a>
+    <a href="/assistant/" class="group rounded-2xl border border-border bg-surface p-4 flex items-center gap-3 hover:border-cyan/60 hover:shadow-[0_10px_30px_rgba(10,22,40,0.08)] transition-all">
+      <span class="w-10 h-10 rounded-xl bg-infrastructure-soft text-infrastructure flex items-center justify-center shrink-0">
+        <svg width="18" height="18"><use href="#ic-spark"/></svg>
+      </span>
+      <div class="min-w-0">
+        <div class="text-sm font-bold">Copilote</div>
+        <div class="text-[11px] text-muted">Questions en langage naturel, sourcées</div>
+      </div>
+      <span class="ml-auto text-muted group-hover:text-cyan-deep transition-colors">→</span>
+    </a>
+  </section>
+
   <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
     <KpiTile id="kpi-gdp" label="PIB total Afrique" icon="ic-coin" accent="economy" />
     <KpiTile id="kpi-population" label="Population totale" icon="ic-users" accent="economy" />

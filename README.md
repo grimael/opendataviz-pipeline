@@ -206,6 +206,25 @@ FastAPI, documentée en direct sur `/docs` (Swagger) et `/redoc`. Chaque route l
 | `GET /data/{indicator}` | Série complète observée + imputée pour un indicateur |
 | `GET /projections/{indicator}` | Projections disponibles pour un indicateur ; `reliable_only=true` limite la réponse aux lignes fiables ; chaque point expose `is_plausible` |
 | `GET /v1/countries/{iso3}/intelligence` | Digital twin pays : scores économie/santé/éducation/infrastructures, couverture observée, valeurs clés, rangs régionaux et projections fiables |
+| `POST /v1/copilot/ask` | Copilote ancré sur l'entrepôt : réponse, citations, outils utilisés et intention détectée |
+
+### Copilote (LangGraph)
+
+Le copilote (`api/copilot.py`) est un graphe LangGraph déterministe :
+
+1. `classify` — détecte les pays (noms/ISO3), l'indicateur et l'intention (profil, valeur, comparaison, projection, classement, aide) ;
+2. `collect` — interroge l'entrepôt (dernières valeurs, scores, projections fiables) ;
+3. `answer` — compose une réponse en français avec **citations** (World Bank WDI, IMF WEO, projections backtestées).
+
+```bash
+curl -X POST "$API_BASE_URL/v1/copilot/ask" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Compare le Kenya et le Nigeria"}'
+```
+
+La réponse expose `answer`, `citations`, `tools_used`, `intent` et `mode`
+(`deterministic`). Une couche LLM pourra enrichir la formulation sans changer
+le contrat ni la couche d'outils.
 | `GET /export/{indicator}` | Téléchargement d'un indicateur en CSV / Excel / Stata / SPSS / Parquet |
 | `GET /health` | Connectivité de l'entrepôt, comptes de lignes, dernier score qualité et état de configuration du LLM |
 | `POST /agent/chat` | Assistant conversationnel (voir ci-dessous) |

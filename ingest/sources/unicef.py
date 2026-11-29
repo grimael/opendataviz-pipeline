@@ -91,12 +91,11 @@ def _fetch_sdmx_json(
     """Fetch SDMX-JSON with exponential backoff on HTTP/transport errors."""
     owns_client = client is None
     http = client or httpx.Client(timeout=45.0)
-    headers = {"Accept": "application/vnd.sdmx.data+json;version=1.0.0-wd"}
     try:
         last_error: Exception | None = None
         for attempt in range(1, _MAX_RETRIES + 1):
             try:
-                response = http.get(url, params=params, headers=headers)
+                response = http.get(url, params=params)
                 if response.status_code == 404:
                     return {}
                 response.raise_for_status()
@@ -127,14 +126,16 @@ def parse_unicef_sdmx(
     if not payload:
         return []
     
-    data_section = payload.get("dataSets") or payload.get("data")
+    content = payload.get("data", payload)
+    data_section = content.get("dataSets")
     if not data_section:
         return []
 
-    structure = payload.get("structure", {})
+    structure = content.get("structure", {})
     dimensions = structure.get("dimensions", {})
     series_dims = dimensions.get("series", [])
     obs_dims = dimensions.get("observation", [])
+    sex_pos = next((i for i, dim in enumerate(series_dims) if dim.get("id") == "SEX"), None)
 
     # Find position of GEO dimension (ref area)
     geo_pos = None
@@ -159,6 +160,10 @@ def parse_unicef_sdmx(
         series_dict = ds.get("series", {})
         for s_key, s_data in series_dict.items():
             key_indices = [int(k) for k in s_key.split(":")]
+            if sex_pos is not None:
+                sex = series_dims[sex_pos]["values"][key_indices[sex_pos]]["id"]
+                if sex not in {"_T", "T"}:
+                    continue
             country_iso3 = None
             if geo_pos is not None and geo_pos < len(key_indices):
                 val_idx = key_indices[geo_pos]
@@ -207,7 +212,14 @@ def parse_unicef_sdmx(
                     "source": UNICEF.key,
                 })
 
-    return records
+    by_country_year = {}
+    conflicting_keys = set()
+    for row in records:
+        key = row["country_iso3"], row["year"]
+        previous = by_country_year.setdefault(key, row)
+        if previous["value"] != row["value"]:
+            conflicting_keys.add(key)
+    return [row for key, row in by_country_year.items() if key not in conflicting_keys]
 
 
 @dlt.resource(
@@ -227,9 +239,11 @@ def unicef_observations_resource(
 
     for code in resolved_codes:
         meta = UNICEF_INDICATORS_BY_CODE[code]
-        endpoint = f"{UNICEF.base_url}/data/UNICEF,GLOBAL_DATAFLOW,1.0/.{code}...A"
+        countries = "+".join(AFRICAN_COUNTRIES)
+        indicator = "NT_ANT_HAZ_NE2" if code == "NT_SNT_ST_MOD" else code
+        endpoint = f"{UNICEF.base_url}/data/UNICEF,GLOBAL_DATAFLOW,1.0/{countries}.{indicator}."
         try:
-            payload = fetch_fn(endpoint, {})
+            payload = fetch_fn(endpoint, {"format": "sdmx-json"})
             if isinstance(payload, dict):
                 rows = parse_unicef_sdmx(payload, code, meta.name, meta.unit)
                 if rows:

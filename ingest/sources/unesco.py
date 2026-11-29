@@ -58,10 +58,10 @@ def _fetch_unesco_json(
     params: Mapping[str, str | int] | None = None,
     client: httpx.Client | None = None,
 ) -> dict[str, Any]:
-    """Fetch SDMX-JSON from UNESCO."""
+    """Fetch JSON from the UNESCO UIS Data Browser API."""
     owns_client = client is None
     http = client or httpx.Client(timeout=45.0)
-    headers = {"Accept": "application/vnd.sdmx.data+json;version=1.0.0-wd"}
+    headers = {"Accept": "application/json"}
     try:
         last_error: Exception | None = None
         for attempt in range(1, _MAX_RETRIES + 1):
@@ -94,6 +94,15 @@ def parse_unesco_sdmx(
     unit: str,
 ) -> list[dict[str, Any]]:
     """Parse UNESCO SDMX-JSON data payload into normalized observation rows."""
+    if "records" in payload:
+        from ingest.sources.public_data import observation
+
+        return [
+            row
+            for item in payload["records"]
+            if (row := observation(UNESCO.key, target_indicator, indicator_name, unit,
+                                   item.get("geoUnit"), item.get("year"), item.get("value")))
+        ]
     if not payload:
         return []
 
@@ -194,9 +203,11 @@ def unesco_observations_resource(
 
     for code in resolved_codes:
         meta = UNESCO_INDICATORS_BY_CODE[code]
-        endpoint = f"{UNESCO.base_url}/UNESCO,EDU/{code}"
+        indicator = {"LR_AG15T24": "LR.AG15T24", "NER_1": "NERT.1.CP",
+                     "GENDER_PARITY_PRIM": "GER.1.GPI"}[code]
+        endpoint = f"{UNESCO.base_url}/indicators"
         try:
-            payload = fetch_fn(endpoint, {})
+            payload = fetch_fn(endpoint, {"indicator": indicator, "geoUnitType": "NATIONAL", "start": 2000})
             if isinstance(payload, dict):
                 rows = parse_unesco_sdmx(payload, code, meta.name, meta.unit)
                 if rows:

@@ -21,9 +21,9 @@ ILOSTAT_BASE_URL = "https://sdmx.ilo.org/rest"
 FAOSTAT_BASE_URL = "https://fenixservices.fao.org/faostat/api/v1/en"
 WHO_BASE_URL = "https://ghoapi.azureedge.net/api"
 ITU_BASE_URL = "https://data.itu.int/api/v1"
-UNESCO_BASE_URL = "https://api.uis.unesco.org/sdmx/data"
+UNESCO_BASE_URL = "https://api.uis.unesco.org/api/public/data"
 COMTRADE_BASE_URL = "https://comtradeapi.un.org/public/v1"
-AFDB_BASE_URL = "https://dataportal.opendataforafrica.org/api/v1"
+AFDB_BASE_URL = "https://d-portal.iatistandard.org"
 
 
 @dataclass(frozen=True)
@@ -168,7 +168,7 @@ UNICEF_GLOBAL_DATA = DatasetConfig(
     name="UNICEF Global Databases",
     source_key=UNICEF.key,
     endpoint_template=(
-        f"{UNICEF_BASE_URL}/data/UNICEF,GLOBAL_DATAFLOW,1.0/.{{indicator}}...A"
+        f"{UNICEF_BASE_URL}/data/UNICEF,GLOBAL_DATAFLOW,1.0/.{{indicator}}."
     ),
     raw_path=RAW_DATA_DIR / UNICEF.key / "global_data",
 )
@@ -322,7 +322,7 @@ WHO_GHO = DatasetConfig(
 WHO_INDICATORS = (
     IndicatorConfig(code="WHOSIS_000001", name="Life expectancy at birth", unit="years"),
     IndicatorConfig(code="MALARIA_EST_DEATHS", name="Estimated malaria deaths", unit="deaths"),
-    IndicatorConfig(code="HIV_0000000001", name="Prevalence of HIV", unit="%"),
+    IndicatorConfig(code="HIV_0000000001", name="Estimated number of people living with HIV", unit="people"),
     IndicatorConfig(code="GHED_CHE_GDP_SHA2011", name="Current health expenditure", unit="% GDP"),
 )
 WHO_INDICATORS_BY_CODE = {i.code: i for i in WHO_INDICATORS}
@@ -367,7 +367,7 @@ UNESCO_DATA = DatasetConfig(
     key="education",
     name="UNESCO Education Statistics",
     source_key=UNESCO.key,
-    endpoint_template=f"{UNESCO_BASE_URL}/UNESCO,EDU/{{indicator}}",
+    endpoint_template=f"{UNESCO_BASE_URL}/indicators",
     raw_path=RAW_DATA_DIR / UNESCO.key / "education",
 )
 UNESCO_INDICATORS = (
@@ -392,7 +392,7 @@ COMTRADE_DATA = DatasetConfig(
     key="trade",
     name="UN Comtrade Merchandise Trade",
     source_key=COMTRADE.key,
-    endpoint_template=f"{COMTRADE_BASE_URL}/get/C/A/HS",
+    endpoint_template=f"{COMTRADE_BASE_URL}/preview/C/A/HS",
     raw_path=RAW_DATA_DIR / COMTRADE.key / "trade",
 )
 COMTRADE_INDICATORS = (
@@ -417,10 +417,11 @@ AFDB_DATA = DatasetConfig(
     key="socio_economic",
     name="AfDB Socio-Economic Indicators",
     source_key=AFDB.key,
-    endpoint_template=f"{AFDB_BASE_URL}/data/AFDB/{{indicator}}",
+    endpoint_template=f"{AFDB_BASE_URL}/q",
     raw_path=RAW_DATA_DIR / AFDB.key / "socio_economic",
 )
 AFDB_INDICATORS = (
+    IndicatorConfig(code="IATI_ACTIVITY_STARTS", name="AfDB-reported IATI activities started", unit="activities"),
     IndicatorConfig(code="INFR_INDEX", name="Africa Infrastructure Development Index (AIDI)", unit="index"),
     IndicatorConfig(code="INTRA_AFR_TRADE", name="Intra-African Trade Share", unit="%"),
     IndicatorConfig(code="ELEC_ACCESS", name="Electricity Access Rate", unit="%"),

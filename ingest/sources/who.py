@@ -106,6 +106,8 @@ def parse_who_data(
     for item in values:
         if not isinstance(item, dict):
             continue
+        if item.get("Dim1Type") == "SEX" and item.get("Dim1") not in {"BTSX", "SEX_BTSX"}:
+            continue
 
         iso3 = item.get("SpatialDim") or item.get("Country")
         if not iso3:
@@ -123,7 +125,9 @@ def parse_who_data(
         except ValueError:
             continue
 
-        raw_val = item.get("NumericValue") or item.get("Value")
+        raw_val = item.get("NumericValue")
+        if raw_val is None:
+            raw_val = item.get("Value")
         if raw_val is None:
             continue
         try:
@@ -166,7 +170,8 @@ def who_observations_resource(
 
     for code in resolved_codes:
         meta = WHO_INDICATORS_BY_CODE[code]
-        endpoint = f"{WHO.base_url}/{code}"
+        indicator = "GHED_CHEGDP_SHA2011" if code == "GHED_CHE_GDP_SHA2011" else code
+        endpoint = f"{WHO.base_url}/{indicator}"
         try:
             payload = fetch_fn(endpoint, {"$filter": "SpatialDimType eq 'COUNTRY'"})
             if isinstance(payload, dict):

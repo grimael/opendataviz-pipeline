@@ -139,12 +139,14 @@ function applyFilters(): void {
   const search = document.getElementById("catalogue-search") as HTMLInputElement | null;
   const query = normalize(search?.value ?? "");
   const pole = activePole();
+  const source = new URLSearchParams(window.location.search).get("source");
+  document.getElementById("clear-source-filter")?.classList.toggle("hidden", !source);
 
   let visible = 0;
   cardByShortName.forEach((card) => {
     const matchesPole = pole === "all" || card.dataset.pole === pole;
     const matchesQuery = !query || (card.dataset.search ?? "").includes(query);
-    const show = matchesPole && matchesQuery;
+    const show = matchesPole && matchesQuery && (!source || card.dataset.source === source);
     card.style.display = show ? "" : "none";
     if (show) visible += 1;
   });

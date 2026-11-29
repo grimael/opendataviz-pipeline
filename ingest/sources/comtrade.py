@@ -14,6 +14,7 @@ from ingest.config import (
     COMTRADE_INDICATORS_BY_CODE,
 )
 from pipeline.config import AFRICAN_COUNTRIES
+from ingest.sources.public_data import AFRICAN_M49
 
 
 Fetch = Callable[[str, Mapping[str, str | int]], object]
@@ -107,7 +108,7 @@ def parse_comtrade_data(
         if not isinstance(item, dict):
             continue
 
-        iso3 = item.get("reporterISO") or item.get("iso3")
+        iso3 = item.get("reporterISO") or item.get("iso3") or AFRICAN_M49.get(item.get("reporterCode"))
         if not iso3:
             continue
         iso3 = str(iso3).strip().upper()
@@ -123,7 +124,9 @@ def parse_comtrade_data(
         except ValueError:
             continue
 
-        raw_val = item.get("primaryValue") or item.get("tradeValue")
+        raw_val = item.get("primaryValue")
+        if raw_val is None:
+            raw_val = item.get("tradeValue")
         if raw_val is None:
             continue
         try:
@@ -164,14 +167,34 @@ def comtrade_observations_resource(
         list(indicator_codes) if indicator_codes is not None else None
     )
 
-    for code in resolved_codes:
-        meta = COMTRADE_INDICATORS_BY_CODE[code]
-        endpoint = f"{COMTRADE.base_url}/get/C/A/HS"
-        try:
-            payload = fetch_fn(endpoint, {"flowCode": "M" if "IMPORT" in code else "X"})
-            if isinstance(payload, dict):
-                rows = parse_comtrade_data(payload, code, meta.name, meta.unit)
-                if rows:
-                    yield rows
-        except Exception:
+    from datetime import UTC, datetime
+
+    latest_year = datetime.now(UTC).year - 1
+    endpoint = f"{COMTRADE.base_url}/preview/C/A/HS"
+    reporter_codes = list(AFRICAN_M49)
+    trade = {"TOTAL_EXPORT": {}, "TOTAL_IMPORT": {}}
+    for code, flow in (("TOTAL_EXPORT", "X"), ("TOTAL_IMPORT", "M")):
+        if code not in resolved_codes and "TRADE_BALANCE" not in resolved_codes:
             continue
+        meta = COMTRADE_INDICATORS_BY_CODE[code]
+        for year in range(latest_year - 2, latest_year + 1):
+            for offset in range(0, len(reporter_codes), 10):
+                payload = fetch_fn(endpoint, {
+                    "flowCode": flow, "partnerCode": "0", "partner2Code": "0",
+                    "cmdCode": "TOTAL", "customsCode": "C00", "motCode": "0",
+                    "reporterCode": ",".join(map(str, reporter_codes[offset:offset + 10])),
+                    "period": year,
+                })
+                for row in parse_comtrade_data(payload, code, meta.name, meta.unit):
+                    trade[code][row["country_iso3"], row["year"]] = row
+        if code in resolved_codes and trade[code]:
+            yield list(trade[code].values())
+
+    if "TRADE_BALANCE" in resolved_codes:
+        meta = COMTRADE_INDICATORS_BY_CODE["TRADE_BALANCE"]
+        exports, imports = trade["TOTAL_EXPORT"], trade["TOTAL_IMPORT"]
+        yield [
+            dict(exports[key], indicator_code=meta.code, indicator_name=meta.name,
+                 value=exports[key]["value"] - imports[key]["value"])
+            for key in exports.keys() & imports.keys()
+        ]

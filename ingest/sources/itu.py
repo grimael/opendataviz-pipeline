@@ -166,6 +166,13 @@ def itu_observations_resource(
 
     for code in resolved_codes:
         meta = ITU_INDICATORS_BY_CODE[code]
+        if fetch_fn is _fetch_itu_json:
+            from ingest.sources.public_data import itu_rows
+
+            rows = itu_rows(meta)
+            if rows:
+                yield rows
+            continue
         endpoint = f"{ITU.base_url}/data/{code}"
         try:
             payload = fetch_fn(endpoint, {})

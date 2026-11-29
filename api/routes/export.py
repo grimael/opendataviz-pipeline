@@ -102,12 +102,12 @@ def export_indicator(
     request: Request,
     indicator_code: str,
     format: str = Query("csv", pattern="^(csv|xlsx|dta|sav|parquet)$"),
-    scope: str = Query("all", pattern="^(all|observed)$", description="'observed' = raw World Bank values only, 'all' = observed + ML-imputed"),
+    scope: str = Query("all", pattern="^(all|observed)$", description="'observed' = published observations only, 'all' = includes imputed values"),
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):
     """Download full history for one indicator as CSV, Excel, Stata, SPSS or Parquet.
 
-    `scope=observed` gives the raw World Bank series (what the source actually
+    `scope=observed` gives the provider's observed series (what the source actually
     published — gaps included); `scope=all` (default) fills those gaps with
     the ML-imputed values, still flagged via `is_imputed`."""
     code = resolve_indicator_code(conn, indicator_code)

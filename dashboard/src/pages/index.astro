@@ -3,14 +3,11 @@ import Layout from "../layouts/Layout.astro";
 import BentoCard from "../components/BentoCard.astro";
 import KpiTile from "../components/KpiTile.astro";
 import CountrySearch from "../components/CountrySearch.astro";
-import indicatorsByPole from "../../public/data/indicators.json";
-import profiles from "../../public/data/country_profiles.json";
-import { catalogueSources, configuredSources } from "../lib/catalogue";
+import { configuredSources } from "../lib/catalogue";
+import { countryCount, indicatorCount, publishedSources } from "../lib/published-data";
 
-const indicators = Object.values(indicatorsByPole).flat();
-const countryCount = Object.keys(profiles).length;
-const sourceCount = catalogueSources(indicators).length;
-const overview = `${countryCount} pays, ${indicators.length} indicateurs, ${sourceCount} ${sourceCount === 1 ? "source officielle" : "sources officielles"}.`;
+const sourceCount = publishedSources.length;
+const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceCount} ${sourceCount === 1 ? "source officielle" : "sources officielles"}.`;
 ---
 
 <Layout
@@ -57,7 +54,7 @@ const overview = `${countryCount} pays, ${indicators.length} indicateurs, ${sour
         </div>
         <div class="min-w-0 rounded-2xl border border-border bg-canvas/50 px-4 py-3.5 flex lg:items-center justify-between gap-2">
           <a href="/data/#catalogue" class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted hover:text-cyan">Indicateurs</a>
-          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink">{indicators.length}</div>
+          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink">{indicatorCount}</div>
         </div>
         <div class="min-w-0 rounded-2xl border border-border bg-canvas/50 px-4 py-3.5 flex lg:items-center justify-between gap-2">
           <a href="/data/#sources" class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted hover:text-cyan">Sources avec données</a>

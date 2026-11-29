@@ -9,6 +9,7 @@ class IndicatorOut(BaseModel):
     category: str
     unit: str
     short_name: str
+    source: str
 
 
 class CountryOut(BaseModel):

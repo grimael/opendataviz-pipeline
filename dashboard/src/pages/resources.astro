@@ -1,4 +1,5 @@
 ---
+import { countryCount, indicatorCount, publishedSources, sourceCatalogueUrl } from "../lib/published-data";
 import Layout from "../layouts/Layout.astro";
 import BentoCard from "../components/BentoCard.astro";
 import { API_BASE_URL } from "../lib/config";
@@ -8,7 +9,7 @@ const pipelineSteps = [
     icon: "ic-node",
     accent: "infrastructure",
     title: "Extraction",
-    text: "Appel quotidien à l'API World Bank v2 (httpx, avec reprise automatique sur erreur) pour les 60 indicateurs et les 54 pays africains, années 2000–2024.",
+    text: "Collecte quotidienne depuis les API et téléchargements officiels, puis normalisation des codes pays, des périodes et des unités.",
   },
   {
     icon: "ic-grid",
@@ -68,7 +69,7 @@ const glossary = [
         <h2 class="font-display font-bold text-base">Le projet</h2>
         <p class="text-sm text-muted mt-1.5 leading-relaxed max-w-3xl">
           OpenDataViz est un observatoire économique dédié à l'Afrique subsaharienne. Il rassemble, complète et
-          projette 60 indicateurs — Économie, Santé, Éducation, Infrastructure — pour les 54 pays africains, à partir de
+          projette certaines séries. Le catalogue couvre {indicatorCount} indicateurs pour {countryCount} pays, à partir de
           données publiques ouvertes. L'objectif : offrir une vue fiable, actualisée et transparente sur l'état et la
           trajectoire du continent, où chaque chiffre affiché indique clairement s'il est observé, comblé par Machine
           Learning ou projeté.
@@ -102,10 +103,12 @@ const glossary = [
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <BentoCard accent="infrastructure" title="Sources des données">
       <ul class="flex flex-col gap-3 text-sm">
-        <li class="flex items-start gap-2.5">
-          <svg width="15" height="15" class="text-infrastructure mt-0.5 shrink-0"><use href="#ic-node"/></svg>
-          <span><a href="https://api.worldbank.org/v2" target="_blank" rel="noopener" class="font-semibold underline hover:text-cyan-deep transition-colors">World Bank Open Data API v2</a> — source unique et primaire des 60 indicateurs, gratuite et sans authentification.</span>
-        </li>
+        {publishedSources.map((source) => (
+          <li class="flex items-start gap-2.5">
+            <svg width="15" height="15" class="text-infrastructure mt-0.5 shrink-0"><use href="#ic-node"/></svg>
+            <a href={sourceCatalogueUrl(source.key)} class="font-semibold underline hover:text-cyan-deep transition-colors">{source.name}</a>
+          </li>
+        ))}
         <li class="flex items-start gap-2.5">
           <svg width="15" height="15" class="text-infrastructure mt-0.5 shrink-0"><use href="#ic-grid"/></svg>
           <span>Frontières et géométries : GeoJSON du continent africain (référencement ISO 3166-1 alpha-3) pour la carte choroplèthe.</span>

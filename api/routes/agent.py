@@ -25,8 +25,8 @@ MAX_MESSAGE_LENGTH = 2000
 MAX_HISTORY_MESSAGES = 12
 
 SYSTEM_PROMPT = """Tu es l'assistant IA d'OpenDataViz, l'observatoire des données \
-qui suit 60 indicateurs (Économie, Santé, Éducation, Infrastructure) pour les 54 pays \
-africains depuis 2000. Les années disponibles dépendent des millésimes chargés ; les \
+qui suit les indicateurs publiés du catalogue dans quatre pôles pour les pays \
+africains. Les années disponibles dépendent des sources et des millésimes chargés ; les \
 projections sont calculées sur les cinq années suivant la dernière année du warehouse \
 et les outils ne renvoient à l'agent que les projections jugées fiables.
 
@@ -37,6 +37,7 @@ même si tu penses le connaître.
 (KNN/itérative), ou projetée. Une projection retournée par l'outil a satisfait les \
 critères de fiabilité ; elle reste une estimation et non une observation.
 - Si un outil renvoie une erreur ou aucune donnée, dis-le clairement plutôt que d'inventer.
+- Indique la source de l'indicateur lorsqu'elle est fournie par l'outil.
 - Réponds dans la langue du message de l'utilisateur.
 - Sois concis et clair : privilégie des réponses courtes, avec les chiffres clés en avant.
 - Formatage strict : uniquement du texte, des **mots en gras** et des puces "- " pour les \

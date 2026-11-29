@@ -2,6 +2,7 @@
 
 import duckdb
 from fastapi import APIRouter, Depends, HTTPException
+from pipeline.export import indicator_source
 
 from ..copilot import run_copilot
 from ..db import get_connection
@@ -19,7 +20,11 @@ router = APIRouter(prefix="/v1", tags=["v1"])
 def api_meta(conn: duckdb.DuckDBPyConnection = Depends(get_connection)):
     """Public metadata for the API marketplace page."""
     countries = conn.execute("SELECT COUNT(*) FROM dim_country").fetchone()[0]
-    indicators = conn.execute("SELECT COUNT(*) FROM dim_indicator").fetchone()[0]
+    codes = conn.execute("""
+        SELECT DISTINCT di.indicator_code FROM dim_indicator di
+        JOIN fact_indicators f USING (indicator_key)
+        WHERE f.value IS NOT NULL
+    """).fetchall()
     facts = conn.execute("SELECT COUNT(*) FROM fact_indicators").fetchone()[0]
     return {
         "name": "OpenDataViz API",
@@ -27,7 +32,8 @@ def api_meta(conn: duckdb.DuckDBPyConnection = Depends(get_connection)):
         "status": "beta",
         "coverage": {
             "countries": countries,
-            "indicators": indicators,
+            "indicators": len(codes),
+            "sources": len({indicator_source(code) for (code,) in codes}),
             "observations": facts,
         },
         "endpoints": [
@@ -46,7 +52,7 @@ def api_meta(conn: duckdb.DuckDBPyConnection = Depends(get_connection)):
             {
                 "method": "GET",
                 "path": "/indicators",
-                "description": "Catalogue des 60 indicateurs par pôle.",
+                "description": "Catalogue des indicateurs publiés, par pôle et par source.",
                 "tier": "free",
             },
             {

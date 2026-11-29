@@ -19,9 +19,9 @@ from .routes import agent, countries, data, export, health, indicators, projecti
 app = FastAPI(
     title="OpenDataViz API",
     description=(
-        "REST API over the OpenDataViz observatory: 60 economic, health, education "
-        "and infrastructure indicators for 54 African countries, sourced from the "
-        "World Bank, gap-filled with ML imputation, and forecast 5 years ahead."
+        "REST API for published economic, health, education and infrastructure "
+        "indicators across African countries, with source metadata, historical data "
+        "and projections where available."
     ),
     version="1.0.0",
 )

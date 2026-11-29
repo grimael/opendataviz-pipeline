@@ -1,11 +1,12 @@
 ---
+import { indicatorCount } from "../lib/published-data";
 import Layout from "../layouts/Layout.astro";
 import BentoCard from "../components/BentoCard.astro";
 ---
 
 <Layout
   title="OpenDataViz — Explorer"
-  description="Explorer les 60 indicateurs africains par pôle, pays, région, revenu et année."
+  description={`Explorer les ${indicatorCount} indicateurs africains par pôle, pays, région, revenu et année.`}
   active="explorer"
   eyebrow="Explorer"
   pageTitle="Explorer les données"

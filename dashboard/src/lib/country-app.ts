@@ -3,6 +3,7 @@ import Chart from "chart.js/auto";
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
 import { COLORS, textColor, gridColor } from "./chartTheme";
+import { API_BASE_URL } from "./config";
 import type { DashboardData, ProjectionPoint, TrendPoint } from "./types";
 
 declare global {
@@ -13,6 +14,58 @@ declare global {
 
 const ISO3 = window.__COUNTRY_ISO3__;
 let DATA: DashboardData;
+
+interface ApiScoreComponent {
+  indicator: string;
+  label: string;
+  value: number;
+  year: number;
+  is_imputed: boolean;
+  percentile: number;
+}
+
+interface ApiScore {
+  key: string;
+  label: string;
+  score: number | null;
+  coverage: number;
+  components: ApiScoreComponent[];
+}
+
+interface ApiIntelligence {
+  iso3: string;
+  name: string;
+  region: string | null;
+  income_level: string | null;
+  capital_city: string | null;
+  scores: ApiScore[];
+  coverage: {
+    indicators: number;
+    observed: number;
+    imputed: number;
+    observed_pct: number;
+  };
+  headline: Record<string, { value: number; year: number; is_imputed: boolean } | null>;
+  ranks: {
+    indicator: string;
+    value: number;
+    year: number;
+    is_imputed: boolean;
+    continent_rank: number | null;
+    region: string | null;
+    region_rank: number | null;
+    region_size: number;
+  }[];
+  projections: {
+    indicator: string;
+    year: number;
+    value: number;
+    method: string;
+    mase: number | null;
+  }[];
+}
+
+let API: ApiIntelligence | null = null;
 
 type Direction = 1 | -1;
 
@@ -112,6 +165,13 @@ const ACCENT_CLASSES: Record<string, string> = {
   infrastructure: "bg-infrastructure-soft text-infrastructure",
 };
 
+const KEY_ACCENT: Record<string, string> = {
+  economic: "economy",
+  social: "health",
+  education: "education",
+  infrastructure: "infrastructure",
+};
+
 function setText(id: string, text: string) {
   const el = document.getElementById(id);
   if (el) el.textContent = text;
@@ -190,19 +250,32 @@ function computeScores() {
 }
 
 function renderScores() {
-  const scores = computeScores();
   const container = document.getElementById("country-scores");
   if (!container) return;
 
-  container.innerHTML = scores
-    .map(({ definition, score, coverage }) => {
-      const accent = ACCENT_CLASSES[definition.accent] || "bg-surface-2 text-muted";
+  const cards = API
+    ? API.scores.map((score) => ({
+        label: score.label,
+        accent: KEY_ACCENT[score.key] || "economy",
+        score: score.score,
+        coverage: score.coverage,
+      }))
+    : computeScores().map(({ definition, score, coverage }) => ({
+        label: definition.label,
+        accent: definition.accent,
+        score,
+        coverage,
+      }));
+
+  container.innerHTML = cards
+    .map(({ label, accent, score, coverage }) => {
+      const accentClass = ACCENT_CLASSES[accent] || "bg-surface-2 text-muted";
       const value = score === null ? "—" : `${Math.round(score)}`;
       const band = score === null ? "N/A" : scoreBand(score);
       const partial = coverage < 0.5 ? " · partiel" : "";
       return `<div class="rounded-2xl bg-surface-2 p-3">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[10px] font-bold uppercase tracking-wide ${accent} px-2 py-0.5 rounded-full">${definition.label}</span>
+          <span class="text-[10px] font-bold uppercase tracking-wide ${accentClass} px-2 py-0.5 rounded-full">${label}</span>
           <span class="font-display text-xl font-extrabold tabular-nums">${value}<span class="text-xs text-muted">/100</span></span>
         </div>
         <div class="mt-2 flex items-center justify-between text-[11px] text-muted">
@@ -213,29 +286,45 @@ function renderScores() {
     })
     .join("");
 
-  const coverageParts = scores
-    .filter((s) => s.score !== null)
-    .map((s) => Math.round(s.coverage * 100));
+  if (API) {
+    setText(
+      "country-coverage",
+      `${API.coverage.observed} / ${API.coverage.indicators} indicateurs observés (${API.coverage.observed_pct} %) · Source : API v1. Les valeurs estimées sont utilisées mais signalées.`
+    );
+    return;
+  }
+
+  const coverageParts = cards
+    .filter((card) => card.score !== null)
+    .map((card) => Math.round(card.coverage * 100));
   const averageCoverage = coverageParts.length
     ? Math.round(coverageParts.reduce((a, b) => a + b, 0) / coverageParts.length)
     : 0;
   setText(
     "country-coverage",
-    `Couverture observée moyenne des composantes : ${averageCoverage} %. Les valeurs imputées restent utilisées mais signalées.`
+    `Couverture observée moyenne des composantes : ${averageCoverage} %. Les valeurs imputées restent utilisées mais signalées · calcul local (API indisponible).`
   );
 }
 
 function renderSummary() {
-  const scores = computeScores();
-  const components = scores
-    .filter((s) => s.score !== null)
-    .flatMap((s) =>
-      s.components.map((component) => ({
-        ...component,
-        scoreLabel: s.definition.label,
-      }))
-    )
-    .sort((a, b) => b.percentile - a.percentile);
+  const components: { label: string; percentile: number; scoreLabel: string }[] = API
+    ? API.scores.flatMap((score) =>
+        score.components.map((component) => ({
+          label: component.label,
+          percentile: component.percentile,
+          scoreLabel: score.label,
+        }))
+      )
+    : computeScores()
+        .filter((score) => score.score !== null)
+        .flatMap((score) =>
+          score.components.map((component) => ({
+            label: component.label,
+            percentile: component.percentile,
+            scoreLabel: score.definition.label,
+          }))
+        );
+  components.sort((a, b) => b.percentile - a.percentile);
 
   const summary = document.getElementById("country-summary");
   if (summary) {
@@ -258,14 +347,28 @@ function renderSummary() {
 
   const flags = document.getElementById("country-flags");
   if (!flags) return;
-  const regionRank = regionalRankFor("gdp_per_capita_ppp");
-  flags.innerHTML = [
-    `Rang PIB/habitant : ${regionRank.continent} / 54`,
-    `Rang régional : ${regionRank.region} / ${regionRank.regionSize}`,
-    `Couverture : ${Math.round(
-      (scores.reduce((sum, s) => sum + s.coverage, 0) / Math.max(scores.length, 1)) * 100
-    )} %`,
-  ]
+
+  let flagsText: string[];
+  if (API) {
+    const rank = API.ranks.find((r) => r.indicator === "gdp_per_capita_ppp");
+    flagsText = [
+      `Rang PIB/habitant : ${rank?.continent_rank ?? "—"} / 54`,
+      `Rang régional : ${rank?.region_rank ?? "—"} / ${rank?.region_size ?? "—"}`,
+      `Couverture : ${API.coverage.observed_pct} %`,
+    ];
+  } else {
+    const rank = regionalRankFor("gdp_per_capita_ppp");
+    const scores = computeScores();
+    flagsText = [
+      `Rang PIB/habitant : ${rank.continent} / 54`,
+      `Rang régional : ${rank.region} / ${rank.regionSize}`,
+      `Couverture : ${Math.round(
+        (scores.reduce((sum, s) => sum + s.coverage, 0) / Math.max(scores.length, 1)) * 100
+      )} %`,
+    ];
+  }
+
+  flags.innerHTML = flagsText
     .map(
       (text) =>
         `<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-surface-2 text-muted">${text}</span>`
@@ -393,10 +496,28 @@ function renderProjections() {
 
   const rows: string[] = [];
   for (const short of HEADLINE_INDICATORS) {
+    const meta = flat.find((i) => i.short_name === short);
+    if (API) {
+      const apiProjection = API.projections.find((p) => p.indicator === short);
+      if (!apiProjection) {
+        rows.push(`<tr class="border-b border-border last:border-0">
+          <td class="py-2 pr-2 text-muted">${meta?.name || short}</td>
+          <td class="py-2 pr-2 text-right text-muted">—</td>
+          <td class="py-2 text-right text-muted">—</td>
+        </tr>`);
+        continue;
+      }
+      rows.push(`<tr class="border-b border-border last:border-0">
+        <td class="py-2 pr-2">${meta?.name || short}</td>
+        <td class="py-2 pr-2 text-right tabular-nums">${formatValue(apiProjection.value, short)}</td>
+        <td class="py-2 text-right tabular-nums text-muted">${apiProjection.mase != null ? apiProjection.mase.toFixed(2) : "—"}</td>
+      </tr>`);
+      continue;
+    }
+
     const points = (projections[short] || []).filter(
       (p) => p.is_reliable === true
     );
-    const meta = flat.find((i) => i.short_name === short);
     if (!points.length) {
       rows.push(`<tr class="border-b border-border last:border-0">
         <td class="py-2 pr-2 text-muted">${meta?.name || short}</td>
@@ -421,6 +542,15 @@ function renderRegional() {
   const flat = Object.values(DATA.indicators).flat();
   body.innerHTML = HEADLINE_INDICATORS.map((short) => {
     const meta = flat.find((i) => i.short_name === short);
+    if (API) {
+      const rank = API.ranks.find((r) => r.indicator === short);
+      return `<tr class="border-b border-border last:border-0">
+        <td class="py-2 pr-3">${meta?.name || short}</td>
+        <td class="py-2 pr-3 text-right tabular-nums">${rank ? formatValue(rank.value, short) : "—"}</td>
+        <td class="py-2 pr-3 text-right tabular-nums">${rank?.continent_rank ?? "—"} / 54</td>
+        <td class="py-2 text-right tabular-nums">${rank?.region_rank ?? "—"} / ${rank?.region_size ?? "—"}</td>
+      </tr>`;
+    }
     const rank = regionalRankFor(short);
     const value = rank.own;
     return `<tr class="border-b border-border last:border-0">
@@ -443,8 +573,9 @@ function renderKpis() {
     ["country-kpi-debt", "government_debt"],
   ];
   for (const [id, short] of pairs) {
-    const value = p.latest?.[short];
-    const imputed = p.latest_is_imputed?.[short];
+    const apiPoint = API?.headline?.[short];
+    const value = apiPoint ? apiPoint.value : p.latest?.[short];
+    const imputed = apiPoint ? apiPoint.is_imputed : p.latest_is_imputed?.[short];
     setText(
       id,
       value != null
@@ -457,6 +588,16 @@ function renderKpis() {
 async function main() {
   DATA = await loadDashboardData();
   if (!DATA.profiles[ISO3]) return;
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/v1/countries/${ISO3}/intelligence`);
+    if (response.ok) {
+      API = (await response.json()) as ApiIntelligence;
+    }
+  } catch {
+    API = null;
+  }
+
   renderKpis();
   renderScores();
   renderSummary();

@@ -1,6 +1,4 @@
 ---
-import { POLE_META, POLES } from "../lib/types";
-
 interface Props {
   active: string;
 }
@@ -9,15 +7,7 @@ const { active } = Astro.props;
 const navItems = [
   { key: "home", href: "/", label: "Vue d'ensemble", icon: "ic-compass" },
   { key: "explorer", href: "/explorer/", label: "Explorer", icon: "ic-filter" },
-  ...POLES.map((p) => ({ key: p, href: `/${p.toLowerCase()}/`, label: POLE_META[p].label, icon: POLE_META[p].sidebarIcon })),
 ];
-
-const iconTint: Record<string, string> = {
-  Economy: "#FF6B35",
-  Health: "#1A3A5C",
-  Education: "#00D4FF",
-  Infrastructure: "#0077BE",
-};
 ---
 
 <div id="sidebar-backdrop" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden"></div>
@@ -55,7 +45,7 @@ const iconTint: Record<string, string> = {
       >
         <span
           class="w-[19px] h-[19px] inline-flex items-center justify-center shrink-0"
-          style={active === item.key ? "color:#0077BE" : `color:${iconTint[item.key] || "inherit"}`}
+          style={active === item.key ? "color:#0077BE" : "color:#00A85C"}
         >
           <svg width="19" height="19"><use href={`#${item.icon}`}/></svg>
         </span>

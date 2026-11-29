@@ -12,3 +12,4 @@ pyreadstat>=1.2.7
 openai>=1.30.0
 python-dotenv>=1.0.0
 slowapi>=0.1.9
+langgraph==1.2.24

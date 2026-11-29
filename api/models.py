@@ -1,6 +1,6 @@
 """Pydantic response models for the OpenDataViz API."""
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 
 class IndicatorOut(BaseModel):
@@ -130,3 +130,32 @@ class CountryIntelligenceOut(BaseModel):
     headline: dict[str, HeadlineValueOut | None]
     ranks: list[RankOut]
     projections: list[CountryProjectionOut]
+
+
+class CopilotRequest(BaseModel):
+    question: str
+    country_iso3: str | None = None
+
+    @field_validator("question")
+    @classmethod
+    def _question_is_usable(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("question must contain at least 3 characters")
+        if len(cleaned) > 500:
+            raise ValueError("question must contain at most 500 characters")
+        return cleaned
+
+
+class CopilotCitation(BaseModel):
+    label: str
+    kind: str
+    url: str | None = None
+
+
+class CopilotResponse(BaseModel):
+    answer: str
+    citations: list[CopilotCitation]
+    tools_used: list[str]
+    intent: str
+    mode: str

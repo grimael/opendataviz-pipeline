@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 
 from .limiter import limiter
-from .routes import agent, countries, data, export, health, indicators, projections
+from .routes import agent, countries, data, export, health, indicators, projections, v1
 
 app = FastAPI(
     title="OpenDataViz API",
@@ -66,6 +66,7 @@ app.include_router(projections.router)
 app.include_router(export.router)
 app.include_router(health.router)
 app.include_router(agent.router)
+app.include_router(v1.router)
 
 
 @app.get("/", tags=["health"])

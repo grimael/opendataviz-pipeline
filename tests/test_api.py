@@ -569,3 +569,29 @@ def test_export_invalid_scope_is_422(client):
     )
 
     assert response.status_code == 422
+
+def test_v1_country_intelligence_returns_profile(client):
+    response = client.get("/v1/countries/KEN/intelligence")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["iso3"] == "KEN"
+    assert body["name"] == "Kenya"
+    assert len(body["scores"]) == 4
+    assert {score["key"] for score in body["scores"]} == {
+        "economic",
+        "social",
+        "education",
+        "infrastructure",
+    }
+    assert body["coverage"]["indicators"] >= 2
+    assert body["coverage"]["observed"] >= 1
+    assert "gdp" in body["headline"]
+    assert isinstance(body["ranks"], list)
+    assert isinstance(body["projections"], list)
+
+
+def test_v1_country_intelligence_unknown_country_is_404(client):
+    response = client.get("/v1/countries/ZZZ/intelligence")
+
+    assert response.status_code == 404

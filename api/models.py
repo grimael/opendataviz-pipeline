@@ -63,3 +63,70 @@ class HealthStatus(BaseModel):
     llm_model: str
     last_quality_score: float | None = None
     last_quality_run: str | None = None
+
+
+class ScoreComponentOut(BaseModel):
+    indicator: str
+    label: str
+    value: float
+    year: int
+    is_imputed: bool
+    percentile: float
+
+
+class ScoreOut(BaseModel):
+    key: str
+    label: str
+    score: float | None = None
+    coverage: float
+    components: list[ScoreComponentOut]
+
+
+class CoverageOut(BaseModel):
+    indicators: int
+    observed: int
+    imputed: int
+    observed_pct: float
+
+
+class HeadlineValueOut(BaseModel):
+    value: float
+    year: int
+    is_imputed: bool
+
+
+class RankOut(BaseModel):
+    indicator: str
+    value: float
+    year: int
+    is_imputed: bool
+    continent_rank: int | None = None
+    region: str | None = None
+    region_rank: int | None = None
+    region_size: int
+
+
+class CountryProjectionOut(BaseModel):
+    indicator: str
+    year: int
+    value: float
+    method: str
+    mase: float | None = None
+    lower_80: float | None = None
+    upper_80: float | None = None
+
+
+class CountryIntelligenceOut(BaseModel):
+    iso3: str
+    iso2: str | None = None
+    name: str
+    region: str | None = None
+    income_level: str | None = None
+    capital_city: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    scores: list[ScoreOut]
+    coverage: CoverageOut
+    headline: dict[str, HeadlineValueOut | None]
+    ranks: list[RankOut]
+    projections: list[CountryProjectionOut]

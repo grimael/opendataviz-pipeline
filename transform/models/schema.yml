@@ -143,3 +143,78 @@ models:
         tests:
           - accepted_values:
               values: ["worldbank", "imf"]
+
+  - name: stg_who__observations
+    description: "WHO Global Health Observatory observations."
+    columns:
+      - name: observation_key
+        tests:
+          - unique
+          - not_null
+      - name: country_iso3
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - accepted_values:
+              values: ["who"]
+
+  - name: stg_itu__observations
+    description: "ITU Telecommunications observations."
+    columns:
+      - name: observation_key
+        tests:
+          - unique
+          - not_null
+      - name: country_iso3
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - accepted_values:
+              values: ["itu"]
+
+  - name: stg_unesco__observations
+    description: "UNESCO UIS Education observations."
+    columns:
+      - name: observation_key
+        tests:
+          - unique
+          - not_null
+      - name: country_iso3
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - accepted_values:
+              values: ["unesco"]
+
+  - name: stg_comtrade__observations
+    description: "UN Comtrade Merchandise Trade observations."
+    columns:
+      - name: observation_key
+        tests:
+          - unique
+          - not_null
+      - name: country_iso3
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - accepted_values:
+              values: ["comtrade"]
+
+  - name: stg_afdb__observations
+    description: "AfDB socio-economic indicators observations."
+    columns:
+      - name: observation_key
+        tests:
+          - unique
+          - not_null
+      - name: country_iso3
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - accepted_values:
+              values: ["afdb"]

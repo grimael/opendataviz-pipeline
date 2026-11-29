@@ -23,6 +23,31 @@ with combined as (
     select *, 5 as source_priority
     from {{ ref('stg_faostat__observations') }}
 
+    union all
+
+    select *, 6 as source_priority
+    from {{ ref('stg_who__observations') }}
+
+    union all
+
+    select *, 7 as source_priority
+    from {{ ref('stg_itu__observations') }}
+
+    union all
+
+    select *, 8 as source_priority
+    from {{ ref('stg_unesco__observations') }}
+
+    union all
+
+    select *, 9 as source_priority
+    from {{ ref('stg_comtrade__observations') }}
+
+    union all
+
+    select *, 10 as source_priority
+    from {{ ref('stg_afdb__observations') }}
+
 ),
 
 deduplicated as (

@@ -117,7 +117,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements-ingest.txt -r requirements-orchestration.txt
+          pip install -r requirements-ingest.txt -r requirements-orchestration.txt -r requirements-dev.txt
 
       - name: Test asset graph
         run: python -m pytest tests/test_orchestration.py -q

@@ -1,7 +1,6 @@
 """Tests for the OpenDataViz Pipeline."""
 
 import json
-import os
 from pathlib import Path
 
 # Skip tests that need network/DB if not available

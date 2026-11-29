@@ -44,6 +44,7 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
 - [Modèle dimensionnel](#modèle-dimensionnel)
 - [Accès aux données](#accès-aux-données)
 - [Qualité des données](#qualité-des-données)
+- [Ingestion Phase 1](#ingestion-phase-1)
 - [Tests](#tests)
 - [Stack technique](#stack-technique)
 - [Auteur](#auteur)
@@ -55,7 +56,7 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
 | Pipeline ETL | Extrait ~80K enregistrements depuis l'API World Bank v2, avec retry + backoff exponentiel |
 | Modèle en étoile | Modèle dimensionnel dans DuckDB (table de faits + 3 dimensions + projections) |
 | Imputation ML | Imputation multivariée KNN / itérative, entièrement flaguée et auditable |
-| Projections | Prévisions à 5 ans par sélection déterministe entre quatre modèles, backtest rolling-origin et filtre de fiabilité |
+| Projections | Prévisions à 5 ans par sélection déterministe entre quatre modèles, backtest rolling-origin, filtre de fiabilité et garde-fou de plausibilité vérifié sur chaque point de l’horizon |
 | Qualité des données | Score automatisé sur complétude, validité, fraîcheur + transparence sur l'imputation |
 | API REST | Service FastAPI, doc Swagger, limitation de débit, export CSV / Excel / Stata / SPSS / Parquet |
 | Dashboard | Astro + Chart.js, design en bento-grid, 4 pages pôle + une vue d'ensemble globale |
@@ -137,6 +138,15 @@ python -m pipeline.main quality    # Vérifications qualité seules
 python -m pipeline.main export     # Export JSON pour le dashboard seul
 ```
 
+> **Base antérieure à CS-01c** — La migration qui ajoute la colonne `projections.is_plausible` est appliquée par l’étape de projection. Avant d’exécuter un export seul sur une telle base, lancer :
+>
+> ```bash
+> python -m pipeline.main project
+> python -m pipeline.main export
+> ```
+>
+> `export` ouvre l’entrepôt en lecture seule et ne peut pas appliquer cette migration. Le chemin nominal `python -m pipeline.main all` exécute déjà les étapes dans le bon ordre.
+
 Cela remplit `data/warehouse.duckdb` et les fichiers JSON que le dashboard lit depuis `dashboard/public/data/`.
 
 ### 2. API
@@ -183,7 +193,7 @@ Guide complet, pas à pas, pour déployer l'API et le dashboard gratuitement sur
 
 Astro 5 + Tailwind CSS v4, généré statiquement (aucun rendu côté serveur à l'exécution — chaque page est du HTML pré-généré qui s'hydrate avec un peu de TypeScript vanilla par page). Voir `dashboard/README.md` pour le détail page par page, les tokens de design et le workflow de dev.
 
-Six pages : une vue d'ensemble (`/`), quatre pages pôle (`/economy/`, `/health/`, `/education/`, `/infrastructure/`), un catalogue de données centralisé (`/data/`), un atelier d'analyse statistique (`/statistiques/`), une page méthodologie (`/resources/`), et l'assistant IA (`/assistant/`).
+Sept pages : une vue d'ensemble (`/`), un **Explorer** unifié (`/explorer/`), une page **API Marketplace** (`/marketplace/`), un catalogue de données centralisé (`/data/`), un atelier d'analyse statistique (`/statistiques/`), une page méthodologie (`/resources/`), et le **Copilote** (`/assistant/`). S'y ajoutent **54 fiches Country Intelligence** (`/country/{ISO3}/`) : scores économie/santé/éducation/infrastructures, lecture rapide, trajectoire, projections fiables et comparaison régionale. Les anciennes URLs de pôle (`/economy/`, `/health/`, `/education/`, `/infrastructure/`) redirigent vers l'Explorer.
 
 ## L'API
 
@@ -194,7 +204,29 @@ FastAPI, documentée en direct sur `/docs` (Swagger) et `/redoc`. Chaque route l
 | `GET /indicators` | Liste les 60 indicateurs, groupés par pôle |
 | `GET /countries` | Liste les 54 pays avec métadonnées région/revenu |
 | `GET /data/{indicator}` | Série complète observée + imputée pour un indicateur |
-| `GET /projections/{indicator}` | Projections disponibles pour un indicateur ; `reliable_only=true` limite la réponse aux lignes fiables |
+| `GET /projections/{indicator}` | Projections disponibles pour un indicateur ; `reliable_only=true` limite la réponse aux lignes fiables ; chaque point expose `is_plausible` |
+| `GET /v1/countries/{iso3}/intelligence` | Digital twin pays : scores économie/santé/éducation/infrastructures, couverture observée, valeurs clés, rangs régionaux et projections fiables |
+| `POST /v1/copilot/ask` | Copilote ancré sur l'entrepôt : réponse, citations, outils utilisés et intention détectée |
+| `GET /v1/meta` | Métadonnées publiques : couverture, version, catalogue d'endpoints et paliers |
+| GET /export/bundle?indicators=A,B | Export groupé de plusieurs indicateurs en CSV, Excel ou Parquet (scope observé/complet) |
+
+### Copilote (LangGraph)
+
+Le copilote (`api/copilot.py`) est un graphe LangGraph déterministe :
+
+1. `classify` — détecte les pays (noms/ISO3), l'indicateur et l'intention (profil, valeur, comparaison, projection, classement, aide) ;
+2. `collect` — interroge l'entrepôt (dernières valeurs, scores, projections fiables) ;
+3. `answer` — compose une réponse en français avec **citations** (World Bank WDI, IMF WEO, projections backtestées).
+
+```bash
+curl -X POST "$API_BASE_URL/v1/copilot/ask" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Compare le Kenya et le Nigeria"}'
+```
+
+La réponse expose `answer`, `citations`, `tools_used`, `intent` et `mode`
+(`deterministic`). Une couche LLM pourra enrichir la formulation sans changer
+le contrat ni la couche d'outils.
 | `GET /export/{indicator}` | Téléchargement d'un indicateur en CSV / Excel / Stata / SPSS / Parquet |
 | `GET /health` | Connectivité de l'entrepôt, comptes de lignes, dernier score qualité et état de configuration du LLM |
 | `POST /agent/chat` | Assistant conversationnel (voir ci-dessous) |
@@ -262,7 +294,7 @@ dim_region         dim_date              (4 pôles)
 - **dim_country** : 54 pays africains avec métadonnées (niveau de revenu, coordonnées, capitale)
 - **dim_indicator** : 60 indicateurs répartis en 4 pôles, avec catégories et unités
 - **dim_date** : 25 années (2000–2024)
-- **projections** : prévision à cinq ans, méthode, MASE-style, intervalles, fiabilité, clip et année de base
+- **projections** : prévision à cinq ans, méthode, MASE-style, intervalles, fiabilité, plausibilité (`is_plausible`), clip et année de base
 
 ## Accès aux données
 
@@ -285,6 +317,8 @@ Framework qualité automatisé qui note quatre dimensions — la complétude est
 
 Le champ `mase` est un ratio de MAE rolling-origin par rapport à la baseline naïve, de style MASE, et non le MASE canonique. Une projection est affichée uniquement si elle améliore cette baseline d’au moins 5 %, dispose d’un historique suffisant et récent, et n’a pas été clippée. Les intervalles sont heuristiques, construits à partir des erreurs de backtest. Lorsqu’un point est clippé, l’intervalle reste centré sur ce point et peut sortir des bornes de qualité.
 
+Un second garde-fou, indépendant du backtest, vérifie chaque point de l’horizon. Si le ratio signé `projection / dernière_observation` sort de `[1/3 ; 3]` pour au moins une année, toute la série est marquée `is_plausible = false` et `is_reliable = false`. Quand la dernière observation vaut exactement 0, chaque projection est comparée à l’amplitude observée (`3 × max|valeur observée|`). Aucune ligne n’est supprimée : ces séries restent en base et dans l’API pour l’audit, mais ne sont ni affichées ni renvoyées par `reliable_only=true`.
+
 | Dimension | Ce qui est vérifié |
 |---|---|
 | Complétude | % de valeurs non nulles, non imputées par indicateur |
@@ -294,11 +328,264 @@ Le champ `mase` est un ratio de MAE rolling-origin par rapport à la baseline na
 
 Scores en direct : `GET /health` sur l'API, ou le badge qualité présent dans la barre latérale de chaque page du dashboard. `latest_year` et `countries_with_data` conservent leur sémantique historique (toute valeur non nulle, imputations comprises) ; `latest_observed_year`, `median_lag_years`, `coverage_pct` et `countries_without_observation` décrivent les observations réelles. Les champs `llm_provider`, `llm_model` et `llm_configured` décrivent la configuration de l'assistant ; `llm_configured=true` confirme seulement la présence d'une clé, pas sa validité ni la disponibilité du fournisseur.
 
+## Ingestion Phase 1
+
+La couche d’ingestion Phase 1 archive les données brutes de manière
+versionnée, sans modifier le pipeline produit existant.
+
+Installez ses dépendances séparément :
+
+```bash
+pip install -r requirements-ingest.txt
+```
+
+Exécutez une ingestion World Bank WDI :
+
+```bash
+python -m ingest worldbank \
+  --start-year 2000 \
+  --end-year 2025
+```
+
+Un sous-ensemble peut être sélectionné avec les codes WDI ou les noms
+courts configurés dans `pipeline/config.py` :
+
+```bash
+python -m ingest worldbank \
+  --start-year 2020 \
+  --end-year 2025 \
+  --indicators population,NY.GDP.MKTP.CD
+```
+
+L’ordre de traitement est strict :
+
+1. extraction et normalisation en mémoire ;
+2. publication du Parquet et du manifeste ;
+3. chargement du même lot dans `data/ingest.duckdb` avec `dlt`.
+
+L’archive brute est donc la source de vérité. Si le chargement DuckDB
+échoue après sa publication, la commande retourne un code non nul et
+écrit sur stderr un objet JSON contenant notamment :
+
+- `archive_status: "valid"` ;
+- le `run_id` ;
+- `vintage_dir` ;
+- `parquet_path` ;
+- `manifest_path`.
+
+Le Parquet et le manifeste ne doivent pas être supprimés dans ce cas.
+Ils permettent un rechargement hors ligne sans nouvel appel à l’API.
+La commande dédiée de rechargement depuis Parquet sera ajoutée dans un
+slice ultérieur.
+
+Par défaut, une extraction ne contenant aucune ligne retenue échoue
+avant la création du manifeste. Le message indique l’endpoint, les
+indicateurs et la période concernés.
+
+Pour archiver un résultat vide intentionnel :
+
+```bash
+python -m ingest worldbank \
+  --start-year 2024 \
+  --end-year 2024 \
+  --indicators population \
+  --allow-empty
+```
+
+Cette option publie un Parquet typé vide et un manifeste ayant
+`row_count=0`.
+
+Les archives utilisent l’arborescence suivante :
+
+```text
+data/
+├── .dlt/
+├── ingest.duckdb
+└── raw/
+    └── worldbank/
+        └── wdi/
+            └── vintage=YYYY-MM-DD/
+                ├── observations.parquet
+                ├── observations-<run_id>.parquet
+                └── manifest.json
+```
+
+La règle `/data/` déjà présente dans le `.gitignore` canonique couvre
+`data/raw/`, `data/.dlt/` et `data/ingest.duckdb` ; aucune règle
+supplémentaire n’est nécessaire.
+
+`observations.parquet` est le premier contenu extrait du vintage. Une
+nouvelle extraction identique réutilise ce fichier. Si son contenu
+diffère, un nouveau fichier suffixé par le `run_id` est créé. Aucun
+Parquet existant n’est remplacé.
+
+### Verrou de manifeste
+
+Une mise à jour du manifeste crée temporairement :
+
+```text
+data/raw/<source>/<dataset>/vintage=YYYY-MM-DD/.manifest.lock
+```
+
+Si ce verrou existe, l’ingestion échoue avec `RawStoreBusyError` et
+affiche son chemin exact. Le verrou n’est jamais supprimé
+automatiquement lorsqu’il n’a pas été acquis par le processus courant.
+
+Pour traiter un verrou potentiellement orphelin :
+
+1. vérifier qu’aucune ingestion n’utilise le vintage ;
+2. conserver les fichiers Parquet et `manifest.json` ;
+3. supprimer manuellement uniquement le fichier `.manifest.lock`
+   indiqué par l’erreur ;
+4. relancer l’ingestion.
+
+Aucun TTL ni nettoyage silencieux n’est appliqué dans ce slice.
+
+### Limite mémoire
+
+Le slice 1 conserve toutes les lignes normalisées d’un run dans une
+liste Python. Cette liste sert d’abord à écrire l’archive, puis alimente
+`dlt` sans second appel réseau.
+
+Ce mode est limité aux lots ne dépassant pas :
+
+- 500 000 lignes ; et
+- 512 MiB de mémoire estimée ou mesurée pour le lot en mémoire.
+
+Le premier seuil atteint déclenche le changement d’architecture pour le
+connecteur concerné. L’extraction devra alors écrire par lots dans un
+DuckDB de staging temporaire, puis utiliser un export DuckDB streaming
+`COPY ... TO ... (FORMAT PARQUET)` avant la publication atomique du
+manifeste. Le chargement final devra lire l’archive publiée, toujours
+sans répéter l’appel réseau.
+
+Les World Development Indicators de la Banque mondiale sont distribués
+sous licence
+[Creative Commons Attribution 4.0 International](https://datacatalog.worldbank.org/public-licenses),
+avec les conditions additionnelles publiées par la Banque mondiale.
+
+### IMF World Economic Outlook
+
+Le connecteur IMF WEO utilise l’endpoint SDMX-JSON suivant :
+
+```text
+https://api.imf.org/external/sdmx/2.1/data/WEO/.<indicator>.A
+```
+
+Le segment pays est laissé vide afin de demander toutes les séries
+annuelles disponibles. Les résultats sont ensuite limités aux 54 codes
+ISO3 configurés dans `pipeline/config.py`. Les agrégats IMF sont exclus.
+
+Les sept indicateurs configurés sont :
+
+| Code | Indicateur | Unité normalisée |
+|---|---|---|
+| `NGDP_RPCH` | Real GDP growth | `%` |
+| `NGDPD` | Gross domestic product, current prices | `USD billions` |
+| `NGDPDPC` | Gross domestic product per capita, current prices | `USD` |
+| `PCPIPCH` | Inflation, average consumer prices | `%` |
+| `LUR` | Unemployment rate | `%` |
+| `GGXWDG_NGDP` | General government gross debt | `% GDP` |
+| `BCA_NGDPD` | Current account balance | `% GDP` |
+
+Exemple d’ingestion complète :
+
+```bash
+python -m ingest imf_weo \
+  --start-year 2000 \
+  --end-year 2031
+```
+
+Un sous-ensemble peut être sélectionné :
+
+```bash
+python -m ingest imf_weo \
+  --start-year 2020 \
+  --end-year 2031 \
+  --indicators NGDP_RPCH,PCPIPCH,GGXWDG_NGDP
+```
+
+Le WEO contient des observations et des projections. Chaque ligne est
+marquée `is_forecast=true` lorsque son année est supérieure ou égale
+à l’année du vintage d’extraction. Cette règle est une convention
+technique de la couche brute ; elle ne remplace pas les métadonnées
+officielles de publication du WEO.
+
+Les archives IMF sont écrites sous :
+
+```text
+data/raw/imf/weo/vintage=YYYY-MM-DD/
+```
+
+Elles sont ensuite chargées dans le dataset DuckDB
+`raw_imf_weo`, table `observations`.
+
+Les données IMF restent soumises aux
+[conditions d’utilisation du FMI](https://www.imf.org/external/terms.htm).
+Le manifeste de chaque vintage conserve cette référence. Ces conditions
+doivent être vérifiées avant toute redistribution ou exploitation
+commerciale.
+
+## Transformation dbt (Phase 1)
+
+La couche de transformation SQL utilise `dbt-duckdb` (projet `transform/`).
+Elle lit les archives brutes versionnées (Parquet) et produit un mart
+consolidé, sans modifier l'entrepôt produit ni l'API.
+
+```text
+transform/
+├── dbt_project.yml
+├── profiles.yml                  # DuckDB : data/analytics.duckdb
+└── models/
+    ├── staging/                  # World Bank + IMF WEO, typés
+    ├── intermediate/             # union + dernier vintage par source
+    └── marts/                    # un point par pays/indicateur/année
+```
+
+Installation et exécution :
+
+```bash
+pip install -r requirements-transform.txt
+python scripts/seed_dbt_fixtures.py --output data/raw   # fixtures CI uniquement
+export RAW_DATA_DIR="$PWD/data/raw"
+export DBT_DUCKDB_PATH="$PWD/data/analytics.duckdb"
+dbt build --project-dir transform --profiles-dir transform
+```
+
+Le mart `mart_country_indicator_year` applique la priorité de source
+(World Bank avant IMF), conserve le dernier vintage par source et expose
+`is_forecast`, `source_count` et `is_multi_source`. Les tests dbt couvrent
+l'unicité des clés, les valeurs non nulles et les valeurs acceptées.
+
+## Orchestration & validation
+
+La validation des contrats bruts utilise **Pandera** (`ingest/validation.py`) :
+les schémas World Bank et IMF vérifient codes pays ISO3, année, type de valeur,
+fréquence et drapeau de prévision avant toute publication du vintage.
+
+L'orchestration est décrite avec **Dagster** (`orchestration/definitions.py`) :
+
+- assets `raw_worldbank`, `raw_imf_weo`, `dbt_mart` ;
+- job `daily_pipeline` ;
+- schedule `daily_pipeline_schedule` (06:00 UTC).
+
+```bash
+pip install -r requirements-ingest.txt -r requirements-orchestration.txt
+dagster dev -m orchestration.definitions   # UI locale optionnelle
+python -m pytest tests/test_orchestration.py -q
+```
+
+Le job CI `Orchestration (Dagster)` valide le graphe d'assets ; le job backend
+exécute les tests Pandera et d'ingestion.
+
 ## Tests
 
 ```bash
 python -m pytest              # pipeline, imputation, projection, API
+ruff check .                  # lint minimal (E4, E7, E9, F)
 ```
+
+La CI GitHub Actions (`.github/workflows/ci.yml`) exécute `ruff` et `pytest` sur Python 3.12, puis `npm ci && npm run build` sur Node 22. Les dépendances de développement sont dans `requirements-dev.txt` ; elles ne font pas partie du runtime.
 
 `tests/test_api.py` démarre l'app FastAPI contre un fichier DuckDB temporaire pré-rempli via `TestClient`, en surchargeant la dépendance `get_connection` — aucun appel réseau, aucun entrepôt réel nécessaire. `tests/test_imputation.py` requiert les extensions compilées de scikit-learn ; sur une machine où une politique de contrôle applicatif bloque les DLL natives, ce fichier est celui qui a le plus de chances d'échouer pour des raisons sans rapport avec le code.
 

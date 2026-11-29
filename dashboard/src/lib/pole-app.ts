@@ -2,7 +2,11 @@ import Chart from "chart.js/auto";
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
 import { COLORS, POLE_COLORS, textColor, gridColor, donutOpts, radarOpts } from "./chartTheme";
-import type { DashboardData, IndicatorMeta } from "./types";
+import type {
+  DashboardData,
+  IndicatorMeta,
+  ProjectionPoint,
+} from "./types";
 
 const RADAR_MAX_AXES = 8;
 const MAX_COUNTRIES = 6;
@@ -43,7 +47,11 @@ function latestAvailableYear(): number {
     .flatMap((byIndicator) =>
       Object.values(byIndicator).flat()
     )
-    .filter((point) => point.is_reliable === true)
+    .filter(
+      (point) =>
+        point.is_reliable === true
+        && point.is_plausible !== false
+    )
     .map((point) => point.year);
   return Math.max(2000, ...observed, ...projected);
 }
@@ -206,30 +214,68 @@ function africaAverageSeries(shortName: string, yearFrom: number, yearTo: number
     .map((year) => ({ year, value: byYear[year].reduce((a, b) => a + b, 0) / byYear[year].length }));
 }
 
-function africaAverageProjection(shortName: string, yearTo: number) {
+function projectionsFor(
+  shortName: string,
+  iso3?: string
+): ProjectionPoint[] {
+  if (iso3) {
+    return DATA.projections[iso3]?.[shortName] || [];
+  }
+  return Object.values(DATA.projections).flatMap(
+    (byIndicator) => byIndicator[shortName] || []
+  );
+}
+
+function reliableProjections(
+  shortName: string,
+  iso3?: string
+): ProjectionPoint[] {
+  // is_plausible is optional for projections.json generated before
+  // CS-01c; `!== false` keeps those rows visible until regeneration.
+  return projectionsFor(shortName, iso3).filter(
+    (p) => p.is_reliable === true && p.is_plausible !== false
+  );
+}
+
+function africaAverageProjection(
+  shortName: string,
+  yearTo: number
+) {
   const byYear: Record<number, number[]> = {};
-  Object.values(DATA.projections).forEach((byIndicator) => {
-    (byIndicator[shortName] || []).forEach((p) => {
-      if (p.year > yearTo || p.is_reliable !== true) return;
-      (byYear[p.year] ||= []).push(p.value);
-    });
+  reliableProjections(shortName).forEach((p) => {
+    if (p.year > yearTo) return;
+    (byYear[p.year] ||= []).push(p.value);
   });
   return Object.keys(byYear)
     .map(Number)
     .sort((a, b) => a - b)
-    .map((year) => ({ year, value: byYear[year].reduce((a, b) => a + b, 0) / byYear[year].length }));
+    .map((year) => ({
+      year,
+      value:
+        byYear[year].reduce((a, b) => a + b, 0)
+        / byYear[year].length,
+    }));
 }
 
 function renderTrendChart(sel: ReturnType<typeof currentSelection>) {
-  const indMeta = poleIndicators().find((i) => i.short_name === sel.shortName);
+  const indMeta = poleIndicators().find(
+    (i) => i.short_name === sel.shortName
+  );
   const titleEl = document.getElementById("trend-chart-title");
   if (titleEl) titleEl.textContent = indMeta?.name || "";
 
   const datasets: any[] = [];
+  let projectionLineDrawn = false;
+  let reliableProjectionExists = false;
 
   if (sel.countries.length === 0) {
     const color = COLORS[0];
-    const series = africaAverageSeries(sel.shortName, sel.yearFrom, sel.yearTo, sel.showImputed);
+    const series = africaAverageSeries(
+      sel.shortName,
+      sel.yearFrom,
+      sel.yearTo,
+      sel.showImputed
+    );
     datasets.push({
       label: "Moyenne Afrique",
       data: series.map((t) => ({ x: t.year, y: t.value })),
@@ -239,20 +285,31 @@ function renderTrendChart(sel: ReturnType<typeof currentSelection>) {
       tension: 0.3,
       fill: true,
     });
-    if (sel.showProjected && series.length) {
-      const proj = africaAverageProjection(sel.shortName, sel.yearTo);
-      if (proj.length) {
-        const lastReal = series[series.length - 1];
-        datasets.push({
-          label: "Moyenne Afrique (projeté)",
-          data: [{ x: lastReal.year, y: lastReal.value }, ...proj.map((p) => ({ x: p.year, y: p.value }))],
-          borderColor: color,
-          borderDash: [6, 4],
-          pointRadius: 2,
-          backgroundColor: "transparent",
-          tension: 0.3,
-          fill: false,
-        });
+    if (sel.showProjected) {
+      const reliable = reliableProjections(sel.shortName);
+      reliableProjectionExists = reliable.length > 0;
+      if (series.length) {
+        const proj = africaAverageProjection(
+          sel.shortName,
+          sel.yearTo
+        );
+        if (proj.length) {
+          const lastReal = series[series.length - 1];
+          datasets.push({
+            label: "Moyenne Afrique (projeté)",
+            data: [
+              { x: lastReal.year, y: lastReal.value },
+              ...proj.map((p) => ({ x: p.year, y: p.value })),
+            ],
+            borderColor: color,
+            borderDash: [6, 4],
+            pointRadius: 2,
+            backgroundColor: "transparent",
+            tension: 0.3,
+            fill: false,
+          });
+          projectionLineDrawn = true;
+        }
       }
     }
   }
@@ -260,8 +317,16 @@ function renderTrendChart(sel: ReturnType<typeof currentSelection>) {
   sel.countries.forEach((iso3, i) => {
     const color = COLORS[i % COLORS.length];
     const name = DATA.profiles[iso3]?.name || iso3;
-    let trend = (DATA.profiles[iso3]?.trends?.[sel.shortName] || []).filter((t) => t.year >= sel.yearFrom && t.year <= sel.yearTo);
-    if (!sel.showImputed) trend = trend.filter((t) => !t.is_imputed);
+    let trend = (
+      DATA.profiles[iso3]?.trends?.[sel.shortName] || []
+    ).filter(
+      (t) =>
+        t.year >= sel.yearFrom
+        && t.year <= sel.yearTo
+    );
+    if (!sel.showImputed) {
+      trend = trend.filter((t) => !t.is_imputed);
+    }
 
     datasets.push({
       label: name,
@@ -274,19 +339,26 @@ function renderTrendChart(sel: ReturnType<typeof currentSelection>) {
       fill: false,
     });
 
-    if (sel.showProjected && trend.length) {
-      const proj = (
-        DATA.projections[iso3]?.[sel.shortName] || []
-      ).filter(
-        (p) =>
-          p.year <= sel.yearTo
-          && p.is_reliable === true
+    if (sel.showProjected) {
+      const reliable = reliableProjections(
+        sel.shortName,
+        iso3
       );
-      if (proj.length) {
+      if (reliable.length) reliableProjectionExists = true;
+      const proj = reliable.filter(
+        (p) => p.year <= sel.yearTo
+      );
+      if (proj.length && trend.length) {
         const lastReal = trend[trend.length - 1];
         datasets.push({
           label: `${name} (projeté)`,
-          data: [{ x: lastReal.year, y: lastReal.value }, ...proj.map((p) => ({ x: p.year, y: p.value }))],
+          data: [
+            { x: lastReal.year, y: lastReal.value },
+            ...proj.map((p) => ({
+              x: p.year,
+              y: p.value,
+            })),
+          ],
           borderColor: color,
           borderDash: [6, 4],
           pointRadius: 2,
@@ -294,9 +366,27 @@ function renderTrendChart(sel: ReturnType<typeof currentSelection>) {
           tension: 0.3,
           fill: false,
         });
+        projectionLineDrawn = true;
       }
     }
   });
+
+  const unavailableEl = document.getElementById(
+    "projection-unavailable"
+  );
+  if (unavailableEl) {
+    const showUnavailable =
+      sel.showProjected && !projectionLineDrawn;
+    unavailableEl.classList.toggle(
+      "hidden",
+      !showUnavailable
+    );
+    if (showUnavailable) {
+      unavailableEl.textContent = reliableProjectionExists
+        ? "Aucune projection fiable dans la période sélectionnée — élargissez la période pour l’afficher."
+        : "Aucune projection fiable disponible pour cet indicateur (série trop courte, obsolète ou non validée par le backtest).";
+    }
+  }
 
   CHARTS.trend?.destroy();
   const ctx = (document.getElementById("chart-trend") as HTMLCanvasElement).getContext("2d")!;

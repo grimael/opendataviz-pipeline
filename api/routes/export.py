@@ -24,6 +24,78 @@ _MEDIA_TYPES = {
 }
 
 
+@router.get("/export/bundle")
+@limiter.limit("10/minute")
+def export_bundle(
+    request: Request,
+    indicators: str = Query(..., description="Comma-separated indicator codes"),
+    format: str = Query("csv", pattern="^(csv|xlsx|parquet)$"),
+    scope: str = Query("all", pattern="^(all|observed)$"),
+    conn: duckdb.DuckDBPyConnection = Depends(get_connection),
+):
+    """Download several indicators in one long-format file."""
+    requested = [part.strip() for part in indicators.split(",") if part.strip()]
+    if not requested:
+        raise HTTPException(status_code=400, detail="At least one indicator is required")
+    if len(requested) > 60:
+        raise HTTPException(status_code=400, detail="At most 60 indicators per export")
+
+    codes: list[str] = []
+    for requested_code in requested:
+        code = resolve_indicator_code(conn, requested_code)
+        if code not in codes:
+            codes.append(code)
+
+    placeholders = ", ".join("?" for _ in codes)
+    query = f"""
+        SELECT dc.iso3_code, dc.country_name, dd.year, di.indicator_code,
+               di.indicator_name, f.value, f.is_imputed, f.imputation_method
+        FROM fact_indicators f
+        JOIN dim_country dc ON f.country_key = dc.country_key
+        JOIN dim_indicator di ON f.indicator_key = di.indicator_key
+        JOIN dim_date dd ON f.date_key = dd.date_key
+        WHERE di.indicator_code IN ({placeholders})
+    """
+    params: list[object] = list(codes)
+    if scope == "observed":
+        query += " AND NOT f.is_imputed"
+    query += " ORDER BY di.indicator_code, dc.country_name, dd.year"
+
+    rows = conn.execute(query, params).fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail="No data for the requested indicators")
+
+    columns = [
+        "iso3",
+        "country",
+        "year",
+        "indicator_code",
+        "indicator_name",
+        "value",
+        "is_imputed",
+        "imputation_method",
+    ]
+    media_type = _MEDIA_TYPES[format]
+    filename = f"opendataviz_bundle_{len(codes)}_indicators_{scope}.{format}"
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+
+    if format == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(columns)
+        writer.writerows(rows)
+        return StreamingResponse(iter([buf.getvalue()]), media_type=media_type, headers=headers)
+
+    df = pd.DataFrame(rows, columns=columns)
+    buf = io.BytesIO()
+    if format == "xlsx":
+        df.to_excel(buf, index=False, sheet_name="bundle")
+    else:
+        df.to_parquet(buf, index=False)
+    buf.seek(0)
+    return StreamingResponse(iter([buf.getvalue()]), media_type=media_type, headers=headers)
+
+
 @router.get("/export/{indicator_code}")
 @limiter.limit("20/minute")
 def export_indicator(

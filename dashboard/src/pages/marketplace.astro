@@ -1,0 +1,176 @@
+---
+import Layout from "../layouts/Layout.astro";
+import { API_BASE_URL } from "../lib/config";
+---
+
+<Layout
+  title="OpenDataViz — API Marketplace"
+  description="API africaine : digital twin pays, projections fiables, copilote ancré. Tarifs et accès."
+  active="marketplace"
+  eyebrow="API Marketplace"
+  pageTitle="Construisez avec les données africaines"
+>
+  <section class="relative overflow-hidden rounded-3xl border border-border bg-surface p-6 sm:p-9">
+    <div class="absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan/10 blur-3xl"></div>
+    <div class="relative flex flex-col lg:flex-row lg:items-end gap-6 justify-between">
+      <div class="max-w-2xl">
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-gold/15 text-gold">Bêta publique</span>
+          <span id="marketplace-version" class="text-[10px] font-semibold text-muted">v1</span>
+        </div>
+        <h2 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mt-3">
+          Une API, 54 pays, des données prêtes pour vos produits.
+        </h2>
+        <p class="text-sm text-muted mt-2 leading-relaxed">
+          Digital twin par pays, séries historiques, projections backtestées et copilote
+          ancré sur l'entrepôt. Sans scraping, sans conjecture : chaque réponse est
+          traçable jusqu'à sa source.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2.5">
+        <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl bg-brand text-white px-4 py-2.5 text-sm font-semibold hover:bg-brand-light transition-colors">
+          Documentation OpenAPI →
+        </a>
+        <a href="https://github.com/grimael/opendataviz-pipeline" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl border border-border bg-surface-2 px-4 py-2.5 text-sm font-semibold hover:bg-border/60 transition-colors">
+          Code source
+        </a>
+      </div>
+    </div>
+    <div class="relative grid grid-cols-2 sm:grid-cols-4 gap-3 mt-7">
+      <div class="rounded-2xl bg-surface-2 p-3.5">
+        <div id="marketplace-countries" class="font-display text-xl font-extrabold tabular-nums">54</div>
+        <div class="text-[11px] text-muted mt-0.5">pays couverts</div>
+      </div>
+      <div class="rounded-2xl bg-surface-2 p-3.5">
+        <div id="marketplace-indicators" class="font-display text-xl font-extrabold tabular-nums">60</div>
+        <div class="text-[11px] text-muted mt-0.5">indicateurs</div>
+      </div>
+      <div class="rounded-2xl bg-surface-2 p-3.5">
+        <div class="font-display text-xl font-extrabold">2</div>
+        <div class="text-[11px] text-muted mt-0.5">sources officielles</div>
+      </div>
+      <div class="rounded-2xl bg-surface-2 p-3.5">
+        <div class="flex items-center gap-2">
+          <span id="marketplace-api-dot" class="w-2 h-2 rounded-full bg-muted"></span>
+          <span id="marketplace-api-status" class="font-display text-sm font-extrabold">Vérification…</span>
+        </div>
+        <div class="text-[11px] text-muted mt-0.5">état de l'API</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="rounded-2xl border border-border bg-surface p-5 flex flex-col">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wide text-muted">Explorer</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-2 text-muted">Gratuit</span>
+      </div>
+      <div class="font-display text-2xl font-extrabold mt-3">0 €</div>
+      <p class="text-[11px] text-muted mt-1">Pour prototypes, notebooks et vérifications.</p>
+      <ul class="text-sm space-y-1.5 mt-4 text-ink/90 flex-1">
+        <li>· 1 000 requêtes / jour</li>
+        <li>· Endpoints en lecture seule</li>
+        <li>· Copilote déterministe</li>
+        <li>· Attribution requise</li>
+      </ul>
+      <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener" class="mt-5 text-center rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm font-semibold hover:bg-border/60 transition-colors">Commencer</a>
+    </div>
+    <div class="rounded-2xl border-2 border-cyan/50 bg-surface p-5 flex flex-col relative">
+      <span class="absolute -top-2.5 left-5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand text-white">Recommandé</span>
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wide text-muted">Pro</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan/10 text-cyan-deep">Sur demande</span>
+      </div>
+      <div class="font-display text-2xl font-extrabold mt-3">Clé API</div>
+      <p class="text-[11px] text-muted mt-1">Pour produits et dashboards en production.</p>
+      <ul class="text-sm space-y-1.5 mt-4 text-ink/90 flex-1">
+        <li>· 50 000 requêtes / jour</li>
+        <li>· Clé dédiée &amp; quotas</li>
+        <li>· Accès aux exports</li>
+        <li>· Support prioritaire</li>
+      </ul>
+      <a href="mailto:contact@opendataviz.africa?subject=Acc%C3%A8s%20API%20Pro" class="mt-5 text-center rounded-xl bg-brand text-white px-3 py-2 text-sm font-semibold hover:bg-brand-light transition-colors">Demander une clé</a>
+    </div>
+    <div class="rounded-2xl border border-border bg-surface p-5 flex flex-col">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wide text-muted">Enterprise</span>
+        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-2 text-muted">Sur mesure</span>
+      </div>
+      <div class="font-display text-2xl font-extrabold mt-3">Partenariat</div>
+      <p class="text-[11px] text-muted mt-1">Institutions, médias, recherche, intégrations.</p>
+      <ul class="text-sm space-y-1.5 mt-4 text-ink/90 flex-1">
+        <li>· Quotas personnalisés</li>
+        <li>· Données &amp; modèles dédiés</li>
+        <li>· SLA et accompagnement</li>
+        <li>· Co-branding possible</li>
+      </ul>
+      <a href="mailto:contact@opendataviz.africa?subject=Partenariat%20API" class="mt-5 text-center rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm font-semibold hover:bg-border/60 transition-colors">Nous contacter</a>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-border bg-surface overflow-hidden">
+    <div class="p-5 pb-3 flex items-center justify-between">
+      <div>
+        <h3 class="font-display text-base font-extrabold">Catalogue d'endpoints</h3>
+        <p class="text-[11px] text-muted mt-0.5">Contrat versionné, JSON, réponses typées.</p>
+      </div>
+      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-2 text-muted">v1</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-surface-2">
+          <tr class="text-left text-muted text-[11px] font-bold uppercase tracking-wide">
+            <th class="py-2.5 px-3">Méthode</th>
+            <th class="py-2.5 px-3">Chemin</th>
+            <th class="py-2.5 px-3">Description</th>
+            <th class="py-2.5 px-3 text-right">Palier</th>
+          </tr>
+        </thead>
+        <tbody id="marketplace-endpoints">
+          <tr class="border-t border-border"><td class="py-2.5 px-3"><span class="font-mono text-[11px] font-bold text-health">GET</span></td><td class="py-2.5 px-3 font-mono text-[12px]">/v1/countries/KEN/intelligence</td><td class="py-2.5 px-3 text-muted">Digital twin : scores, couverture, rangs, projections.</td><td class="py-2.5 px-3 text-right text-muted">Free</td></tr>
+          <tr class="border-t border-border"><td class="py-2.5 px-3"><span class="font-mono text-[11px] font-bold text-economy">POST</span></td><td class="py-2.5 px-3 font-mono text-[12px]">/v1/copilot/ask</td><td class="py-2.5 px-3 text-muted">Copilote ancré, citations et outils.</td><td class="py-2.5 px-3 text-right text-muted">Free</td></tr>
+          <tr class="border-t border-border"><td class="py-2.5 px-3"><span class="font-mono text-[11px] font-bold text-health">GET</span></td><td class="py-2.5 px-3 font-mono text-[12px]">/indicators</td><td class="py-2.5 px-3 text-muted">Catalogue des indicateurs par pôle.</td><td class="py-2.5 px-3 text-right text-muted">Free</td></tr>
+          <tr class="border-t border-border"><td class="py-2.5 px-3"><span class="font-mono text-[11px] font-bold text-health">GET</span></td><td class="py-2.5 px-3 font-mono text-[12px]">/projections/NGDP_RPCH</td><td class="py-2.5 px-3 text-muted">Projections backtestées, filtre de fiabilité.</td><td class="py-2.5 px-3 text-right text-muted">Free</td></tr>
+          <tr class="border-t border-border"><td class="py-2.5 px-3"><span class="font-mono text-[11px] font-bold text-health">GET</span></td><td class="py-2.5 px-3 font-mono text-[12px]">/v1/meta</td><td class="py-2.5 px-3 text-muted">Métadonnées publiques et couverture.</td><td class="py-2.5 px-3 text-right text-muted">Free</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="rounded-2xl border border-border bg-surface p-5">
+      <h3 class="font-display text-sm font-extrabold">Digital twin en une requête</h3>
+      <pre class="mt-3 rounded-xl bg-[#0B1220] text-cyan-soft text-[11.5px] leading-relaxed p-4 overflow-x-auto"><code>curl "$API_BASE_URL/v1/countries/KEN/intelligence"</code></pre>
+      <p class="text-[11px] text-muted mt-2">Scores, couverture, valeurs clés, rangs, projections fiables.</p>
+    </div>
+    <div class="rounded-2xl border border-border bg-surface p-5">
+      <h3 class="font-display text-sm font-extrabold">Copilote avec citations</h3>
+      <pre class="mt-3 rounded-xl bg-[#0B1220] text-cyan-soft text-[11.5px] leading-relaxed p-4 overflow-x-auto"><code>curl -X POST "$API_BASE_URL/v1/copilot/ask" \
+  -H "Content-Type: application/json" \
+  -d '&#123;"question":"Compare le Kenya et le Nigeria"&#125;'</code></pre>
+      <p class="text-[11px] text-muted mt-2">Réponse, citations, outils et intention — sans clé LLM.</p>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="rounded-2xl bg-surface border border-border p-4">
+      <div class="font-mono text-[10px] text-brand font-bold">01</div>
+      <div class="text-sm font-bold mt-1">Testez sans compte</div>
+      <p class="text-[11px] text-muted mt-1">Swagger et endpoints publics, sans clé.</p>
+    </div>
+    <div class="rounded-2xl bg-surface border border-border p-4">
+      <div class="font-mono text-[10px] text-brand font-bold">02</div>
+      <div class="text-sm font-bold mt-1">Demandez une clé</div>
+      <p class="text-[11px] text-muted mt-1">Palier Pro pour les quotas de production.</p>
+    </div>
+    <div class="rounded-2xl bg-surface border border-border p-4">
+      <div class="font-mono text-[10px] text-brand font-bold">03</div>
+      <div class="text-sm font-bold mt-1">Intégrez</div>
+      <p class="text-[11px] text-muted mt-1">JSON stable, versionné, documenté.</p>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  import "../lib/marketplace-app";
+</script>

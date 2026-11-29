@@ -1,0 +1,26 @@
+with combined as (
+
+    select *, 1 as source_priority
+    from {{ ref('stg_worldbank__observations') }}
+
+    union all
+
+    select *, 2 as source_priority
+    from {{ ref('stg_imf__weo_observations') }}
+
+),
+
+deduplicated as (
+
+    select
+        *,
+        source || '|' || observation_key as source_observation_key
+    from combined
+    qualify row_number() over (
+        partition by country_iso3, indicator_code, year, source
+        order by vintage desc
+    ) = 1
+
+)
+
+select * from deduplicated

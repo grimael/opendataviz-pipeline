@@ -1,116 +1,635 @@
+import Chart from "chart.js/auto";
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
-import type { DashboardData, IndicatorMeta } from "./types";
+import { lineOpts, POLE_COLORS } from "./chartTheme";
+import type { DashboardData, Pole, TrendPoint } from "./types";
+
+/* ------------------------------------------------------------------ *
+ * Data library (/data/): multi-indicator selection, catalogue
+ * filtering, grouped exports through /export/bundle and — when exactly
+ * one indicator is selected — a single fiche plus its Africa-average
+ * mini chart. No preview table is rendered anywhere on this page.
+ * ------------------------------------------------------------------ */
+
+interface CatalogueEntry {
+  code: string;
+  short_name: string;
+  name: string;
+  unit: string;
+  pole: Pole;
+  poleLabel: string;
+  countries: number;
+  firstYear: number | null;
+  lastYear: number | null;
+  observed: number;
+  imputed: number;
+}
+
+type ExportScope = "all" | "observed";
 
 declare global {
   interface Window {
-    __INDICATORS_BY_POLE__: Record<string, IndicatorMeta[]>;
+    __CATALOGUE__: CatalogueEntry[];
     __API_BASE_URL__: string;
-    __EXPORT_FORMATS__: { id: string; label: string; hint: string }[];
   }
 }
 
-const INDICATORS_BY_POLE = window.__INDICATORS_BY_POLE__;
-const API_BASE_URL = window.__API_BASE_URL__;
-const FORMATS = window.__EXPORT_FORMATS__;
+const CATALOGUE = window.__CATALOGUE__ ?? [];
+const API_BASE_URL = window.__API_BASE_URL__ ?? "/api";
+const API_ROOT = API_BASE_URL.replace(/\/+$/, "");
 
-let DATA: DashboardData;
+const POLE_BADGE: Record<string, string> = {
+  Economy: "bg-economy-soft text-economy",
+  Health: "bg-health-soft text-health",
+  Education: "bg-education-soft text-education",
+  Infrastructure: "bg-infrastructure-soft text-infrastructure",
+};
+const BADGE_BASE =
+  "inline-flex items-center rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] ";
+const META_CHIP =
+  "inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-2.5 py-1 text-[10.5px] font-semibold text-muted";
 
-async function main() {
-  DATA = await loadDashboardData();
+const fmtInt = new Intl.NumberFormat("fr-FR");
+const formatCount = (value: number) => fmtInt.format(value);
 
-  const poleSelect = document.getElementById("data-pole") as HTMLSelectElement;
-  const indicatorSelect = document.getElementById("data-indicator") as HTMLSelectElement;
+const normalize = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
-  const requestedPole = new URLSearchParams(location.search).get("pole");
-  if (requestedPole && INDICATORS_BY_POLE[requestedPole]) {
-    poleSelect.value = requestedPole;
-  }
-
-  populateIndicatorOptions(poleSelect.value);
-  poleSelect.addEventListener("change", () => {
-    populateIndicatorOptions(poleSelect.value);
-    render();
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (char) => {
+    const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    return entities[char] ?? char;
   });
-  indicatorSelect.addEventListener("change", render);
 
-  renderDownloadButtons();
-  render();
+/* ------------------------------------------------------------------ *
+ * State
+ * ------------------------------------------------------------------ */
+
+const selected = new Set<string>();
+const cardByShortName = new Map<string, HTMLButtonElement>();
+
+let scope: ExportScope = "all";
+let chart: Chart | null = null;
+let chartRequest = 0;
+let dataPromise: Promise<DashboardData> | null = null;
+
+/* ------------------------------------------------------------------ *
+ * Boot
+ * ------------------------------------------------------------------ */
+
+function main(): void {
+  collectCards();
+  bindSearchAndFilters();
+  bindSelectionToolbar();
+  bindCatalogueSelection();
+  bindScopeTabs();
+  bindBundleExport();
+  bindCatalogueExport();
+  bindMultiList();
+
+  restoreFromUrl();
+  updateScopeUI();
+  applyFilters();
+  renderSelection();
+
+  document.getElementById("indicator-detail")?.setAttribute("aria-busy", "false");
 }
 
-function populateIndicatorOptions(pole: string) {
-  const indicatorSelect = document.getElementById("data-indicator") as HTMLSelectElement;
-  const list = INDICATORS_BY_POLE[pole] || [];
-  indicatorSelect.innerHTML = list.map((ind) => `<option value="${ind.short_name}">${ind.name}</option>`).join("");
+function collectCards(): void {
+  document.querySelectorAll<HTMLButtonElement>("#catalogue-grid [data-indicator]").forEach((card) => {
+    const shortName = card.dataset.indicator;
+    if (shortName) cardByShortName.set(shortName, card);
+  });
 }
 
-function currentIndicator(): IndicatorMeta | undefined {
-  const pole = (document.getElementById("data-pole") as HTMLSelectElement).value;
-  const shortName = (document.getElementById("data-indicator") as HTMLSelectElement).value;
-  return (INDICATORS_BY_POLE[pole] || []).find((i) => i.short_name === shortName);
+/* ------------------------------------------------------------------ *
+ * Filtering
+ * ------------------------------------------------------------------ */
+
+function bindSearchAndFilters(): void {
+  const search = document.getElementById("catalogue-search") as HTMLInputElement | null;
+  search?.addEventListener("input", applyFilters);
+
+  document.querySelectorAll<HTMLButtonElement>(".pole-filter").forEach((button) => {
+    button.addEventListener("click", () => setPoleFilter(button.dataset.poleFilter ?? "all"));
+  });
 }
 
-function render() {
-  const ind = currentIndicator();
-  if (!ind) return;
-  renderPreview(ind);
-  renderDownloadButtons();
+function activePole(): string {
+  return document.querySelector<HTMLButtonElement>('.pole-filter[data-active="true"]')?.dataset.poleFilter ?? "all";
 }
 
-function renderPreview(ind: IndicatorMeta) {
-  const rows: { country: string; year: number; value: number | null; is_imputed: boolean }[] = [];
-  Object.values(DATA.profiles).forEach((p) => {
-    (p.trends?.[ind.short_name] || []).forEach((t) => {
-      rows.push({ country: p.name, year: t.year, value: t.value, is_imputed: t.is_imputed });
+function setPoleActive(pole: string): void {
+  document.querySelectorAll<HTMLButtonElement>(".pole-filter").forEach((button) => {
+    button.dataset.active = String((button.dataset.poleFilter ?? "all") === pole);
+  });
+}
+
+function setPoleFilter(pole: string): void {
+  setPoleActive(pole);
+  applyFilters();
+  syncUrl();
+}
+
+function applyFilters(): void {
+  const search = document.getElementById("catalogue-search") as HTMLInputElement | null;
+  const query = normalize(search?.value ?? "");
+  const pole = activePole();
+
+  let visible = 0;
+  cardByShortName.forEach((card) => {
+    const matchesPole = pole === "all" || card.dataset.pole === pole;
+    const matchesQuery = !query || (card.dataset.search ?? "").includes(query);
+    const show = matchesPole && matchesQuery;
+    card.style.display = show ? "" : "none";
+    if (show) visible += 1;
+  });
+
+  setText("catalogue-count", formatCount(visible));
+  setText("catalogue-visible", formatCount(visible));
+
+  document.getElementById("catalogue-empty")?.classList.toggle("hidden", visible !== 0);
+
+  const selectAll = document.getElementById("select-all") as HTMLButtonElement | null;
+  if (selectAll) selectAll.disabled = visible === 0;
+  const emptySelectAll = document.getElementById("empty-select-all") as HTMLButtonElement | null;
+  if (emptySelectAll) emptySelectAll.disabled = visible === 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * Selection
+ * ------------------------------------------------------------------ */
+
+function bindCatalogueSelection(): void {
+  document.getElementById("catalogue-grid")?.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement | null;
+    const card = target?.closest<HTMLButtonElement>("[data-indicator]");
+    if (!card) return;
+    const shortName = card.dataset.indicator;
+    if (!shortName) return;
+    toggleSelection(shortName);
+  });
+}
+
+function bindSelectionToolbar(): void {
+  document.getElementById("select-all")?.addEventListener("click", selectVisible);
+  document.getElementById("empty-select-all")?.addEventListener("click", selectVisible);
+  document.getElementById("clear-selection")?.addEventListener("click", clearSelection);
+}
+
+function bindMultiList(): void {
+  document.getElementById("multi-list")?.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement | null;
+    const button = target?.closest<HTMLButtonElement>("[data-remove]");
+    if (!button) return;
+    const shortName = button.dataset.remove;
+    if (!shortName) return;
+    selected.delete(shortName);
+    syncCard(shortName);
+    renderSelection();
+    syncUrl();
+  });
+}
+
+function toggleSelection(shortName: string): void {
+  if (selected.has(shortName)) selected.delete(shortName);
+  else selected.add(shortName);
+  syncCard(shortName);
+  renderSelection();
+  syncUrl();
+}
+
+function selectVisible(): void {
+  cardByShortName.forEach((card, shortName) => {
+    if (card.style.display === "none") return;
+    selected.add(shortName);
+  });
+  syncAllCards();
+  renderSelection();
+  syncUrl();
+}
+
+function clearSelection(): void {
+  if (!selected.size) return;
+  selected.clear();
+  syncAllCards();
+  renderSelection();
+  syncUrl();
+}
+
+function orderedSelection(): CatalogueEntry[] {
+  return CATALOGUE.filter((entry) => selected.has(entry.short_name));
+}
+
+function syncCard(shortName: string): void {
+  const card = cardByShortName.get(shortName);
+  if (!card) return;
+  const active = selected.has(shortName);
+  card.dataset.selected = String(active);
+  card.setAttribute("aria-pressed", String(active));
+}
+
+function syncAllCards(): void {
+  cardByShortName.forEach((_card, shortName) => syncCard(shortName));
+}
+
+/* ------------------------------------------------------------------ *
+ * Global rendering
+ * ------------------------------------------------------------------ */
+
+function renderSelection(): void {
+  const entries = orderedSelection();
+
+  setText("selection-count", formatCount(entries.length));
+
+  const clear = document.getElementById("clear-selection") as HTMLButtonElement | null;
+  if (clear) clear.disabled = entries.length === 0;
+
+  document.querySelectorAll<HTMLAnchorElement>("[data-bundle-format]").forEach((link) => {
+    const disabled = entries.length === 0;
+    link.setAttribute("aria-disabled", String(disabled));
+    link.tabIndex = disabled ? -1 : 0;
+    if (disabled) {
+      link.setAttribute("href", "#");
+      return;
+    }
+    const format = link.dataset.bundleFormat ?? "csv";
+    link.setAttribute("href", buildBundleUrl(entries, format, scope));
+  });
+
+  renderBundleApi(entries);
+  renderDetail(entries);
+}
+
+function bindScopeTabs(): void {
+  document.querySelectorAll<HTMLButtonElement>("[data-scope]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const next = button.dataset.scope;
+      if (next !== "observed" && next !== "all") return;
+      if (next === scope) return;
+      scope = next;
+      updateScopeUI();
+      renderSelection();
     });
   });
-  rows.sort((a, b) => a.country.localeCompare(b.country) || a.year - b.year);
-
-  const observed = rows.filter((r) => !r.is_imputed).length;
-  const imputed = rows.filter((r) => r.is_imputed).length;
-  const summary = document.getElementById("preview-summary")!;
-  summary.innerHTML = `
-    <span class="px-2.5 py-1 rounded-full bg-surface-2 font-semibold">${rows.length} lignes</span>
-    <span class="px-2.5 py-1 rounded-full bg-economy-soft text-economy font-semibold">${observed} observées</span>
-    <span class="px-2.5 py-1 rounded-full bg-infrastructure-soft text-infrastructure font-semibold">${imputed} imputées</span>
-  `;
-
-  const body = document.getElementById("preview-body")!;
-  // Cap the DOM preview for performance; full data is in the downloads below.
-  const preview = rows.slice(0, 300);
-  body.innerHTML = preview
-    .map(
-      (r) => `<tr class="border-b border-border last:border-0">
-      <td class="py-2 px-3 font-medium">${r.country}</td>
-      <td class="py-2 px-3 tabular-nums">${r.year}</td>
-      <td class="py-2 px-3 text-right tabular-nums">${r.value != null ? formatValue(r.value, ind.short_name) : "—"}</td>
-      <td class="py-2 px-3">${r.is_imputed ? '<span class="text-infrastructure font-semibold">Imputée (ML)</span>' : '<span class="text-muted">Observée</span>'}</td>
-    </tr>`
-    )
-    .join("");
-  if (rows.length > preview.length) {
-    body.innerHTML += `<tr><td colspan="4" class="py-2.5 px-3 text-center text-xs text-muted">… ${rows.length - preview.length} lignes supplémentaires — téléchargez le fichier complet ci-dessous</td></tr>`;
-  }
 }
 
-function renderDownloadButtons() {
-  const ind = currentIndicator();
-  if (!ind) return;
+function updateScopeUI(): void {
+  document.querySelectorAll<HTMLButtonElement>("[data-scope]").forEach((button) => {
+    const active = button.dataset.scope === scope;
+    button.dataset.active = String(active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
 
-  const build = (scope: "observed" | "all") =>
-    FORMATS.map(
-      (f) => `
-      <a
-        href="${API_BASE_URL}/export/${ind.code}?format=${f.id}&scope=${scope}"
-        class="group flex flex-col items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 hover:bg-surface hover:border-brand-light hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 py-3.5 text-center"
-      >
-        <svg width="34" height="34" class="drop-shadow-sm"><use href="#ic-filetype-${f.id}"/></svg>
-        <span class="text-[10.5px] text-muted font-medium leading-tight">${f.hint}</span>
-      </a>`
-    ).join("");
+/* ------------------------------------------------------------------ *
+ * Detail: empty / single fiche + chart / multi summary
+ * ------------------------------------------------------------------ */
 
-  document.getElementById("download-observed")!.innerHTML = build("observed");
-  document.getElementById("download-all")!.innerHTML = build("all");
+function renderDetail(entries: CatalogueEntry[]): void {
+  const empty = document.getElementById("detail-empty");
+  const single = document.getElementById("detail-single");
+  const multi = document.getElementById("detail-multi");
+  if (!empty || !single || !multi) return;
+
+  if (entries.length === 0) {
+    destroyChart();
+    empty.classList.remove("hidden");
+    setFlexibleHidden(single, true);
+    setFlexibleHidden(multi, true);
+    return;
+  }
+
+  empty.classList.add("hidden");
+
+  if (entries.length === 1) {
+    setFlexibleHidden(single, false);
+    setFlexibleHidden(multi, true);
+    renderSingle(entries[0]);
+    return;
+  }
+
+  destroyChart();
+  setFlexibleHidden(single, true);
+  setFlexibleHidden(multi, false);
+  renderMulti(entries);
+}
+
+/** Toggle a `hidden` + `flex` pair without the two display utilities fighting. */
+function setFlexibleHidden(element: HTMLElement, hidden: boolean): void {
+  element.classList.toggle("hidden", hidden);
+  element.classList.toggle("flex", !hidden);
+}
+
+function renderSingle(entry: CatalogueEntry): void {
+  setText("detail-name", entry.name);
+  setText("detail-code", `${entry.code} · ${entry.short_name}`);
+  setText("detail-unit", `unité : ${entry.unit || "—"}`);
+
+  const poleBadge = document.getElementById("detail-pole");
+  if (poleBadge) {
+    poleBadge.textContent = entry.poleLabel;
+    poleBadge.className = BADGE_BASE + (POLE_BADGE[entry.pole] ?? POLE_BADGE.Economy);
+  }
+
+  renderSingleMeta(entry);
+  void renderChart(entry);
+}
+
+function renderSingleMeta(entry: CatalogueEntry): void {
+  const container = document.getElementById("detail-meta");
+  if (!container) return;
+
+  const chips = [
+    `${formatCount(entry.countries)} pays couverts`,
+    `Période ${periodOf(entry)}`,
+    `${formatCount(entry.observed)} observées`,
+    `${formatCount(entry.imputed)} imputées`,
+  ];
+
+  container.innerHTML = chips.map((label) => `<span class="${META_CHIP}">${label}</span>`).join("");
+}
+
+function periodOf(entry: CatalogueEntry): string {
+  if (entry.firstYear == null || entry.lastYear == null) return "—";
+  return `${entry.firstYear}–${entry.lastYear}`;
+}
+
+function renderMulti(entries: CatalogueEntry[]): void {
+  setText("multi-count", formatCount(entries.length));
+
+  const starts = entries.map((entry) => entry.firstYear).filter((year): year is number => year != null);
+  const ends = entries.map((entry) => entry.lastYear).filter((year): year is number => year != null);
+  const period = starts.length && ends.length ? `${Math.min(...starts)}–${Math.max(...ends)}` : "—";
+  const poles = new Set(entries.map((entry) => entry.poleLabel)).size;
+
+  const meta = document.getElementById("multi-meta");
+  if (meta) {
+    const chips = [
+      `${formatCount(entries.length)} indicateurs`,
+      `Période ${period}`,
+      `${formatCount(poles)} pôle${poles > 1 ? "s" : ""}`,
+      "Export groupé prêt",
+    ];
+    meta.innerHTML = chips.map((label) => `<span class="${META_CHIP}">${label}</span>`).join("");
+  }
+
+  const list = document.getElementById("multi-list");
+  if (!list) return;
+
+  list.innerHTML = entries
+    .map((entry) => {
+      const badge = POLE_BADGE[entry.pole] ?? POLE_BADGE.Economy;
+      return `<li class="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface-2/40 p-3 sm:flex-row sm:items-center sm:justify-between">
+        <span class="flex min-w-0 items-start gap-2.5">
+          <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-brand text-white">
+            <svg width="12" height="12"><use href="#ic-check"/></svg>
+          </span>
+          <span class="min-w-0">
+            <span class="block break-words font-display text-[12.5px] font-semibold leading-snug text-ink">${escapeHtml(entry.name)}</span>
+            <span class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-muted">
+              <span class="break-all">${escapeHtml(entry.code)}</span>
+              <span class="text-border">·</span>
+              <span>${periodOf(entry)}</span>
+              <span class="text-border">·</span>
+              <span>${formatCount(entry.countries)} pays</span>
+            </span>
+          </span>
+        </span>
+        <span class="flex shrink-0 items-center gap-2 sm:pl-3">
+          <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] ${badge}">${escapeHtml(entry.poleLabel)}</span>
+          <button
+            type="button"
+            data-remove="${escapeHtml(entry.short_name)}"
+            aria-label="Retirer ${escapeHtml(entry.name)} de la sélection"
+            title="Retirer de la sélection"
+            class="flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-surface text-muted transition-colors hover:border-error/50 hover:text-error"
+          >
+            <svg width="12" height="12"><use href="#ic-close"/></svg>
+          </button>
+        </span>
+      </li>`;
+    })
+    .join("");
+}
+
+/* ------------------------------------------------------------------ *
+ * Grouped export (API /export/bundle)
+ * ------------------------------------------------------------------ */
+
+const encodeIndicatorCode = (code: string) => encodeURIComponent(code).replace(/%2E/gi, ".");
+
+function buildBundleUrl(entries: CatalogueEntry[], format: string, exportScope: ExportScope): string {
+  const indicators = entries.map((entry) => encodeIndicatorCode(entry.code)).join(",");
+  return `${API_ROOT}/export/bundle?indicators=${indicators}&format=${format}&scope=${exportScope}`;
+}
+
+function renderBundleApi(entries: CatalogueEntry[]): void {
+  const block = document.getElementById("bundle-api");
+  if (!block) return;
+  block.classList.toggle("hidden", entries.length === 0);
+  if (entries.length) setText("bundle-api-url", buildBundleUrl(entries, "csv", scope));
+}
+
+function bindBundleExport(): void {
+  document.querySelectorAll<HTMLAnchorElement>("[data-bundle-format]").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      if (link.getAttribute("aria-disabled") === "true") event.preventDefault();
+    });
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * Africa average mini chart (single selection only)
+ * ------------------------------------------------------------------ */
+
+function ensureData(): Promise<DashboardData> {
+  if (!dataPromise) dataPromise = loadDashboardData();
+  return dataPromise;
+}
+
+function destroyChart(): void {
+  chartRequest += 1;
+  chart?.destroy();
+  chart = null;
+}
+
+async function renderChart(entry: CatalogueEntry): Promise<void> {
+  const token = ++chartRequest;
+  setText("chart-note", "Chargement de la moyenne Afrique…");
+
+  let data: DashboardData;
+  try {
+    data = await ensureData();
+  } catch (error) {
+    console.error("Impossible de charger les séries locales", error);
+    if (token === chartRequest) setText("chart-note", "Impossible de charger les séries locales pour cet indicateur.");
+    return;
+  }
+
+  if (token !== chartRequest) return;
+  if (selected.size !== 1 || !selected.has(entry.short_name)) return;
+
+  const byYear = new Map<number, { sum: number; count: number }>();
+  for (const profile of Object.values(data.profiles)) {
+    const points: TrendPoint[] = profile.trends?.[entry.short_name] ?? [];
+    for (const point of points) {
+      if (point.value == null) continue;
+      const bucket = byYear.get(point.year) ?? { sum: 0, count: 0 };
+      bucket.sum += point.value;
+      bucket.count += 1;
+      byYear.set(point.year, bucket);
+    }
+  }
+
+  const years = [...byYear.keys()].sort((a, b) => a - b);
+  const averages = years.map((year) => {
+    const bucket = byYear.get(year)!;
+    return bucket.sum / bucket.count;
+  });
+  const valueCount = [...byYear.values()].reduce((total, bucket) => total + bucket.count, 0);
+
+  const canvas = document.getElementById("detail-chart") as HTMLCanvasElement | null;
+  if (!canvas) return;
+
+  const label = years.length
+    ? `Moyenne Afrique de ${entry.name} de ${years[0]} à ${years[years.length - 1]}`
+    : `Aucune donnée disponible pour ${entry.name}`;
+  canvas.setAttribute("aria-label", label);
+
+  if (!years.length) {
+    chart?.destroy();
+    chart = null;
+    setText("chart-note", "Aucune valeur exploitable pour cet indicateur dans la série locale.");
+    return;
+  }
+
+  const color = POLE_COLORS[entry.pole] ?? "#22d3ee";
+  const options: any = lineOpts();
+  options.plugins.legend = { display: false };
+  options.plugins.tooltip = {
+    ...(options.plugins.tooltip ?? {}),
+    callbacks: {
+      label: (context: any) => `${formatValue(Number(context.parsed.y), entry.short_name)} ${entry.unit || ""}`.trim(),
+    },
+  };
+
+  chart?.destroy();
+  chart = new Chart(canvas.getContext("2d")!, {
+    type: "line",
+    data: {
+      labels: years.map(String),
+      datasets: [
+        {
+          label: "Moyenne Afrique",
+          data: averages,
+          borderColor: color,
+          backgroundColor: `${color}22`,
+          borderWidth: 2,
+          pointRadius: 2.5,
+          pointHoverRadius: 4,
+          pointBackgroundColor: color,
+          pointBorderColor: color,
+          tension: 0.32,
+          fill: true,
+        },
+      ],
+    },
+    options,
+  });
+
+  setText(
+    "chart-note",
+    `${years.length} années (${years[0]}–${years[years.length - 1]}) · ${formatCount(valueCount)} valeurs non nulles · moyenne simple sur les pays couverts, observées et imputées incluses.`
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * URL state (selection + pole filter)
+ * ------------------------------------------------------------------ */
+
+function restoreFromUrl(): void {
+  const params = new URLSearchParams(location.search);
+
+  const requestedPole = params.get("pole");
+  if (requestedPole) {
+    const match = CATALOGUE.find(
+      (entry) => entry.pole.toLowerCase() === requestedPole.toLowerCase() || normalize(entry.poleLabel) === normalize(requestedPole)
+    );
+    if (match) setPoleActive(match.pole);
+  }
+
+  const requestedIndicators = params.get("ind");
+  if (requestedIndicators) {
+    for (const token of requestedIndicators.split(",")) {
+      const cleaned = token.trim();
+      if (!cleaned) continue;
+      const match = CATALOGUE.find((entry) => entry.short_name === cleaned || entry.code === cleaned);
+      if (match) selected.add(match.short_name);
+    }
+  }
+
+  syncAllCards();
+}
+
+function syncUrl(): void {
+  const url = new URL(location.href);
+  const entries = orderedSelection();
+
+  if (entries.length) url.searchParams.set("ind", entries.map((entry) => entry.short_name).join(","));
+  else url.searchParams.delete("ind");
+
+  const pole = activePole();
+  if (pole === "all") url.searchParams.delete("pole");
+  else url.searchParams.set("pole", pole);
+
+  if (url.toString() !== location.href) history.replaceState(null, "", url.toString());
+}
+
+/* ------------------------------------------------------------------ *
+ * Catalogue CSV export (kept)
+ * ------------------------------------------------------------------ */
+
+function bindCatalogueExport(): void {
+  document.getElementById("catalogue-export")?.addEventListener("click", exportCatalogue);
+}
+
+function exportCatalogue(): void {
+  const headers = ["nom", "code", "pôle", "unité", "short_name"];
+  const escapeCsv = (value: string | null) => {
+    if (value == null) return "";
+    return /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  };
+  const lines = [
+    headers.join(","),
+    ...CATALOGUE.map((entry) =>
+      [entry.name, entry.code, entry.poleLabel, entry.unit, entry.short_name].map((value) => escapeCsv(value)).join(",")
+    ),
+  ];
+
+  // BOM so Excel detects UTF-8 (accents in headers and pole labels).
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "opendataviz-catalogue-indicateurs.csv";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ------------------------------------------------------------------ *
+ * Helpers
+ * ------------------------------------------------------------------ */
+
+function setText(id: string, text: string): void {
+  const element = document.getElementById(id);
+  if (element) element.textContent = text;
 }
 
 main();

@@ -1,0 +1,58 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import type { CountryProfile } from "../lib/types";
+
+const profilesPath = path.join(process.cwd(), "public", "data", "country_profiles.json");
+const profiles: Record<string, CountryProfile> = JSON.parse(fs.readFileSync(profilesPath, "utf-8"));
+const countries = Object.entries(profiles)
+  .map(([iso3, profile]) => ({ iso3, name: profile.name }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+---
+
+<form id="country-search-form" class="relative">
+  <label for="country-search-input" class="sr-only">Rechercher un pays</label>
+  <div class="flex items-center gap-1.5 rounded-xl border border-border bg-canvas/70 p-1.5 backdrop-blur transition-colors focus-within:border-cyan/60">
+    <span class="w-9 h-9 rounded-lg bg-surface-2 text-cyan flex items-center justify-center shrink-0">
+      <svg width="16" height="16"><use href="#ic-search"/></svg>
+    </span>
+    <input
+      id="country-search-input"
+      list="country-search-options"
+      autocomplete="off"
+      placeholder="Rechercher un pays : Kenya, Sénégal, Égypte…"
+      class="flex-1 min-w-0 bg-transparent px-1.5 py-2 text-[13px] outline-none placeholder:text-muted/70"
+    />
+    <datalist id="country-search-options">
+      {countries.map((country) => (
+        <option value={`${country.name} — ${country.iso3}`}></option>
+      ))}
+    </datalist>
+    <button type="submit" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3.5 py-2 text-[11.5px] font-extrabold text-white hover:bg-brand-light transition-colors shrink-0">
+      Ouvrir
+      <svg width="12" height="12"><use href="#ic-arrow-right"/></svg>
+    </button>
+    <button type="submit" class="sm:hidden w-9 h-9 rounded-lg bg-brand text-white flex items-center justify-center shrink-0" aria-label="Ouvrir la fiche pays">
+      <svg width="14" height="14"><use href="#ic-arrow-right"/></svg>
+    </button>
+  </div>
+</form>
+
+<script>
+  const form = document.getElementById("country-search-form") as HTMLFormElement | null;
+  const input = document.getElementById("country-search-input") as HTMLInputElement | null;
+
+  if (form && input) {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const match = input.value.trim().match(/([A-Za-z]{3})\s*$/);
+      if (!match) {
+        input.setCustomValidity("Choisis un pays dans la liste.");
+        input.reportValidity();
+        return;
+      }
+      window.location.href = `/country/${match[1].toUpperCase()}/`;
+    });
+    input.addEventListener("input", () => input.setCustomValidity(""));
+  }
+</script>

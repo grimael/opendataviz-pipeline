@@ -362,7 +362,8 @@ def _export_projections(conn: duckdb.DuckDBPyConnection) -> None:
             p.n_backtest,
             p.is_reliable,
             p.was_clipped,
-            p.base_year
+            p.base_year,
+            p.is_plausible
         FROM projections p
         JOIN dim_country dc
             ON p.country_key = dc.country_key
@@ -384,6 +385,7 @@ def _export_projections(conn: duckdb.DuckDBPyConnection) -> None:
         is_reliable,
         was_clipped,
         base_year,
+        is_plausible,
     ) in rows:
         by_country.setdefault(
             iso3,
@@ -407,6 +409,7 @@ def _export_projections(conn: duckdb.DuckDBPyConnection) -> None:
             ),
             "n_backtest": n_backtest,
             "is_reliable": is_reliable,
+            "is_plausible": is_plausible,
             "was_clipped": was_clipped,
             "base_year": base_year,
         })

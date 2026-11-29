@@ -213,24 +213,25 @@ def test_projection_export_is_compact_and_auditable(
             mase,
             n_backtest,
             is_reliable,
+            is_plausible,
             was_clipped,
             base_year
         )
         VALUES (
             ?, 1, 2025, ?, ?, NULL,
-            ?, ?, ?, ?, ?, 3, ?, FALSE, 2024
+            ?, ?, ?, ?, ?, 3, ?, ?, FALSE, 2024
         )
         """,
         [
             [
                 1, 10.0, "linear",
                 9.0, 11.0, 8.0, 12.0,
-                0.123456, True,
+                0.123456, True, True,
             ],
             [
                 2, 20.0, "naive",
                 18.0, 22.0, 17.0, 23.0,
-                1.0, False,
+                1.0, False, False,
             ],
         ],
     )
@@ -245,6 +246,8 @@ def test_projection_export_is_compact_and_auditable(
 
     assert reliable["mase"] == 0.1235
     assert reliable["is_reliable"] is True
+    assert reliable["is_plausible"] is True
     assert unreliable["is_reliable"] is False
+    assert unreliable["is_plausible"] is False
     assert "lower_80" not in reliable
     assert "upper_95" not in reliable

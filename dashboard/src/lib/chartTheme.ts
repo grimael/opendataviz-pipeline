@@ -1,41 +1,68 @@
 import { Chart } from "chart.js";
 import { isDark } from "./theme";
 
-Chart.defaults.font.family = "Inter, ui-sans-serif, system-ui, sans-serif";
+Chart.defaults.font.family = "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif";
+Chart.defaults.color = "#64748b";
+Chart.defaults.borderColor = "#e2e8f0";
 
-// Broad categorical palette for multi-series charts (compare, rankings bars) —
-// led by the OpenDataViz accent (cyan), then the pole accents, then tints of
-// the same family so it never has to reach outside the brand palette.
+// Modern Fintech palette : Blue, Indigo, Violet, Cyan, Emerald, Rose, Amber
 export const COLORS = [
-  "#00D4FF", "#FF6B35", "#00E676", "#0077BE", "#FFAB00", "#1A3A5C",
-  "#FF1744", "#5CE6F5", "#FFA36B", "#5CEBA8", "#4FB3E8", "#0A1628",
+  "#2563eb", "#6366f1", "#0891b2", "#059669", "#e11d48", "#d97706",
+  "#7c3aed", "#0284c7", "#10b981", "#f59e0b", "#4f46e5", "#db2777",
 ];
 
-// Per-pole accent, matches the CSS custom properties in global.css.
 export const POLE_COLORS: Record<string, string> = {
-  Economy: "#ff6b35",
-  Health: "#1a3a5c",
-  Education: "#00d4ff",
-  Infrastructure: "#0077be",
+  Economy: "#2563eb",
+  Health: "#e11d48",
+  Education: "#0891b2",
+  Infrastructure: "#6366f1",
 };
 
 export function textColor(): string {
-  return isDark() ? "#a99b87" : "#5a6c7d";
+  return "#64748b";
 }
 export function gridColor(): string {
-  return isDark() ? "#322b3d" : "#dbe4f0";
+  return "rgba(226, 232, 240, 0.7)";
 }
+
+export function compactNumber(value: number): string {
+  return new Intl.NumberFormat("fr-FR", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
+const tooltip = {
+  backgroundColor: "#ffffff",
+  borderColor: "#e2e8f0",
+  borderWidth: 1,
+  titleColor: "#0f172a",
+  bodyColor: "#334155",
+  titleFont: { weight: 'bold' as const },
+  padding: 12,
+  boxPadding: 6,
+  cornerRadius: 10,
+  shadowOffsetX: 0,
+  shadowOffsetY: 8,
+  shadowBlur: 16,
+  shadowColor: "rgba(15, 23, 42, 0.08)",
+};
 
 export function barOpts() {
   return {
     responsive: true,
     maintainAspectRatio: false,
     indexAxis: "y" as const,
+    layout: { padding: { right: 8 } },
     scales: {
-      x: { ticks: { color: textColor() }, grid: { color: gridColor() } },
-      y: { ticks: { color: textColor(), font: { size: 11 } }, grid: { display: false } },
+      x: {
+        ticks: { color: textColor(), font: { size: 11 }, callback: (v: any) => compactNumber(Number(v)) },
+        grid: { color: gridColor() },
+        border: { display: false },
+      },
+      y: { ticks: { color: textColor(), font: { size: 11, weight: 500 } }, grid: { display: false }, border: { display: false } },
     },
-    plugins: { legend: { display: false } },
+    plugins: { legend: { display: false }, tooltip },
   };
 }
 
@@ -43,21 +70,27 @@ export function lineOpts() {
   return {
     responsive: true,
     maintainAspectRatio: false,
-    // Extra bottom room + a cap on how many x-axis labels can appear at once:
-    // 25 rotated year labels packed into a narrow card overlap each other
-    // badly enough that the leading digit of each year reads as clipped.
-    layout: { padding: { bottom: 32, top: 8, left: 4, right: 12 } },
+    layout: { padding: { bottom: 18, top: 8, left: 4, right: 10 } },
     scales: {
       x: {
-        // Never rotated: a diagonal label at small font size is what read as
-        // "truncated" (overlapping neighbours). Horizontal-only + autoSkip
-        // means Chart.js just shows fewer labels rather than tilting them.
-        ticks: { color: textColor(), autoSkip: true, maxTicksLimit: 8, maxRotation: 0, minRotation: 0, font: { size: 13 } },
+        ticks: { color: textColor(), autoSkip: true, maxTicksLimit: 8, maxRotation: 0, minRotation: 0, font: { size: 11 } },
         grid: { color: gridColor() },
+        border: { display: false },
       },
-      y: { ticks: { color: textColor(), font: { size: 13 } }, grid: { color: gridColor() } },
+      y: {
+        ticks: { color: textColor(), font: { size: 11 }, callback: (v: any) => compactNumber(Number(v)) },
+        grid: { color: gridColor() },
+        border: { display: false },
+      },
     },
-    plugins: { legend: { labels: { color: textColor(), font: { size: 13 } } } },
+    plugins: {
+      legend: {
+        position: "top" as const,
+        align: "end" as const,
+        labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", color: textColor(), font: { size: 11, weight: 600 } },
+      },
+      tooltip,
+    },
   };
 }
 
@@ -67,7 +100,11 @@ export function donutOpts() {
     maintainAspectRatio: false,
     cutout: "68%",
     plugins: {
-      legend: { position: "bottom" as const, labels: { boxWidth: 10, font: { size: 11 }, color: textColor(), padding: 12 } },
+      legend: {
+        position: "bottom" as const,
+        labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", color: textColor(), font: { size: 11 } },
+      },
+      tooltip,
     },
   };
 }
@@ -76,18 +113,28 @@ export function radarOpts() {
   return {
     responsive: true,
     maintainAspectRatio: false,
-    // Point labels at the left/right extremes of the circle get clipped by
-    // the canvas edge without generous layout padding — this is what was
-    // cutting off the start of longer axis labels (e.g. "GDP per Capita").
-    layout: { padding: { top: 16, bottom: 16, left: 46, right: 46 } },
     scales: {
       r: {
         angleLines: { color: gridColor() },
         grid: { color: gridColor() },
-        pointLabels: { color: textColor(), font: { size: 12.5, weight: 600 } },
-        ticks: { display: false, backdropColor: "transparent" },
+        pointLabels: { color: textColor(), font: { size: 10.5, weight: 600 } },
+        ticks: { display: false },
       },
     },
-    plugins: { legend: { labels: { color: textColor(), boxWidth: 10, font: { size: 12.5 } } } },
+    plugins: { legend: { display: false }, tooltip },
+  };
+}
+
+export function polarOpts() {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      r: {
+        grid: { color: gridColor() },
+        ticks: { display: false },
+      },
+    },
+    plugins: { legend: { display: false }, tooltip },
   };
 }

@@ -1,907 +1,3045 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Studio d'analyse éditable — multi-panneaux, 13 types de graphiques.
+//
+// Modèle : une barre d'outils sticky porte les filtres globaux (année, région,
+// revenu, imputées) ; un canvas en grille de cartes porte 1..N panneaux
+// indépendants. Chaque panneau a son type, sa variable X unique, jusqu'à 6
+// variables Y, une variable de taille (bulles), un groupe de couleur et une
+// largeur. Toutes les actions (ajouter, configurer, dupliquer, réordonner,
+// redimensionner, supprimer) passent par un simple tableau de panneaux re-rendu.
+//
+// Types Chart.js : scatter, bubble, line, area, bar (classement), groupedBar,
+// stackedBar, histogram, donut, radar, polarArea.
+// Types custom SVG : heatmap de corrélation, boîtes à moustaches par groupe.
+//
+// Export : PNG (bitmap) ou SVG (custom) du panneau actif, CSV de ses données,
+// PNG de tous les panneaux bitmap. Aucune dépendance en plus de Chart.js.
+// ─────────────────────────────────────────────────────────────────────────────
+
 import Chart from "chart.js/auto";
-import { BoxPlotController, BoxAndWiskers, ViolinController, Violin } from "@sgratzl/chartjs-chart-boxplot";
 import { loadDashboardData } from "./data";
-import { formatValue } from "./format";
-import { COLORS, textColor, gridColor } from "./chartTheme";
-import { summarize, linearRegression, histogram, sturgesBinCount, correlationMatrix } from "./stats";
-import type { DashboardData, IndicatorMeta, IndicatorsByPole } from "./types";
+import { downloadCSV, formatValue } from "./format";
+import { COLORS, POLE_COLORS, compactNumber, gridColor, radarOpts, textColor } from "./chartTheme";
+import { linearRegression, pearson, sturgesBinCount, summarize } from "./stats";
+import { POLE_META, POLES } from "./types";
+import type { CountryProfile, DashboardData, IndicatorMeta, Pole, TrendPoint } from "./types";
 
-Chart.register(BoxPlotController, BoxAndWiskers, ViolinController, Violin);
+type ChartKind =
+  | "scatter"
+  | "bubble"
+  | "line"
+  | "area"
+  | "bar"
+  | "groupedBar"
+  | "stackedBar"
+  | "histogram"
+  | "donut"
+  | "radar"
+  | "polarArea"
+  | "heatmap"
+  | "box";
+type GroupKind = "region" | "income" | "pole";
+type PanelWidth = 1 | 2;
 
-declare global {
-  interface Window {
-    __INDICATORS_BY_POLE__: IndicatorsByPole;
-  }
+/** Périmètre de données propre à un panneau. */
+interface PanelScope {
+  year: number;
+  region: string;
+  income: string;
+  includeImputed: boolean;
 }
 
-const INDICATORS_BY_POLE = window.__INDICATORS_BY_POLE__;
-const ALL_INDICATORS: IndicatorMeta[] = Object.values(INDICATORS_BY_POLE).flat();
-const POLE_LABELS: Record<string, string> = { Economy: "Économie", Health: "Santé", Education: "Éducation", Infrastructure: "Infrastructure" };
-
-function indByShort(short: string): IndicatorMeta | undefined {
-  return ALL_INDICATORS.find((i) => i.short_name === short);
+interface PanelModel {
+  id: string;
+  /** null = titre auto-généré à partir du type et des variables. */
+  title: string | null;
+  chart: ChartKind;
+  x: string;
+  /** Variables Y (1 à 6). La première sert d'axe principal pour certains types. */
+  y: string[];
+  size: string;
+  year: number;
+  region: string;
+  income: string;
+  includeImputed: boolean;
+  group: GroupKind;
+  width: PanelWidth;
 }
 
-let DATA: DashboardData;
-let currentChart: Chart | null = null;
-let currentCanvas: HTMLCanvasElement | null = null;
-
-type AnalysisType = "distribution" | "comparison" | "correlation" | "evolution" | "ranking";
-type ChartTypeId = "histogram" | "boxplot" | "violin" | "scatter" | "bubble" | "heatmap" | "line" | "bar";
-
-const CHART_OPTIONS: Record<AnalysisType, { id: ChartTypeId; label: string }[]> = {
-  distribution: [
-    { id: "histogram", label: "Histogramme" },
-    { id: "boxplot", label: "Boîte à moustaches" },
-    { id: "violin", label: "Violon" },
-  ],
-  comparison: [
-    { id: "scatter", label: "Nuage de points" },
-    { id: "bubble", label: "Bulles" },
-  ],
-  correlation: [{ id: "heatmap", label: "Matrice de corrélation" }],
-  evolution: [{ id: "line", label: "Courbes" }],
-  ranking: [{ id: "bar", label: "Barres" }],
-};
-
-const state = {
-  analysis: "distribution" as AnalysisType,
-  chartType: "histogram" as ChartTypeId,
-  indicatorX: "gdp",
-  indicatorY: "life_expectancy",
-  indicatorsMulti: ["gdp", "life_expectancy", "literacy_rate", "internet_users"] as string[],
-  countries: [] as string[],
-  region: "",
-  incomeLevel: "",
-  year: 2024,
-  yearFrom: 2000,
-  yearTo: 2024,
-  includeImputed: true,
-  rankTopN: 15,
-  rankOrder: "desc" as "desc" | "asc",
-};
-
-const CHIP_BG = ["#E3F8FF", "#FFE9DF", "#DCFCED", "#E2EBF3", "#FFF3DC", "#FFE1E7", "#DFEEFF", "#FFE9DF"];
-const CHIP_TEXT = ["#0077BE", "#E85A2A", "#00A85C", "#1A3A5C", "#B87800", "#D6123A", "#0A1628", "#FF6B35"];
-
-async function main() {
-  DATA = await loadDashboardData();
-  document.querySelectorAll<HTMLButtonElement>("#analysis-type-picker [data-analysis]").forEach((btn) => {
-    btn.addEventListener("click", () => selectAnalysis(btn.dataset.analysis as AnalysisType));
-  });
-  document.getElementById("btn-export-png")?.addEventListener("click", exportCurrentPNG);
-  selectAnalysis("distribution");
-}
-
-function selectAnalysis(a: AnalysisType) {
-  state.analysis = a;
-  paintAnalysisPicker();
-  renderIndicatorControls();
-  renderFilterControls();
-  renderChartTypePicker();
-  renderChartOnly();
-}
-
-function paintAnalysisPicker() {
-  document.querySelectorAll<HTMLButtonElement>("#analysis-type-picker [data-analysis]").forEach((btn) => {
-    btn.dataset.active = String(btn.dataset.analysis === state.analysis);
-  });
-}
-
-// ── Indicator / country pickers ──────────────────────────────
-
-function indicatorSelectHtml(id: string, selected: string): string {
-  const groups = Object.entries(INDICATORS_BY_POLE)
-    .map(
-      ([pole, list]) =>
-        `<optgroup label="${POLE_LABELS[pole] || pole}">${list
-          .map((i) => `<option value="${i.short_name}" ${i.short_name === selected ? "selected" : ""}>${i.name}</option>`)
-          .join("")}</optgroup>`
-    )
-    .join("");
-  return `<select id="${id}" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 w-full">${groups}</select>`;
-}
-
-function renderIndicatorControls() {
-  const el = document.getElementById("indicator-controls")!;
-
-  if (state.analysis === "distribution" || state.analysis === "ranking") {
-    el.innerHTML = `
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Indicateur</label>
-        ${indicatorSelectHtml("stat-indicator-x", state.indicatorX)}
-      </div>`;
-    bindIndicatorSelect("stat-indicator-x", (v) => (state.indicatorX = v));
-  } else if (state.analysis === "comparison") {
-    el.innerHTML = `
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Axe X</label>
-        ${indicatorSelectHtml("stat-indicator-x", state.indicatorX)}
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Axe Y</label>
-        ${indicatorSelectHtml("stat-indicator-y", state.indicatorY)}
-      </div>`;
-    bindIndicatorSelect("stat-indicator-x", (v) => (state.indicatorX = v));
-    bindIndicatorSelect("stat-indicator-y", (v) => (state.indicatorY = v));
-  } else if (state.analysis === "correlation") {
-    el.innerHTML = `
-      <div class="flex flex-col gap-1.5 relative">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Indicateurs (3 à 8)</label>
-        <div id="chip-box-corr" class="flex flex-wrap items-center gap-1.5 bg-surface-2 border border-border rounded-xl px-2 py-1.5 min-h-[42px]">
-          <input id="chip-input-corr" type="text" placeholder="Ajouter un indicateur…" autocomplete="off" class="flex-1 min-w-[100px] bg-transparent outline-none text-[13px] px-1.5 py-1 text-ink placeholder:text-muted" />
-        </div>
-        <div id="chip-results-corr" class="hidden absolute left-0 top-full mt-1.5 w-full bg-surface border border-border rounded-xl shadow-lg overflow-hidden z-30 max-h-72 overflow-y-auto"></div>
-      </div>`;
-    setupChipPicker({
-      inputId: "chip-input-corr",
-      resultsId: "chip-results-corr",
-      chipBoxId: "chip-box-corr",
-      items: ALL_INDICATORS.map((i) => ({ id: i.short_name, label: i.name })),
-      selected: state.indicatorsMulti,
-      max: 8,
-      onChange: renderChartOnly,
-    });
-  } else if (state.analysis === "evolution") {
-    el.innerHTML = `
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Indicateur</label>
-        ${indicatorSelectHtml("stat-indicator-x", state.indicatorX)}
-      </div>
-      <div class="flex flex-col gap-1.5 relative">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Pays (optionnel — vide = moyenne Afrique)</label>
-        <div id="chip-box-evo" class="flex flex-wrap items-center gap-1.5 bg-surface-2 border border-border rounded-xl px-2 py-1.5 min-h-[42px]">
-          <input id="chip-input-evo" type="text" placeholder="Ajouter un pays…" autocomplete="off" class="flex-1 min-w-[100px] bg-transparent outline-none text-[13px] px-1.5 py-1 text-ink placeholder:text-muted" />
-        </div>
-        <div id="chip-results-evo" class="hidden absolute left-0 top-full mt-1.5 w-full bg-surface border border-border rounded-xl shadow-lg overflow-hidden z-30 max-h-72 overflow-y-auto"></div>
-      </div>`;
-    bindIndicatorSelect("stat-indicator-x", (v) => (state.indicatorX = v));
-    setupChipPicker({
-      inputId: "chip-input-evo",
-      resultsId: "chip-results-evo",
-      chipBoxId: "chip-box-evo",
-      items: Object.entries(DATA.profiles).map(([iso3, p]) => ({ id: iso3, label: p.name })),
-      selected: state.countries,
-      max: 6,
-      onChange: renderChartOnly,
-    });
-  }
-}
-
-function bindIndicatorSelect(id: string, setter: (v: string) => void) {
-  document.getElementById(id)?.addEventListener("change", (e) => {
-    setter((e.target as HTMLSelectElement).value);
-    renderChartOnly();
-  });
-}
-
-function setupChipPicker(opts: {
-  inputId: string;
-  resultsId: string;
-  chipBoxId: string;
-  items: { id: string; label: string }[];
-  selected: string[];
-  max: number;
-  onChange: () => void;
-}) {
-  const input = document.getElementById(opts.inputId) as HTMLInputElement;
-  const results = document.getElementById(opts.resultsId)!;
-  const chipBox = document.getElementById(opts.chipBoxId)!;
-
-  function renderChips() {
-    chipBox.querySelectorAll("[data-chip]").forEach((el) => el.remove());
-    opts.selected.forEach((id, i) => {
-      const item = opts.items.find((it) => it.id === id);
-      const chip = document.createElement("span");
-      chip.dataset.chip = id;
-      chip.className = "inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-lg text-xs font-bold";
-      chip.style.background = CHIP_BG[i % CHIP_BG.length];
-      chip.style.color = CHIP_TEXT[i % CHIP_TEXT.length];
-      chip.innerHTML = `${item?.label || id} <svg width="12" height="12" class="cursor-pointer" data-remove="${id}"><use href="#ic-close"/></svg>`;
-      chipBox.insertBefore(chip, input);
-    });
-    chipBox.querySelectorAll<SVGElement>("[data-remove]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const idx = opts.selected.indexOf(btn.dataset.remove!);
-        if (idx >= 0) opts.selected.splice(idx, 1);
-        renderChips();
-        opts.onChange();
-      });
-    });
-  }
-
-  function showMatches() {
-    const q = input.value.trim().toLowerCase();
-    const available = opts.items.filter((it) => !opts.selected.includes(it.id));
-    if (opts.selected.length >= opts.max) {
-      results.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-muted">Maximum ${opts.max} — retirez-en un pour en ajouter un autre</div>`;
-      results.classList.remove("hidden");
-      return;
-    }
-    const matches = (q ? available.filter((it) => it.label.toLowerCase().includes(q)) : available).slice(0, 60);
-    if (!matches.length) {
-      results.classList.add("hidden");
-      return;
-    }
-    results.innerHTML = matches
-      .map((it) => `<button type="button" data-id="${it.id}" class="w-full text-left px-3.5 py-2.5 text-sm hover:bg-surface-2 transition-colors">${it.label}</button>`)
-      .join("");
-    results.classList.remove("hidden");
-  }
-
-  input.addEventListener("focus", showMatches);
-  input.addEventListener("input", showMatches);
-  document.addEventListener("click", (e) => {
-    if (!(e.target instanceof Node)) return;
-    if (!results.contains(e.target) && e.target !== input) results.classList.add("hidden");
-  });
-  results.addEventListener("click", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-id]");
-    if (!btn || opts.selected.length >= opts.max) return;
-    opts.selected.push(btn.dataset.id!);
-    input.value = "";
-    results.classList.add("hidden");
-    renderChips();
-    opts.onChange();
-  });
-
-  renderChips();
-}
-
-// ── Filters ───────────────────────────────────────────────────
-
-function regionOptions(): string[] {
-  const set = new Set<string>();
-  Object.values(DATA.profiles).forEach((p) => p.region && set.add(p.region));
-  return [...set].sort();
-}
-function incomeOptions(): string[] {
-  const set = new Set<string>();
-  Object.values(DATA.profiles).forEach((p) => p.income_level && set.add(p.income_level));
-  return [...set].sort();
-}
-function yearOptions(): number[] {
-  const years: number[] = [];
-  for (let y = 2024; y >= 2000; y--) years.push(y);
-  return years;
-}
-
-function renderFilterControls() {
-  const el = document.getElementById("filter-controls")!;
-  const isEvolution = state.analysis === "evolution";
-  const isRanking = state.analysis === "ranking";
-
-  el.innerHTML = `
-    ${
-      !isEvolution
-        ? `
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Région</label>
-      <select id="flt-region" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 min-w-[170px]">
-        <option value="">Toutes les régions</option>
-        ${regionOptions()
-          .map((r) => `<option value="${r}" ${state.region === r ? "selected" : ""}>${r}</option>`)
-          .join("")}
-      </select>
-    </div>
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Niveau de revenu</label>
-      <select id="flt-income" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 min-w-[170px]">
-        <option value="">Tous niveaux</option>
-        ${incomeOptions()
-          .map((r) => `<option value="${r}" ${state.incomeLevel === r ? "selected" : ""}>${r}</option>`)
-          .join("")}
-      </select>
-    </div>
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Année</label>
-      <select id="flt-year" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 w-[110px]">
-        ${yearOptions()
-          .map((y) => `<option value="${y}" ${state.year === y ? "selected" : ""}>${y}</option>`)
-          .join("")}
-      </select>
-    </div>`
-        : `
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">De</label>
-      <select id="flt-year-from" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 w-[110px]">
-        ${yearOptions()
-          .map((y) => `<option value="${y}" ${state.yearFrom === y ? "selected" : ""}>${y}</option>`)
-          .join("")}
-      </select>
-    </div>
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">À</label>
-      <select id="flt-year-to" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 w-[110px]">
-        ${yearOptions()
-          .map((y) => `<option value="${y}" ${state.yearTo === y ? "selected" : ""}>${y}</option>`)
-          .join("")}
-      </select>
-    </div>`
-    }
-    ${
-      isRanking
-        ? `
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Nombre de pays</label>
-      <select id="flt-topn" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3.5 py-2.5 w-[150px]">
-        ${[10, 15, 20, 54]
-          .map((n) => `<option value="${n}" ${state.rankTopN === n ? "selected" : ""}>Top ${n === 54 ? "54 (tous)" : n}</option>`)
-          .join("")}
-      </select>
-    </div>
-    <div class="flex flex-col gap-1.5">
-      <label class="text-[11px] font-bold text-muted uppercase tracking-wide">Ordre</label>
-      <div class="flex items-center gap-1 bg-surface-2 border border-border rounded-xl p-1 h-[42px]">
-        <button type="button" data-order="desc" class="rank-order-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-colors">Plus élevé</button>
-        <button type="button" data-order="asc" class="rank-order-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-colors">Plus faible</button>
-      </div>
-    </div>`
-        : ""
-    }
-    <label class="flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer h-[42px]">
-      <input type="checkbox" id="flt-imputed" ${state.includeImputed ? "checked" : ""} class="w-4 h-4 rounded accent-brand" />
-      Inclure les valeurs imputées (ML)
-    </label>
-  `;
-
-  document.getElementById("flt-region")?.addEventListener("change", (e) => {
-    state.region = (e.target as HTMLSelectElement).value;
-    renderChartOnly();
-  });
-  document.getElementById("flt-income")?.addEventListener("change", (e) => {
-    state.incomeLevel = (e.target as HTMLSelectElement).value;
-    renderChartOnly();
-  });
-  document.getElementById("flt-year")?.addEventListener("change", (e) => {
-    state.year = Number((e.target as HTMLSelectElement).value);
-    renderChartOnly();
-  });
-  document.getElementById("flt-year-from")?.addEventListener("change", (e) => {
-    state.yearFrom = Number((e.target as HTMLSelectElement).value) || 2000;
-    renderChartOnly();
-  });
-  document.getElementById("flt-year-to")?.addEventListener("change", (e) => {
-    state.yearTo = Number((e.target as HTMLSelectElement).value) || 2024;
-    renderChartOnly();
-  });
-  document.getElementById("flt-imputed")?.addEventListener("change", (e) => {
-    state.includeImputed = (e.target as HTMLInputElement).checked;
-    renderChartOnly();
-  });
-  document.getElementById("flt-topn")?.addEventListener("change", (e) => {
-    state.rankTopN = Number((e.target as HTMLSelectElement).value);
-    renderChartOnly();
-  });
-  document.querySelectorAll<HTMLButtonElement>(".rank-order-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.rankOrder = btn.dataset.order as "desc" | "asc";
-      paintRankOrderButtons();
-      renderChartOnly();
-    });
-  });
-  paintRankOrderButtons();
-}
-
-function paintRankOrderButtons() {
-  document.querySelectorAll<HTMLButtonElement>(".rank-order-btn").forEach((btn) => {
-    const active = btn.dataset.order === state.rankOrder;
-    btn.classList.toggle("bg-brand", active);
-    btn.classList.toggle("text-white", active);
-    btn.classList.toggle("text-muted", !active);
-  });
-}
-
-// ── Chart-type picker ─────────────────────────────────────────
-
-function renderChartTypePicker() {
-  const el = document.getElementById("chart-type-picker")!;
-  const options = CHART_OPTIONS[state.analysis];
-  if (!options.find((o) => o.id === state.chartType)) state.chartType = options[0].id;
-  el.innerHTML = options
-    .map((o) => `<button type="button" data-chart-type="${o.id}" class="chart-type-btn px-3.5 py-2 rounded-full border border-border text-xs font-bold transition-colors">${o.label}</button>`)
-    .join("");
-  el.querySelectorAll<HTMLButtonElement>("[data-chart-type]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.chartType = btn.dataset.chartType as ChartTypeId;
-      paintChartTypePicker();
-      renderChartOnly();
-    });
-  });
-  paintChartTypePicker();
-}
-
-function paintChartTypePicker() {
-  document.querySelectorAll<HTMLButtonElement>("#chart-type-picker [data-chart-type]").forEach((btn) => {
-    const active = btn.dataset.chartType === state.chartType;
-    btn.classList.toggle("bg-brand", active);
-    btn.classList.toggle("text-white", active);
-    btn.classList.toggle("border-brand", active);
-    btn.classList.toggle("text-muted", !active);
-  });
-}
-
-// ── Data extraction ───────────────────────────────────────────
-
-interface Point {
+interface Cell {
   iso3: string;
   name: string;
+  region: string;
+  income: string;
   value: number;
   isImputed: boolean;
+}
+
+interface ScatterRow {
+  iso3: string;
+  name: string;
   region: string;
+  income: string;
+  x: number;
+  y: number;
+  xImputed: boolean;
+  yImputed: boolean;
+  size: number | null;
+  sizeImputed: boolean;
 }
 
-function scopeOk(p: { region: string; income_level?: string }): boolean {
-  return (!state.region || p.region === state.region) && (!state.incomeLevel || p.income_level === state.incomeLevel);
+interface GroupDef {
+  value: string;
+  label: string;
+  color: string;
 }
 
-function crossSection(shortName: string, year: number): Point[] {
-  const out: Point[] = [];
-  for (const [iso3, p] of Object.entries(DATA.profiles)) {
-    if (!scopeOk(p)) continue;
-    const trend = p.trends?.[shortName];
-    const pt = trend?.find((t) => t.year === year);
-    if (!pt || pt.value == null) continue;
-    if (pt.is_imputed && !state.includeImputed) continue;
-    out.push({ iso3, name: p.name, value: pt.value, isImputed: pt.is_imputed, region: p.region });
-  }
-  return out;
+interface SeriesPoint {
+  x: number;
+  y: number;
+  n: number;
 }
 
-function africaAverageSeries(shortName: string, yearFrom: number, yearTo: number): { year: number; value: number }[] {
-  const byYear: Record<number, number[]> = {};
-  Object.values(DATA.profiles).forEach((p) => {
-    if (!scopeOk(p)) return;
-    (p.trends?.[shortName] || []).forEach((t) => {
-      if (t.value == null || t.year < yearFrom || t.year > yearTo) return;
-      if (t.is_imputed && !state.includeImputed) return;
-      (byYear[t.year] ||= []).push(t.value);
-    });
-  });
-  return Object.keys(byYear)
-    .map(Number)
-    .sort((a, b) => a - b)
-    .map((year) => ({ year, value: byYear[year].reduce((a, b) => a + b, 0) / byYear[year].length }));
+interface Series {
+  label: string;
+  short: string;
+  color: string;
+  dashed?: boolean;
+  points: SeriesPoint[];
 }
 
-function natureBreakdown(points: { isImputed: boolean }[]): string {
-  const obs = points.filter((p) => !p.isImputed).length;
-  const imp = points.length - obs;
-  return imp > 0 ? `${obs} observées, ${imp} imputées (ML)` : `${obs} observées`;
+interface BuildResult {
+  config?: any;
+  svg?: string;
+  message?: string;
 }
 
-function unitLabel(ind: IndicatorMeta): string {
-  return ind.unit ? ` (${ind.unit})` : "";
+interface PanelInsight {
+  n: number;
+  r: number | null;
+  extra: string;
 }
 
-function formatShort(n: number): string {
-  const abs = Math.abs(n);
-  if (abs >= 1e9) return (n / 1e9).toFixed(1) + "Md";
-  if (abs >= 1e6) return (n / 1e6).toFixed(1) + "M";
-  if (abs >= 1e3) return (n / 1e3).toFixed(1) + "k";
-  return n.toFixed(1);
+interface HistogramData {
+  labels: string[];
+  edges: number[];
+  datasets: { label: string; color: string; counts: number[] }[];
+  total: number;
 }
 
-// ── Header / stats-strip / methodology ────────────────────────
-
-function setHeader(title: string, subtitle: string) {
-  document.getElementById("chart-title")!.textContent = title;
-  document.getElementById("chart-subtitle")!.textContent = subtitle;
-}
-function setStatsStrip(items: { label: string; value: string }[]) {
-  document.getElementById("chart-stats-strip")!.innerHTML = items
-    .map((i) => `<span class="px-2.5 py-1.5 rounded-full bg-surface-2 font-semibold"><span class="text-muted font-medium">${i.label} :</span> ${i.value}</span>`)
-    .join("");
-}
-function setMethodology(text: string) {
-  document.getElementById("chart-methodology-text")!.textContent = text;
-  document.getElementById("chart-methodology")!.classList.remove("hidden");
-}
-function emptyMsg(msg: string): string {
-  return `<div class="h-full flex items-center justify-center text-center text-sm text-muted px-6">${msg}</div>`;
+interface DonutData {
+  labels: string[];
+  values: number[];
+  colors: string[];
+  mode: "sum" | "count";
+  total: number;
 }
 
-// ── Render dispatch ────────────────────────────────────────────
-
-function renderChartOnly() {
-  document.getElementById("chart-empty")!.classList.add("hidden");
-  const wrap = document.getElementById("chart-canvas-wrap")!;
-  wrap.classList.remove("hidden");
-  wrap.innerHTML = "";
-  wrap.style.height = "";
-  currentChart?.destroy();
-  currentChart = null;
-  currentCanvas = null;
-  document.getElementById("chart-stats-strip")!.innerHTML = "";
-  document.getElementById("chart-methodology")!.classList.add("hidden");
-
-  try {
-    if (state.analysis === "distribution") renderDistribution(wrap);
-    else if (state.analysis === "comparison") renderComparison(wrap);
-    else if (state.analysis === "correlation") renderCorrelation(wrap);
-    else if (state.analysis === "evolution") renderEvolution(wrap);
-    else if (state.analysis === "ranking") renderRanking(wrap);
-  } catch (err) {
-    console.error(err);
-    wrap.innerHTML = emptyMsg("Impossible de générer ce graphique avec la sélection actuelle.");
-  }
+interface HeatmapData {
+  vars: string[];
+  matrix: number[][];
+  samples: number[][];
 }
 
-function makeCanvas(wrap: HTMLElement): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  wrap.appendChild(c);
-  currentCanvas = c;
-  return c;
+interface BoxDatum {
+  label: string;
+  color: string;
+  values: number[];
 }
 
-function renderDistribution(wrap: HTMLElement) {
-  const ind = indByShort(state.indicatorX)!;
-  const points = crossSection(state.indicatorX, state.year);
-  if (points.length < 3) {
-    wrap.innerHTML = emptyMsg("Pas assez de données pour cette sélection (minimum 3 pays).");
-    return;
-  }
-  const values = points.map((p) => p.value);
+const DEFAULT_X = "gdp_per_capita_ppp";
+const DEFAULT_Y = "life_expectancy";
+const DEFAULT_SIZE = "population";
+const MAX_Y = 6;
+const FIRST_YEAR = 2000;
+const BAR_LIMIT = 15;
+const MULTI_BAR_LIMIT = 10;
+const RADAR_MAX_AXES = 6;
+const RADAR_COMPANIONS = [
+  "gdp_per_capita_ppp",
+  "life_expectancy",
+  "literacy_rate",
+  "internet_users",
+  "electricity_access",
+  "infant_mortality",
+];
 
-  if (state.chartType === "histogram") {
-    const { edges, counts } = histogram(values);
-    const labels = edges.slice(0, -1).map((e, i) => `${formatShort(e)}–${formatShort(edges[i + 1])}`);
-    const canvas = makeCanvas(wrap);
-    currentChart = new Chart(canvas.getContext("2d")!, {
-      type: "bar",
-      data: { labels, datasets: [{ label: "Nombre de pays", data: counts, backgroundColor: COLORS[0] + "cc", borderRadius: 4 }] },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          x: { ticks: { color: textColor(), font: { size: 11 }, maxRotation: 0, autoSkip: true }, grid: { display: false }, title: { display: true, text: ind.name + unitLabel(ind), color: textColor(), font: { size: 12, weight: "bold" } } },
-          y: { ticks: { color: textColor(), precision: 0 }, grid: { color: gridColor() }, title: { display: true, text: "Nombre de pays", color: textColor() } },
-        },
-        plugins: { legend: { display: false } },
-      },
-    });
-    const s = summarize(values);
-    setHeader(`Distribution — ${ind.name}`, `${points.length} pays · ${state.year}`);
-    setStatsStrip([
-      { label: "Moyenne", value: formatValue(s.mean, ind.short_name) },
-      { label: "Médiane", value: formatValue(s.median, ind.short_name) },
-      { label: "Écart-type", value: formatValue(s.stdDev, ind.short_name) },
-      { label: "Min–Max", value: `${formatValue(s.min, ind.short_name)} – ${formatValue(s.max, ind.short_name)}` },
-    ]);
-    setMethodology(`n = ${points.length} pays (${natureBreakdown(points)}) · répartition en ${sturgesBinCount(values.length)} classes (règle de Sturges).`);
-  } else {
-    const regions = [...new Set(points.map((p) => p.region))].sort();
-    const dataByRegion = regions.map((r) => points.filter((p) => p.region === r).map((p) => p.value));
-    const canvas = makeCanvas(wrap);
-    currentChart = new Chart(canvas.getContext("2d")!, {
-      type: state.chartType as "boxplot" | "violin",
-      data: {
-        labels: regions,
-        datasets: [{ label: ind.name, data: dataByRegion, backgroundColor: COLORS.map((c) => c + "33"), borderColor: COLORS, borderWidth: 1.5 } as any],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-          x: { ticks: { color: textColor(), font: { size: 11 } }, grid: { display: false } },
-          y: { ticks: { color: textColor() }, grid: { color: gridColor() }, title: { display: true, text: ind.name + unitLabel(ind), color: textColor(), font: { size: 12, weight: "bold" } } },
-        },
-        plugins: { legend: { display: false } },
-      } as any,
-    });
-    setHeader(`Distribution par région — ${ind.name}`, `${points.length} pays répartis en ${regions.length} régions · ${state.year}`);
-    setStatsStrip([
-      { label: "Régions", value: String(regions.length) },
-      { label: "Pays", value: String(points.length) },
-    ]);
-    const chartLabel = state.chartType === "boxplot" ? "Boîte = médiane et quartiles (Q1–Q3) ; moustaches = 1,5×IQR ; points = valeurs atypiques" : "Largeur = densité estimée des valeurs (estimation par noyau)";
-    setMethodology(`n = ${points.length} pays (${natureBreakdown(points)}) · ${chartLabel}.`);
-  }
+const CHART_LABELS: Record<ChartKind, string> = {
+  scatter: "Nuage",
+  bubble: "Bulles",
+  line: "Ligne",
+  area: "Aire",
+  bar: "Classement",
+  groupedBar: "Groupées",
+  stackedBar: "Empilées",
+  histogram: "Histo",
+  donut: "Donut",
+  radar: "Radar",
+  polarArea: "Polaire",
+  heatmap: "Heatmap",
+  box: "Boîtes",
+};
+
+const CHART_DOTS: Record<ChartKind, string> = {
+  scatter: "bg-cyan",
+  bubble: "bg-cyan",
+  line: "bg-indigo-400",
+  area: "bg-sky-400",
+  bar: "bg-gold",
+  groupedBar: "bg-orange-400",
+  stackedBar: "bg-error",
+  histogram: "bg-emerald-400",
+  donut: "bg-pink-400",
+  radar: "bg-indigo-400",
+  polarArea: "bg-teal-400",
+  heatmap: "bg-warning",
+  box: "bg-violet-400",
+};
+
+const CHART_NOTES: Record<ChartKind, string> = {
+  scatter:
+    "Nuage de points : un point par pays (X horizontal, 1re variable Y vertical) à l'année sélectionnée, avec droite OLS et r de Pearson dès 3 pays communs.",
+  bubble:
+    "Bulles : identique au nuage, avec un rayon proportionnel à la racine carrée de la variable de taille. La taille n'est utilisée que pour ce type.",
+  line:
+    "Ligne : une courbe par variable Y (moyenne Afrique), ou une courbe par groupe quand une seule Y est sélectionnée. Période 2000 → année choisie.",
+  area:
+    "Aire : mêmes séries que la ligne, avec remplissage translucide pour lire volumes et tendances. Une couleur par variable Y.",
+  bar:
+    "Barres de classement : les 15 pays les mieux classés sur la 1re variable Y, colorés selon le groupe choisi.",
+  groupedBar:
+    "Barres groupées : top 10 pays (triés sur la 1re Y), une série de barres côte à côte par variable Y — idéal pour comparer plusieurs indicateurs.",
+  stackedBar:
+    "Barres empilées : top 10 pays, une pile par pays avec une strate par variable Y. À réserver à des indicateurs exprimés dans la même unité.",
+  histogram:
+    "Histogramme : distribution de la 1re variable Y sur les pays filtrés (bins de Sturges). En mode région / revenu, les barres sont empilées par groupe.",
+  donut:
+    "Donut : répartition par groupe de la somme de la 1re Y (ou du nombre de pays si des valeurs sont négatives). En mode pôle, les parts sont calculées par variable Y.",
+  radar:
+    "Radar : profils normalisés 0–100 sur les variables Y sélectionnées (+ indicateurs de référence si moins de 3). Un polygone par groupe région / revenu ; en mode pôle, une enveloppe Afrique colorée par pôle.",
+  polarArea:
+    "Aire polaire : valeurs normalisées 0–100 par variable Y, en rayons. Un anneau par groupe région / revenu ; en mode pôle, une seule aire colorée par pôle.",
+  heatmap:
+    "Heatmap de corrélation (SVG) : matrice de Pearson entre X et les variables Y, suppression par paire, n minimal affiché au survol. Export SVG disponible.",
+  box:
+    "Boîtes à moustaches (SVG) : min / q1 / médiane / q3 / max + points aberrants. Par groupe région / revenu sur la 1re Y ; en mode pôle, une boîte par variable Y. Export SVG disponible.",
+};
+
+const REGION_LABELS: Record<string, string> = {
+  "Central Africa": "Afrique centrale",
+  "East Africa": "Afrique de l'Est",
+  "North Africa": "Afrique du Nord",
+  "Southern Africa": "Afrique australe",
+  "West Africa": "Afrique de l'Ouest",
+};
+
+const INCOME_ORDER = ["Low income", "Lower middle income", "Upper middle income", "High income"];
+const INCOME_LABELS: Record<string, string> = {
+  "Low income": "Revenu faible",
+  "Lower middle income": "Revenu intermédiaire inférieur",
+  "Upper middle income": "Revenu intermédiaire supérieur",
+  "High income": "Revenu élevé",
+};
+const INCOME_COLORS: Record<string, string> = {
+  "Low income": "#fb7185",
+  "Lower middle income": "#ff8a4c",
+  "Upper middle income": "#f5b84b",
+  "High income": "#34d399",
+};
+
+const SHORT_LABELS: Record<string, string> = {
+  gdp: "PIB",
+  gdp_per_capita_ppp: "PIB/hab",
+  gdp_growth: "Croissance",
+  government_debt: "Dette publ.",
+  external_debt: "Dette ext.",
+  inflation: "Inflation",
+  population: "Population",
+  unemployment: "Chômage",
+  gini_index: "Gini",
+  fdi_inflows: "IDE",
+  exports_gdp: "Exportations",
+  imports_gdp: "Importations",
+  gross_savings: "Épargne",
+  capital_formation: "Investissement",
+  life_expectancy: "Espérance de vie",
+  infant_mortality: "Mortalité infantile",
+  under5_mortality: "Mortalité <5 ans",
+  maternal_mortality: "Mortalité mat.",
+  health_expenditure_gdp: "Santé % PIB",
+  health_expenditure_capita: "Santé/hab",
+  physicians_density: "Médecins",
+  hospital_beds: "Lits hôpital",
+  immunization_dpt: "Vaccin DPT",
+  immunization_measles: "Vaccin rougeole",
+  literacy_rate: "Alphabétisation",
+  youth_literacy_rate: "Alphab. jeunes",
+  primary_enrollment: "Primaire",
+  secondary_enrollment: "Secondaire",
+  tertiary_enrollment: "Supérieur",
+  pupil_teacher_ratio: "Élèves/enseignant",
+  education_expenditure_gdp: "Éduc. % PIB",
+  internet_users: "Internet",
+  electricity_access: "Électricité",
+  electricity_access_rural: "Électricité rurale",
+  basic_water_access: "Eau potable",
+  basic_sanitation_access: "Assainissement",
+  mobile_subscriptions: "Mobile",
+  broadband_subscriptions: "Haut débit",
+  paved_roads: "Routes bitumées",
+  air_passengers: "Trafic aérien",
+  renewable_energy: "Énergies renouv.",
+};
+
+const DEFAULT_SCOPE: PanelScope = {
+  year: 2024,
+  region: "all",
+  income: "all",
+  includeImputed: true,
+};
+
+/** Défauts appliqués UNIQUEMENT aux nouveaux panneaux. */
+const defaultScope: PanelScope = { ...DEFAULT_SCOPE };
+
+let profiles: [string, CountryProfile][] = [];
+const orderedIndicators: IndicatorMeta[] = [];
+const indicatorByShort = new Map<string, IndicatorMeta>();
+const poleByIndicator = new Map<string, Pole>();
+let panelSeq = 0;
+let panels: PanelModel[] = [];
+let activePanelId: string | null = null;
+let editingId: string | null = null;
+let draftType: ChartKind = "scatter";
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+let dataReady = false;
+let listsRendered = false;
+
+const charts = new Map<string, Chart>();
+const customSvgs = new Map<string, SVGSVGElement>();
+
+// ── DOM & formatting helpers ─────────────────────────────────────────────────
+
+function byId<T extends HTMLElement = HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`[studio] élément #${id} introuvable`);
+  return element as T;
 }
 
-function renderComparison(wrap: HTMLElement) {
-  const indX = indByShort(state.indicatorX)!;
-  const indY = indByShort(state.indicatorY)!;
-  const xs = crossSection(state.indicatorX, state.year);
-  const ys = crossSection(state.indicatorY, state.year);
-  const byIso3Y = new Map(ys.map((p) => [p.iso3, p]));
-  const paired = xs.filter((p) => byIso3Y.has(p.iso3)).map((p) => ({ ...p, y: byIso3Y.get(p.iso3)!.value }));
-  if (paired.length < 4) {
-    wrap.innerHTML = emptyMsg("Pas assez de pays communs aux deux indicateurs pour cette sélection.");
-    return;
-  }
-
-  const xVals = paired.map((p) => p.value);
-  const yVals = paired.map((p) => p.y);
-  const reg = linearRegression(xVals, yVals);
-  const minX = Math.min(...xVals);
-  const maxX = Math.max(...xVals);
-
-  const canvas = makeCanvas(wrap);
-  const datasets: any[] = [
-    {
-      type: state.chartType === "bubble" ? "bubble" : "scatter",
-      label: `${indX.name} vs ${indY.name}`,
-      data: paired.map((p) => ({ x: p.value, y: p.y, name: p.name })),
-      backgroundColor: COLORS[0] + "bb",
-      pointRadius: 5,
-      pointHoverRadius: 7,
-    },
-  ];
-
-  if (state.chartType === "bubble") {
-    const pops = paired.map((p) => DATA.profiles[p.iso3]?.latest?.population || 0);
-    const maxPop = Math.max(...pops, 1);
-    datasets[0].data = paired.map((p, i) => ({ x: p.value, y: p.y, r: 5 + (pops[i] / maxPop) * 20, name: p.name }));
-  } else {
-    datasets.push({
-      type: "line",
-      label: "Régression linéaire",
-      data: [
-        { x: minX, y: reg.slope * minX + reg.intercept },
-        { x: maxX, y: reg.slope * maxX + reg.intercept },
-      ],
-      borderColor: "#5A6C7D",
-      borderDash: [6, 4],
-      borderWidth: 1.5,
-      pointRadius: 0,
-      fill: false,
-    });
-  }
-
-  currentChart = new Chart(canvas.getContext("2d")!, {
-    type: state.chartType === "bubble" ? "bubble" : "scatter",
-    data: { datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: { title: { display: true, text: indX.name + unitLabel(indX), color: textColor(), font: { size: 12, weight: "bold" } }, ticks: { color: textColor() }, grid: { color: gridColor() } },
-        y: { title: { display: true, text: indY.name + unitLabel(indY), color: textColor(), font: { size: 12, weight: "bold" } }, ticks: { color: textColor() }, grid: { color: gridColor() } },
-      },
-      plugins: {
-        legend: { display: state.chartType !== "bubble", labels: { color: textColor() } },
-        tooltip: {
-          callbacks: {
-            label: (c: any) => `${c.raw.name}: ${formatValue(c.raw.x, indX.short_name)}, ${formatValue(c.raw.y, indY.short_name)}`,
-          },
-        },
-      },
-    } as any,
-  });
-
-  setHeader(`${indX.name} vs ${indY.name}`, `${paired.length} pays · ${state.year}`);
-  setStatsStrip([
-    { label: "Corrélation (r)", value: reg.r.toFixed(2) },
-    { label: "R²", value: reg.r2.toFixed(2) },
-    { label: "n", value: String(paired.length) },
-  ]);
-  const extra = state.chartType === "bubble" ? "taille des bulles = population" : "droite = régression linéaire (moindres carrés)";
-  setMethodology(`Corrélation de Pearson calculée sur ${paired.length} pays disposant des deux indicateurs pour ${state.year} · ${extra}.`);
+function esc(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function correlationColor(v: number): string {
-  const clamped = Math.max(-1, Math.min(1, v));
-  const stops: [number[], number[]] = clamped < 0 ? [[26, 58, 92], [244, 247, 252]] : [[244, 247, 252], [255, 107, 53]];
-  const t = clamped < 0 ? clamped + 1 : clamped;
-  const [r, g, b] = stops[0].map((c, i) => Math.round(c + t * (stops[1][i] - c)));
-  return `rgb(${r},${g},${b})`;
+function truncate(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
-function truncateLabel(s: string, n: number): string {
-  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+function normalizeSearch(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 }
 
-function wrapCanvasText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number) {
-  const words = text.split(" ");
-  let line = "";
-  const lines: string[] = [];
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = w;
-    } else {
-      line = test;
-    }
-  }
-  if (line) lines.push(line);
-  const truncated = lines.slice(0, 2);
-  const startY = y - ((truncated.length - 1) * lineHeight) / 2;
-  truncated.forEach((l, i) => ctx.fillText(l, x, startY + i * lineHeight));
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
 }
 
-function drawHeatmap(canvas: HTMLCanvasElement, labels: string[], matrix: number[][]) {
-  const n = labels.length;
-  const cell = Math.max(46, Math.min(80, Math.floor(500 / n)));
-  const leftW = 175;
-  const topH = 125;
-  const pad = 16;
-  const width = leftW + cell * n + pad;
-  const height = topH + cell * n + pad;
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
-  canvas.style.width = width + "px";
-  canvas.style.height = height + "px";
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(dpr, dpr);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, width, height);
-
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      const v = matrix[i][j];
-      const x = leftW + j * cell;
-      const y = topH + i * cell;
-      ctx.fillStyle = isNaN(v) ? "#E4EBF2" : correlationColor(v);
-      ctx.fillRect(x, y, cell - 3, cell - 3);
-      ctx.fillStyle = !isNaN(v) && Math.abs(v) > 0.55 ? "#ffffff" : "#0A1628";
-      ctx.font = "700 12px Inter, Arial, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(isNaN(v) ? "–" : v.toFixed(2), x + (cell - 3) / 2, y + (cell - 3) / 2);
-    }
-  }
-
-  ctx.fillStyle = "#0A1628";
-  ctx.font = "600 11.5px Inter, Arial, sans-serif";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  labels.forEach((label, i) => {
-    const y = topH + i * cell + (cell - 3) / 2;
-    wrapCanvasText(ctx, truncateLabel(label, 30), leftW - 10, y, 160, 13);
-  });
-
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  labels.forEach((label, j) => {
-    const x = leftW + j * cell + (cell - 3) / 2;
-    ctx.save();
-    ctx.translate(x, topH - 10);
-    ctx.rotate(-Math.PI / 4);
-    ctx.fillText(truncateLabel(label, 24), 0, 0);
-    ctx.restore();
-  });
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
-function renderCorrelation(wrap: HTMLElement) {
-  const keys = state.indicatorsMulti;
-  if (keys.length < 3) {
-    wrap.innerHTML = emptyMsg("Choisissez au moins 3 indicateurs pour une matrice de corrélation.");
-    return;
-  }
-  const inds = keys.map((k) => indByShort(k)!);
-  const valuesByKey: Record<string, Record<string, number>> = {};
-  keys.forEach((k) => {
-    valuesByKey[k] = {};
-    crossSection(k, state.year).forEach((p) => {
-      valuesByKey[k][p.iso3] = p.value;
-    });
-  });
-  const { matrix } = correlationMatrix(valuesByKey);
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
 
-  const canvas = document.createElement("canvas");
-  wrap.appendChild(canvas);
-  currentCanvas = canvas;
-  drawHeatmap(canvas, inds.map((i) => i.name), matrix);
+function withAlpha(hex: string, alpha: number): string {
+  const clean = hex.replace("#", "");
+  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
+  const value = Number.parseInt(full, 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
-  let best = { i: 0, j: 1, v: 0 };
-  for (let i = 0; i < matrix.length; i++) {
-    for (let j = 0; j < matrix.length; j++) {
-      if (i === j) continue;
-      if (!isNaN(matrix[i][j]) && Math.abs(matrix[i][j]) > Math.abs(best.v)) best = { i, j, v: matrix[i][j] };
-    }
-  }
+function indicator(short: string): IndicatorMeta {
+  return indicatorByShort.get(short) ?? { code: short, short_name: short, name: short, unit: "" };
+}
 
-  setHeader("Matrice de corrélation", `${inds.length} indicateurs · ${state.year}`);
-  setStatsStrip([{ label: "Corrélation la plus forte", value: `${inds[best.i].name} ↔ ${inds[best.j].name} (r=${best.v.toFixed(2)})` }]);
-  setMethodology(
-    `Corrélations de Pearson calculées par paire, chacune sur les pays disposant des deux indicateurs pour ${state.year} (suppression par paire des valeurs manquantes) · ${state.includeImputed ? "observées + imputées (ML)" : "valeurs observées uniquement"}.`
+function poleOf(short: string): Pole {
+  return poleByIndicator.get(short) ?? "Economy";
+}
+
+function shortLabel(short: string): string {
+  const override = SHORT_LABELS[short];
+  if (override) return override;
+  const name = indicator(short).name.replace(/\([^)]*\)/g, "").split(",")[0].trim();
+  return name.length > 24 ? `${name.slice(0, 23)}…` : name;
+}
+
+function axisTitle(short: string): string {
+  const meta = indicator(short);
+  return meta.unit ? `${meta.name} (${meta.unit})` : meta.name;
+}
+
+function groupDimensionName(group: GroupKind): string {
+  return group === "region" ? "région" : group === "income" ? "niveau de revenu" : "pôle";
+}
+
+function describeCorrelation(r: number | null): string {
+  if (r == null || !Number.isFinite(r)) return "données insuffisantes";
+  const abs = Math.abs(r);
+  const strength = abs >= 0.7 ? "forte" : abs >= 0.4 ? "modérée" : abs >= 0.2 ? "faible" : "quasi nulle";
+  const direction = abs < 0.05 ? "" : r > 0 ? "positive" : "négative";
+  return direction ? `${strength} ${direction}` : strength;
+}
+
+function slug(value: string): string {
+  const clean = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return clean || "panneau";
+}
+
+function endYear(scope: PanelScope): number {
+  return Math.max(scope.year, FIRST_YEAR + 1);
+}
+
+function formatBin(value: number): string {
+  if (Math.abs(value) >= 1000) return compactNumber(value);
+  const rounded = round1(value);
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace(".", ",");
+}
+
+function isCustomType(chart: ChartKind): boolean {
+  return chart === "heatmap" || chart === "box";
+}
+
+// ── Data access (périmètre du panneau) ──────────────────────────────────────
+
+function inScope(profile: CountryProfile, scope: PanelScope): boolean {
+  return (
+    (scope.region === "all" || profile.region === scope.region) &&
+    (scope.income === "all" || profile.income_level === scope.income)
   );
 }
 
-function renderEvolution(wrap: HTMLElement) {
-  const ind = indByShort(state.indicatorX)!;
-  const canvas = makeCanvas(wrap);
-  const datasets: any[] = [];
+function trendPoint(profile: CountryProfile, short: string, year: number): TrendPoint | undefined {
+  return (profile.trends?.[short] || []).find((point) => point.year === year);
+}
 
-  if (state.countries.length === 0) {
-    const series = africaAverageSeries(state.indicatorX, state.yearFrom, state.yearTo);
-    if (series.length < 2) {
-      wrap.innerHTML = emptyMsg("Pas assez de données pour cette période.");
-      return;
+function usablePoint(point: TrendPoint | undefined, scope: PanelScope): point is TrendPoint & { value: number } {
+  return (
+    !!point &&
+    point.value != null &&
+    Number.isFinite(point.value) &&
+    (scope.includeImputed || !point.is_imputed)
+  );
+}
+
+function crossSection(short: string, scope: PanelScope): Cell[] {
+  const cells: Cell[] = [];
+  for (const [iso3, profile] of profiles) {
+    if (!inScope(profile, scope)) continue;
+    const point = trendPoint(profile, short, scope.year);
+    if (!usablePoint(point, scope)) continue;
+    cells.push({
+      iso3,
+      name: profile.name,
+      region: profile.region,
+      income: profile.income_level,
+      value: point.value,
+      isImputed: point.is_imputed,
+    });
+  }
+  return cells;
+}
+
+function meanSeries(
+  short: string,
+  match: (profile: CountryProfile) => boolean,
+  from: number,
+  to: number,
+  scope: PanelScope,
+  normalize = false
+): SeriesPoint[] {
+  const points: SeriesPoint[] = [];
+  for (let year = from; year <= to; year++) {
+    let total = 0;
+    let count = 0;
+    for (const [, profile] of profiles) {
+      if (!inScope(profile, scope) || !match(profile)) continue;
+      const point = trendPoint(profile, short, year);
+      if (!usablePoint(point, scope)) continue;
+      total += point.value;
+      count += 1;
     }
-    datasets.push({ label: "Moyenne Afrique", data: series.map((t) => ({ x: t.year, y: t.value })), borderColor: COLORS[0], backgroundColor: COLORS[0] + "22", pointRadius: 2.5, tension: 0.3, fill: true });
+    if (count > 0) points.push({ x: year, y: total / count, n: count });
+  }
+  if (normalize && points.length) {
+    const base = points[0].y;
+    if (Number.isFinite(base) && base !== 0) points.forEach((point) => (point.y = (point.y / base) * 100));
+  }
+  return points;
+}
+
+function axisScale(short: string, scope: PanelScope): { min: number; max: number } {
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const [, profile] of profiles) {
+    if (!inScope(profile, scope)) continue;
+    const point = trendPoint(profile, short, scope.year);
+    if (!usablePoint(point, scope)) continue;
+    min = Math.min(min, point.value);
+    max = Math.max(max, point.value);
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: 0, max: 1 };
+  if (max === min) return { min: min - 1, max: max + 1 };
+  return { min, max };
+}
+
+function normalizedMean(
+  short: string,
+  group: GroupKind,
+  groupValue: string | null,
+  scope: PanelScope
+): number | null {
+  const scale = axisScale(short, scope);
+  let total = 0;
+  let count = 0;
+  for (const [, profile] of profiles) {
+    if (!inScope(profile, scope)) continue;
+    if (group !== "pole" && groupValue != null) {
+      const attribute = group === "region" ? profile.region : profile.income_level;
+      if (attribute !== groupValue) continue;
+    }
+    const point = trendPoint(profile, short, scope.year);
+    if (!usablePoint(point, scope)) continue;
+    total += ((point.value - scale.min) / (scale.max - scale.min)) * 100;
+    count += 1;
+  }
+  return count > 0 ? total / count : null;
+}
+
+function groupDefs(group: GroupKind): GroupDef[] {
+  if (group === "region") {
+    const regions = [...new Set(profiles.map(([, profile]) => profile.region).filter(Boolean))].sort();
+    return regions.map((region, index) => ({
+      value: region,
+      label: REGION_LABELS[region] ?? region,
+      color: COLORS[index % COLORS.length],
+    }));
+  }
+  if (group === "income") {
+    const present = new Set(profiles.map(([, profile]) => profile.income_level));
+    return INCOME_ORDER.filter((income) => present.has(income)).map((income, index) => ({
+      value: income,
+      label: INCOME_LABELS[income] ?? income,
+      color: INCOME_COLORS[income] ?? COLORS[index % COLORS.length],
+    }));
+  }
+  return POLES.map((pole) => ({ value: pole, label: POLE_META[pole].label, color: POLE_COLORS[pole] ?? COLORS[0] }));
+}
+
+function groupKeyOfCell(panel: PanelModel, cell: { region: string; income: string }): string {
+  if (panel.group === "region") return cell.region;
+  if (panel.group === "income") return cell.income;
+  return poleOf(primaryY(panel));
+}
+
+function axisMatch(group: GroupKind, value: string): (profile: CountryProfile) => boolean {
+  return (profile) => (group === "region" ? profile.region === value : profile.income_level === value);
+}
+
+// ── Panneaux : modèle, Y multiples et libellés ──────────────────────────────
+
+function nextPanelId(): string {
+  panelSeq += 1;
+  return `panel-${panelSeq}`;
+}
+
+function makePanel(seed: Partial<PanelModel>): PanelModel {
+  const y = seed.y && seed.y.length ? seed.y.slice(0, MAX_Y) : [DEFAULT_Y];
+  return {
+    id: seed.id ?? nextPanelId(),
+    title: seed.title ?? null,
+    chart: seed.chart ?? "scatter",
+    x: seed.x ?? DEFAULT_X,
+    y,
+    size: seed.size ?? DEFAULT_SIZE,
+    year: seed.year ?? defaultScope.year,
+    region: seed.region ?? defaultScope.region,
+    income: seed.income ?? defaultScope.income,
+    includeImputed: seed.includeImputed ?? defaultScope.includeImputed,
+    group: seed.group ?? "region",
+    width: seed.width ?? 1,
+  };
+}
+
+function defaultPanels(): PanelModel[] {
+  // Périmètres volontairement différents pour démontrer l'indépendance.
+  return [
+    makePanel({
+      chart: "bubble",
+      x: DEFAULT_X,
+      y: [DEFAULT_Y],
+      size: "population",
+      group: "region",
+      year: 2024,
+      region: "all",
+      income: "all",
+      includeImputed: true,
+    }),
+    makePanel({
+      chart: "scatter",
+      x: "gdp_growth",
+      y: ["inflation"],
+      group: "region",
+      year: 2020,
+      region: "West Africa",
+      income: "all",
+      includeImputed: true,
+    }),
+  ];
+}
+
+function panelById(id: string | null): PanelModel | undefined {
+  return id ? panels.find((panel) => panel.id === id) : undefined;
+}
+
+function activePanel(): PanelModel | undefined {
+  return panelById(activePanelId) ?? panels[0];
+}
+
+function panelY(panel: PanelModel): string[] {
+  const valid = panel.y.filter((short) => indicatorByShort.has(short));
+  return (valid.length ? valid : panel.y.length ? panel.y : [DEFAULT_Y]).slice(0, MAX_Y);
+}
+
+function primaryY(panel: PanelModel): string {
+  return panelY(panel)[0] ?? DEFAULT_Y;
+}
+
+function autoTitle(chart: ChartKind, x: string, ys: string[]): string {
+  const first = shortLabel(ys[0] ?? DEFAULT_Y);
+  const more = ys.length > 1 ? ` +${ys.length - 1}` : "";
+  switch (chart) {
+    case "line":
+      return `Évolution — ${first}${more}`;
+    case "area":
+      return `Aire — ${first}${more}`;
+    case "bar":
+      return `Classement — ${first}`;
+    case "groupedBar":
+      return `Barres groupées — ${first}${more}`;
+    case "stackedBar":
+      return `Barres empilées — ${first}${more}`;
+    case "histogram":
+      return `Distribution — ${first}`;
+    case "donut":
+      return `Répartition — ${first}`;
+    case "radar":
+      return `Radar — ${first}${more}`;
+    case "polarArea":
+      return `Polaire — ${first}${more}`;
+    case "heatmap":
+      return `Corrélations — ${first}${more}`;
+    case "box":
+      return `Boîtes — ${first}${more}`;
+    default:
+      return `${shortLabel(x)} × ${first}`;
+  }
+}
+
+function displayTitle(panel: PanelModel): string {
+  return panel.title?.trim() || autoTitle(panel.chart, panel.x, panelY(panel));
+}
+
+function panelSubtitle(panel: PanelModel): string {
+  const group = groupDimensionName(panel.group);
+  const yCount = panelY(panel).length > 1 ? ` · ${panelY(panel).length} var. Y` : "";
+  if (panel.chart === "line" || panel.chart === "area") {
+    return `${CHART_LABELS[panel.chart]} · moyennes par ${group} · ${FIRST_YEAR}–${endYear(panel)}${yCount}`;
+  }
+  if (panel.chart === "heatmap") return `${CHART_LABELS.heatmap} · ${heatmapVariables(panel).length} variables · ${panel.year}`;
+  if (panel.chart === "box") return `${CHART_LABELS.box} · ${group} · ${panel.year}`;
+  if (panel.chart === "donut") {
+    const mode = panel.group === "pole" ? "parts par variable" : group === "région" ? "parts par région" : `parts par ${group}`;
+    return `${CHART_LABELS.donut} · ${mode} · ${panel.year}`;
+  }
+  return `${CHART_LABELS[panel.chart]} · ${group} · ${panel.year}${yCount}`;
+}
+
+// ── Données dérivées par panneau ────────────────────────────────────────────
+
+function scatterRows(panel: PanelModel): ScatterRow[] {
+  const yShort = primaryY(panel);
+  const xMap = new Map(crossSection(panel.x, panel).map((cell) => [cell.iso3, cell] as const));
+  const yMap = new Map(crossSection(yShort, panel).map((cell) => [cell.iso3, cell] as const));
+  const useSize = panel.chart === "bubble" && panel.size !== "none";
+  const sizeMap = useSize ? new Map(crossSection(panel.size, panel).map((cell) => [cell.iso3, cell] as const)) : null;
+  const rows: ScatterRow[] = [];
+  for (const [iso3, xCell] of xMap) {
+    const yCell = yMap.get(iso3);
+    if (!yCell) continue;
+    const sizeCell = sizeMap?.get(iso3) ?? null;
+    rows.push({
+      iso3,
+      name: xCell.name,
+      region: xCell.region,
+      income: xCell.income,
+      x: xCell.value,
+      y: yCell.value,
+      xImputed: xCell.isImputed,
+      yImputed: yCell.isImputed,
+      size: sizeCell?.value ?? null,
+      sizeImputed: sizeCell?.isImputed ?? false,
+    });
+  }
+  // Robust view: drop the most extreme 2% on each axis so a single
+  // hyperinflation or collapse outlier does not flatten the scatter.
+  if (rows.length >= 12) {
+    const xs = rows.map((row) => row.x).sort((a, b) => a - b);
+    const ys = rows.map((row) => row.y).sort((a, b) => a - b);
+    const low = Math.floor(rows.length * 0.02);
+    const high = Math.ceil(rows.length * 0.98) - 1;
+    const xMin = xs[low];
+    const xMax = xs[high];
+    const yMin = ys[low];
+    const yMax = ys[high];
+    return rows.filter(
+      (row) => row.x >= xMin && row.x <= xMax && row.y >= yMin && row.y <= yMax
+    );
+  }
+  return rows;
+}
+
+function barCells(panel: PanelModel): Cell[] {
+  return [...crossSection(primaryY(panel), panel)].sort((a, b) => b.value - a.value);
+}
+
+function lineSeries(panel: PanelModel): Series[] {
+  const from = FIRST_YEAR;
+  const to = panel.year;
+  const ys = panelY(panel);
+  const series: Series[] = [];
+
+  if (ys.length > 1) {
+    ys.forEach((short, index) => {
+      const points = meanSeries(short, () => true, from, to, panel);
+      if (points.length > 1) {
+        series.push({
+          label: shortLabel(short),
+          short,
+          color: COLORS[index % COLORS.length],
+          points,
+        });
+      }
+    });
+    return series;
+  }
+
+  const short = ys[0];
+  if (panel.group === "pole") {
+    const points = meanSeries(short, () => true, from, to, panel);
+    if (points.length > 1) {
+      series.push({ label: shortLabel(short), short, color: POLE_COLORS[poleOf(short)] ?? COLORS[0], points });
+    }
+    return series;
+  }
+
+  for (const group of groupDefs(panel.group)) {
+    const points = meanSeries(short, axisMatch(panel.group, group.value), from, to, panel);
+    if (points.length > 1) {
+      series.push({ label: group.label, short, color: group.color, points });
+    }
+  }
+  const africa = meanSeries(short, () => true, from, to, panel);
+  if (africa.length > 1) {
+    series.push({ label: "Moyenne Afrique", short, color: "#94a3b8", dashed: true, points: africa });
+  }
+  return series;
+}
+
+function histogramData(panel: PanelModel): HistogramData | null {
+  const short = primaryY(panel);
+  const cells = crossSection(short, panel);
+  if (cells.length < 2) return null;
+  const values = cells.map((cell) => cell.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const binCount = sturgesBinCount(values.length);
+  const width = max - min || 1;
+  const edges = Array.from({ length: binCount + 1 }, (_, index) => min + index * width);
+  const groups: GroupDef[] =
+    panel.group === "pole"
+      ? [{ value: "__all", label: "Pays", color: POLE_COLORS[poleOf(short)] ?? COLORS[0] }]
+      : groupDefs(panel.group);
+  const datasets = groups
+    .map((group) => {
+      const counts = new Array<number>(binCount).fill(0);
+      for (const cell of cells) {
+        if (group.value !== "__all" && groupKeyOfCell(panel, cell) !== group.value) continue;
+        let index = Math.floor((cell.value - min) / width);
+        index = Math.max(0, Math.min(binCount - 1, index));
+        counts[index] += 1;
+      }
+      return { label: group.label, color: group.color, counts };
+    })
+    .filter((dataset) => dataset.counts.some((count) => count > 0));
+  if (!datasets.length) return null;
+  const labels = edges.slice(0, -1).map((edge, index) => `${formatBin(edge)}–${formatBin(edges[index + 1])}`);
+  return { labels, edges, datasets, total: cells.length };
+}
+
+function donutData(panel: PanelModel): DonutData | null {
+  const ys = panelY(panel);
+  interface Slice {
+    label: string;
+    color: string;
+    values: number[];
+  }
+  const slices: Slice[] = [];
+  if (panel.group === "pole") {
+    const byPole = new Map<string, Slice>();
+    for (const short of ys) {
+      const pole = poleOf(short);
+      const existing = byPole.get(pole);
+      const slice =
+        existing ?? { label: POLE_META[pole].label, color: POLE_COLORS[pole] ?? COLORS[0], values: [] };
+      crossSection(short, panel).forEach((cell) => slice.values.push(cell.value));
+      byPole.set(pole, slice);
+    }
+    slices.push(...[...byPole.values()].filter((slice) => slice.values.length > 0));
   } else {
-    state.countries.forEach((iso3, i) => {
-      const color = COLORS[i % COLORS.length];
-      const name = DATA.profiles[iso3]?.name || iso3;
-      let trend = (DATA.profiles[iso3]?.trends?.[state.indicatorX] || []).filter((t) => t.year >= state.yearFrom && t.year <= state.yearTo);
-      if (!state.includeImputed) trend = trend.filter((t) => !t.is_imputed);
-      datasets.push({
-        label: name,
-        data: trend.map((t) => ({ x: t.year, y: t.value })),
-        borderColor: color,
-        backgroundColor: color + "22",
-        pointBackgroundColor: trend.map((t) => (t.is_imputed ? color + "55" : color)),
-        pointRadius: trend.map((t) => (t.is_imputed ? 4 : 2.5)),
-        tension: 0.3,
-        fill: false,
-      });
+    const cells = crossSection(primaryY(panel), panel);
+    for (const group of groupDefs(panel.group)) {
+      const matching = cells.filter((cell) => groupKeyOfCell(panel, cell) === group.value);
+      if (!matching.length) continue;
+      slices.push({ label: group.label, color: group.color, values: matching.map((cell) => cell.value) });
+    }
+  }
+  if (!slices.length) return null;
+  const allValues = slices.flatMap((slice) => slice.values);
+  const useSum = allValues.every((value) => value >= 0);
+  return {
+    labels: slices.map((slice) => slice.label),
+    values: slices.map((slice) => (useSum ? sum(slice.values) : slice.values.length)),
+    colors: slices.map((slice) => slice.color),
+    mode: useSum ? "sum" : "count",
+    total: slices.reduce((total, slice) => total + (useSum ? sum(slice.values) : slice.values.length), 0),
+  };
+}
+
+function radarAxes(panel: PanelModel): string[] {
+  const keys: string[] = [];
+  const add = (short: string) => {
+    if (indicatorByShort.has(short) && !keys.includes(short)) keys.push(short);
+  };
+  panelY(panel).forEach(add);
+  RADAR_COMPANIONS.forEach(add);
+  return keys.slice(0, RADAR_MAX_AXES);
+}
+
+function heatmapVariables(panel: PanelModel): string[] {
+  const vars: string[] = [];
+  const add = (short: string) => {
+    if (indicatorByShort.has(short) && !vars.includes(short)) vars.push(short);
+  };
+  add(panel.x);
+  panelY(panel).forEach(add);
+  return vars.slice(0, 7);
+}
+
+function heatmapData(panel: PanelModel): HeatmapData | null {
+  const vars = heatmapVariables(panel);
+  if (vars.length < 2) return null;
+  const maps = vars.map((short) => new Map(crossSection(short, panel).map((cell) => [cell.iso3, cell.value] as const)));
+  const matrix: number[][] = Array.from({ length: vars.length }, () => new Array<number>(vars.length).fill(NaN));
+  const samples: number[][] = Array.from({ length: vars.length }, () => new Array<number>(vars.length).fill(0));
+  for (let i = 0; i < vars.length; i++) {
+    for (let j = 0; j < vars.length; j++) {
+      if (i === j) {
+        matrix[i][j] = 1;
+        samples[i][j] = maps[i].size;
+        continue;
+      }
+      const common = [...maps[i].keys()].filter((iso3) => maps[j].has(iso3));
+      samples[i][j] = common.length;
+      matrix[i][j] =
+        common.length < 3 ? NaN : pearson(common.map((iso3) => maps[i].get(iso3) as number), common.map((iso3) => maps[j].get(iso3) as number));
+    }
+  }
+  return { vars, matrix, samples };
+}
+
+function boxData(panel: PanelModel): BoxDatum[] | null {
+  if (panel.group === "pole") {
+    const boxes = panelY(panel)
+      .map((short, index) => ({
+        label: shortLabel(short),
+        color: POLE_COLORS[poleOf(short)] ?? COLORS[index % COLORS.length],
+        values: crossSection(short, panel).map((cell) => cell.value),
+      }))
+      .filter((box) => box.values.length >= 2);
+    return boxes.length ? boxes : null;
+  }
+  const short = primaryY(panel);
+  const cells = crossSection(short, panel);
+  const boxes = groupDefs(panel.group)
+    .map((group) => ({
+      label: group.label,
+      color: group.color,
+      values: cells.filter((cell) => groupKeyOfCell(panel, cell) === group.value).map((cell) => cell.value),
+    }))
+    .filter((box) => box.values.length >= 2);
+  return boxes.length ? boxes : null;
+}
+
+// ── Insights par panneau ────────────────────────────────────────────────────
+
+function panelInsight(panel: PanelModel): PanelInsight {
+  if (panel.chart === "scatter" || panel.chart === "bubble") {
+    const rows = scatterRows(panel);
+    const r =
+      rows.length >= 3 ? linearRegression(rows.map((row) => row.x), rows.map((row) => row.y)).r : null;
+    return { n: rows.length, r, extra: String(panel.year) };
+  }
+  if (panel.chart === "line" || panel.chart === "area") {
+    return { n: crossSection(primaryY(panel), panel).length, r: null, extra: `${FIRST_YEAR}–${endYear(panel)}` };
+  }
+  if (panel.chart === "bar") {
+    return { n: barCells(panel).length, r: null, extra: `${panel.year} · top ${BAR_LIMIT}` };
+  }
+  if (panel.chart === "groupedBar" || panel.chart === "stackedBar") {
+    return { n: barCells(panel).length, r: null, extra: `${panel.year} · top ${MULTI_BAR_LIMIT}` };
+  }
+  if (panel.chart === "histogram") {
+    const data = histogramData(panel);
+    const bins = data ? data.edges.length - 1 : 0;
+    return { n: crossSection(primaryY(panel), panel).length, r: null, extra: `${bins} bins · ${panel.year}` };
+  }
+  if (panel.chart === "donut") {
+    const data = donutData(panel);
+    const mode = data?.mode === "count" ? "effectifs" : "somme";
+    return { n: data?.labels.length ?? 0, r: null, extra: `${mode} · ${panel.year}` };
+  }
+  if (panel.chart === "heatmap") {
+    return { n: heatmapVariables(panel).length, r: null, extra: `${panel.year} · Pearson` };
+  }
+  if (panel.chart === "box") {
+    return { n: boxData(panel)?.length ?? 0, r: null, extra: `${panel.year} · min/q1/méd/q3/max` };
+  }
+  const axes = radarAxes(panel);
+  return { n: axes.length, r: null, extra: `${panel.year} · 0–100` };
+}
+
+// ── Options Chart.js communes ───────────────────────────────────────────────
+
+function legendOptions(display = true) {
+  return {
+    display,
+    position: "bottom" as const,
+    labels: {
+      color: textColor(),
+      boxWidth: 8,
+      boxHeight: 8,
+      usePointStyle: true,
+      font: { size: 9.5 },
+      padding: 10,
+    },
+  };
+}
+
+function tooltipOptions() {
+  return {
+    backgroundColor: "#fffdf8",
+    borderColor: "#ddd2bf",
+    borderWidth: 1,
+    titleColor: "#14201d",
+    bodyColor: "#c7d6e6",
+    padding: 9,
+    cornerRadius: 8,
+    displayColors: true,
+  };
+}
+
+function linearAxis(titleText: string) {
+  return {
+    type: "linear" as const,
+    title: {
+      display: true,
+      text: titleText,
+      color: textColor(),
+      font: { size: 10, weight: 600 as const },
+      padding: { top: 4 },
+    },
+    ticks: {
+      color: textColor(),
+      font: { size: 9.5 },
+      maxTicksLimit: 6,
+      callback: (value: unknown) => compactNumber(Number(value)),
+    },
+    grid: { color: gridColor() },
+    border: { display: false },
+  };
+}
+
+function bubbleRadius(size: number | null, maxSize: number): number {
+  if (size == null || !Number.isFinite(size) || size <= 0 || maxSize <= 0) return 4;
+  return 4 + Math.sqrt(size / maxSize) * 14;
+}
+
+// ── Constructeurs de graphiques Chart.js ────────────────────────────────────
+
+function buildScatter(panel: PanelModel): BuildResult {
+  const isBubble = panel.chart === "bubble";
+  const yShort = primaryY(panel);
+  const rows = scatterRows(panel);
+  if (rows.length < 3) {
+    return {
+      message:
+        "Pas assez de pays communs aux deux variables (minimum 3). Élargissez les filtres ou activez les valeurs imputées.",
+    };
+  }
+
+  const maxSize = Math.max(...rows.map((row) => row.size ?? 0), 0);
+  const datasets: any[] = [];
+  for (const group of groupDefs(panel.group)) {
+    const points = rows.filter((row) => groupKeyOfCell(panel, row) === group.value);
+    if (!points.length) continue;
+    const color = group.color;
+    const data = points.map((row) => ({
+      x: row.x,
+      y: row.y,
+      ...(isBubble ? { r: bubbleRadius(row.size, maxSize) } : {}),
+      name: row.name,
+      iso3: row.iso3,
+      size: row.size,
+      observed: !row.xImputed && !row.yImputed,
+    }));
+    datasets.push({
+      label: group.label,
+      data,
+      backgroundColor: withAlpha(color, 0.68),
+      borderColor: color,
+      borderWidth: 1,
+      ...(isBubble
+        ? { hoverBorderWidth: 2 }
+        : {
+            pointRadius: 4.5,
+            pointHoverRadius: 6.5,
+            pointBorderColor: color,
+            pointBackgroundColor: withAlpha(color, 0.68),
+          }),
     });
   }
 
-  currentChart = new Chart(canvas.getContext("2d")!, {
-    type: "line",
-    data: { datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: { type: "linear", title: { display: true, text: "Année", color: textColor() }, ticks: { color: textColor(), maxRotation: 0, autoSkip: true, maxTicksLimit: 10 }, grid: { color: gridColor() } },
-        y: { title: { display: true, text: ind.name + unitLabel(ind), color: textColor(), font: { size: 12, weight: "bold" } }, ticks: { color: textColor() }, grid: { color: gridColor() } },
-      },
-      plugins: { legend: { labels: { color: textColor(), boxWidth: 14, font: { size: 12, weight: "bold" } } } },
-    } as any,
-  });
+  const regression = linearRegression(
+    rows.map((row) => row.x),
+    rows.map((row) => row.y)
+  );
+  const minX = Math.min(...rows.map((row) => row.x));
+  const maxX = Math.max(...rows.map((row) => row.x));
+  if (maxX > minX) {
+    datasets.push({
+      type: "line",
+      label: `Tendance OLS (r = ${regression.r.toFixed(2)})`,
+      data: [
+        { x: minX, y: regression.slope * minX + regression.intercept },
+        { x: maxX, y: regression.slope * maxX + regression.intercept },
+      ],
+      borderColor: "#94a3b8",
+      borderDash: [5, 4],
+      borderWidth: 1.25,
+      pointRadius: 0,
+      pointHoverRadius: 0,
+      fill: false,
+      tension: 0,
+    });
+  }
 
-  const scope = state.countries.length ? state.countries.map((c) => DATA.profiles[c]?.name).join(", ") : "Moyenne Afrique";
-  setHeader(`Évolution — ${ind.name}`, `${scope} · ${state.yearFrom}–${state.yearTo}`);
-  setMethodology(`Point plein = donnée observée · point clair = valeur imputée (ML)${state.includeImputed ? "" : " (imputations exclues)"}.`);
+  const xMeta = indicator(panel.x);
+  const yMeta = indicator(yShort);
+  const sizeName = isBubble && panel.size !== "none" ? indicator(panel.size).name : null;
+
+  return {
+    config: {
+      type: isBubble ? "bubble" : "scatter",
+      data: { datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 4, right: 8, bottom: 0, left: 0 } },
+        interaction: { mode: "nearest", intersect: true },
+        scales: {
+          x: linearAxis(axisTitle(panel.x)),
+          y: linearAxis(axisTitle(yShort)),
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              title: (items: any[]) => items[0]?.raw?.name ?? "",
+              label: (context: any) => {
+                const raw = context.raw ?? {};
+                const lines = [
+                  `${xMeta.name} : ${formatValue(Number(raw.x), panel.x)}`,
+                  `${yMeta.name} : ${formatValue(Number(raw.y), yShort)}`,
+                ];
+                if (sizeName && raw.size != null) {
+                  lines.push(`${sizeName} : ${formatValue(Number(raw.size), panel.size)}`);
+                }
+                return lines;
+              },
+            },
+          },
+        },
+      },
+    },
+  };
 }
 
-function renderRanking(wrap: HTMLElement) {
-  const ind = indByShort(state.indicatorX)!;
-  let points = crossSection(state.indicatorX, state.year);
-  points = points.sort((a, b) => (state.rankOrder === "desc" ? b.value - a.value : a.value - b.value)).slice(0, state.rankTopN);
-  if (!points.length) {
-    wrap.innerHTML = emptyMsg("Aucune donnée pour cette sélection.");
+function buildLine(panel: PanelModel, filled: boolean): BuildResult {
+  const series = lineSeries(panel);
+  if (!series.length) {
+    return { message: "Pas assez de données pour tracer une évolution sur cette période." };
+  }
+  const to = endYear(panel);
+  const ys = panelY(panel);
+  const yTitle = ys.length > 1 ? "Valeurs (unités multiples)" : axisTitle(ys[0]);
+  const shorts = series.map((item) => item.short);
+
+  return {
+    config: {
+      type: "line",
+      data: {
+        datasets: series.map((item) => ({
+          label: item.label,
+          data: item.points.map((point) => ({ x: point.x, y: point.y })),
+          borderColor: item.color,
+          backgroundColor: withAlpha(item.color, filled ? 0.18 : 0.08),
+          borderWidth: item.dashed ? 1.5 : 2,
+          borderDash: item.dashed ? [5, 4] : undefined,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          fill: filled && !item.dashed,
+          tension: 0.28,
+          spanGaps: true,
+        })),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 6, right: 8, bottom: 0, left: 0 } },
+        interaction: { mode: "nearest", intersect: false },
+        scales: {
+          x: {
+            type: "linear",
+            min: FIRST_YEAR,
+            max: to,
+            title: {
+              display: true,
+              text: "Année",
+              color: textColor(),
+              font: { size: 10, weight: 600 },
+            },
+            ticks: {
+              color: textColor(),
+              font: { size: 9.5 },
+              stepSize: 5,
+              callback: (value: unknown) => String(Math.round(Number(value))),
+            },
+            grid: { color: gridColor() },
+            border: { display: false },
+          },
+          y: linearAxis(yTitle),
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              label: (context: any) => {
+                const label = context.dataset?.label ?? "";
+                const value = Number(context.parsed?.y);
+                const short = shorts[context.datasetIndex] ?? ys[0];
+                return `${label} : ${formatValue(value, short)}`;
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildBar(panel: PanelModel): BuildResult {
+  const short = primaryY(panel);
+  const cells = barCells(panel);
+  if (!cells.length) {
+    return { message: "Aucun pays ne dispose de cette variable pour cette année. Changez d'année ou de variable." };
+  }
+  const top = cells.slice(0, BAR_LIMIT);
+  const datasets: any[] = [];
+  for (const group of groupDefs(panel.group)) {
+    const data = top.map((cell) => (groupKeyOfCell(panel, cell) === group.value ? cell.value : null));
+    if (!data.some((value) => value != null)) continue;
+    datasets.push({
+      label: group.label,
+      data,
+      backgroundColor: withAlpha(group.color, 0.78),
+      borderColor: group.color,
+      borderWidth: 1,
+      borderRadius: 4,
+      borderSkipped: false,
+      maxBarThickness: 15,
+      // One non-null value per country: keep every bar aligned on the same
+      // slot instead of staggering it across empty group slots.
+      grouped: false,
+    });
+  }
+
+  return {
+    config: {
+      type: "bar",
+      data: { labels: top.map((cell) => cell.name), datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: "y",
+        layout: { padding: { top: 2, right: 8, bottom: 0, left: 0 } },
+        interaction: { mode: "nearest", intersect: true },
+        scales: {
+          x: linearAxis(axisTitle(short)),
+          y: {
+            ticks: { color: textColor(), font: { size: 9.5 }, autoSkip: false },
+            grid: { display: false },
+            border: { display: false },
+          },
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              title: (items: any[]) => items[0]?.label ?? "",
+              label: (context: any) =>
+                `${context.dataset?.label ?? ""} : ${formatValue(Number(context.parsed?.x), short)}`,
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildMultiBar(panel: PanelModel, stacked: boolean): BuildResult {
+  const ys = panelY(panel);
+  const cells = barCells(panel);
+  if (!cells.length) {
+    return { message: "Aucun pays ne dispose de la première variable Y pour cette année." };
+  }
+  const top = cells.slice(0, MULTI_BAR_LIMIT);
+  const valueMaps = ys.map(
+    (short) => new Map(crossSection(short, panel).map((cell) => [cell.iso3, cell.value] as const))
+  );
+  const datasets = ys.map((short, index) => ({
+    label: shortLabel(short),
+    data: top.map((cell) => valueMaps[index].get(cell.iso3) ?? null),
+    backgroundColor: withAlpha(COLORS[index % COLORS.length], 0.75),
+    borderColor: COLORS[index % COLORS.length],
+    borderWidth: 1,
+    borderRadius: stacked ? 0 : 4,
+    borderSkipped: false,
+    maxBarThickness: 14,
+    ...(stacked ? { stack: "stack-0" } : {}),
+  }));
+
+  return {
+    config: {
+      type: "bar",
+      data: { labels: top.map((cell) => cell.name), datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: "y",
+        layout: { padding: { top: 2, right: 8, bottom: 0, left: 0 } },
+        interaction: { mode: "nearest", intersect: true },
+        scales: {
+          x: { ...linearAxis("Valeurs"), stacked },
+          y: {
+            stacked,
+            ticks: { color: textColor(), font: { size: 9.5 }, autoSkip: false },
+            grid: { display: false },
+            border: { display: false },
+          },
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              title: (items: any[]) => items[0]?.label ?? "",
+              label: (context: any) => {
+                const short = ys[context.datasetIndex] ?? primaryY(panel);
+                return `${context.dataset?.label ?? ""} : ${formatValue(Number(context.parsed?.x), short)}`;
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildHistogram(panel: PanelModel): BuildResult {
+  const data = histogramData(panel);
+  if (!data) {
+    return { message: "Pas assez de valeurs pour construire un histogramme (minimum 2 pays)." };
+  }
+  return {
+    config: {
+      type: "bar",
+      data: {
+        labels: data.labels,
+        datasets: data.datasets.map((dataset) => ({
+          label: dataset.label,
+          data: dataset.counts,
+          backgroundColor: withAlpha(dataset.color, 0.72),
+          borderColor: dataset.color,
+          borderWidth: 1,
+          borderRadius: 3,
+          borderSkipped: false,
+          stack: "hist",
+        })),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 2, right: 8, bottom: 0, left: 0 } },
+        interaction: { mode: "nearest", intersect: true },
+        scales: {
+          x: {
+            stacked: true,
+            ticks: {
+              color: textColor(),
+              font: { size: 8.5 },
+              maxRotation: 40,
+              minRotation: 0,
+              autoSkip: true,
+              maxTicksLimit: 10,
+            },
+            grid: { display: false },
+            border: { display: false },
+          },
+          y: {
+            stacked: true,
+            title: {
+              display: true,
+              text: "Nombre de pays",
+              color: textColor(),
+              font: { size: 9.5, weight: 600 },
+            },
+            ticks: { color: textColor(), font: { size: 9 }, precision: 0 },
+            grid: { color: gridColor() },
+            border: { display: false },
+          },
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              title: (items: any[]) => `Bin ${items[0]?.label ?? ""}`,
+              label: (context: any) => `${context.dataset?.label ?? ""} : ${context.parsed?.y ?? 0} pays`,
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildDonut(panel: PanelModel): BuildResult {
+  const data = donutData(panel);
+  if (!data) {
+    return { message: "Pas assez de données pour calculer une répartition." };
+  }
+  return {
+    config: {
+      type: "doughnut",
+      data: {
+        labels: data.labels,
+        datasets: [
+          {
+            data: data.values,
+            backgroundColor: data.colors.map((color) => withAlpha(color, 0.82)),
+            borderColor: "#fffdf8",
+            borderWidth: 2,
+            hoverOffset: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "62%",
+        layout: { padding: { top: 4, right: 6, bottom: 0, left: 6 } },
+        plugins: {
+          legend: {
+            ...legendOptions(),
+            position: "bottom" as const,
+            labels: { ...legendOptions().labels, font: { size: 8.5 }, padding: 6 },
+          },
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              label: (context: any) => {
+                const value = Number(context.raw);
+                const formatted = data.mode === "sum" ? compactNumber(value) : `${value} pays`;
+                return `${context.label ?? ""} : ${formatted}`;
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildRadar(panel: PanelModel): BuildResult {
+  const axes = radarAxes(panel);
+  if (axes.length < 3) {
+    return { message: "Le radar nécessite au moins 3 variables Y disponibles dans le jeu de données." };
+  }
+  const datasets: any[] = [];
+  if (panel.group === "pole") {
+    const data = axes.map((short) => {
+      const mean = normalizedMean(short, "pole", null, panel);
+      return mean == null ? null : round1(mean);
+    });
+    if (data.every((value) => value == null)) {
+      return { message: "Aucune donnée normalisable pour cette sélection." };
+    }
+    datasets.push({
+      label: "Moyenne Afrique",
+      data,
+      borderColor: "#0b5d4b",
+      backgroundColor: "rgba(34, 211, 238, 0.12)",
+      borderWidth: 2,
+      pointRadius: 3,
+      pointHoverRadius: 4.5,
+      pointBackgroundColor: axes.map((short) => POLE_COLORS[poleOf(short)] ?? COLORS[0]),
+      pointBorderColor: axes.map((short) => POLE_COLORS[poleOf(short)] ?? COLORS[0]),
+      fill: true,
+      spanGaps: false,
+    });
+  } else {
+    for (const group of groupDefs(panel.group)) {
+      const data = axes.map((short) => {
+        const mean = normalizedMean(short, panel.group, group.value, panel);
+        return mean == null ? null : round1(mean);
+      });
+      if (data.every((value) => value == null)) continue;
+      datasets.push({
+        label: group.label,
+        data,
+        borderColor: group.color,
+        backgroundColor: withAlpha(group.color, 0.14),
+        borderWidth: 2,
+        pointRadius: 2.5,
+        pointHoverRadius: 4,
+        pointBackgroundColor: group.color,
+        pointBorderColor: group.color,
+        fill: true,
+        spanGaps: false,
+      });
+    }
+  }
+  if (!datasets.length) {
+    return { message: "Aucune donnée normalisable pour cette sélection." };
+  }
+
+  const options: any = radarOpts();
+  options.scales.r.min = 0;
+  options.scales.r.max = 100;
+  options.scales.r.ticks = { display: false, backdropColor: "transparent" };
+  options.scales.r.pointLabels = {
+    ...(options.scales.r.pointLabels || {}),
+    font: { size: 9, weight: 600 },
+  };
+  options.layout = { padding: { top: 4, bottom: 4, left: 24, right: 24 } };
+  options.plugins = {
+    ...(options.plugins || {}),
+    legend: legendOptions(),
+    tooltip: {
+      ...tooltipOptions(),
+      callbacks: {
+        label: (context: any) => {
+          const value = Number(context.raw);
+          return Number.isFinite(value) ? `${context.dataset?.label ?? ""} : ${value.toFixed(1)} / 100` : "";
+        },
+      },
+    },
+  };
+
+  return {
+    config: {
+      type: "radar",
+      data: { labels: axes.map((short) => shortLabel(short)), datasets },
+      options,
+    },
+  };
+}
+
+function buildPolar(panel: PanelModel): BuildResult {
+  const axes = radarAxes(panel);
+  if (axes.length < 2) {
+    return { message: "L'aire polaire nécessite au moins 2 variables disponibles." };
+  }
+  let datasets: any[] = [];
+  if (panel.group === "pole") {
+    const data = axes.map((short) => {
+      const mean = normalizedMean(short, "pole", null, panel);
+      return mean == null ? 0 : round1(mean);
+    });
+    datasets.push({
+      label: "Moyenne Afrique",
+      data,
+      backgroundColor: axes.map((short) => withAlpha(POLE_COLORS[poleOf(short)] ?? COLORS[0], 0.65)),
+      borderColor: axes.map((short) => POLE_COLORS[poleOf(short)] ?? COLORS[0]),
+      borderWidth: 1,
+    });
+  } else {
+    for (const group of groupDefs(panel.group)) {
+      const data = axes.map((short) => {
+        const mean = normalizedMean(short, panel.group, group.value, panel);
+        return mean == null ? 0 : round1(mean);
+      });
+      if (data.every((value) => value === 0)) continue;
+      datasets.push({
+        label: group.label,
+        data,
+        backgroundColor: withAlpha(group.color, 0.3),
+        borderColor: group.color,
+        borderWidth: 1.5,
+      });
+    }
+  }
+  if (!datasets.length) {
+    return { message: "Aucune donnée normalisable pour cette sélection." };
+  }
+
+  return {
+    config: {
+      type: "polarArea",
+      data: { labels: axes.map((short) => shortLabel(short)), datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 4, right: 8, bottom: 0, left: 8 } },
+        scales: {
+          r: {
+            min: 0,
+            max: 100,
+            ticks: { display: false, backdropColor: "transparent" },
+            grid: { color: gridColor() },
+            angleLines: { color: gridColor() },
+            pointLabels: { color: textColor(), font: { size: 9, weight: 600 } },
+          },
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              label: (context: any) =>
+                `${context.label ?? ""} — ${context.dataset?.label ?? ""} : ${Number(context.raw).toFixed(1)} / 100`,
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildPanelConfig(panel: PanelModel): BuildResult {
+  if (!indicatorByShort.has(panel.x) || !panelY(panel).every((short) => indicatorByShort.has(short))) {
+    return { message: "Sélectionnez des variables valides dans le panneau de configuration." };
+  }
+  try {
+    switch (panel.chart) {
+      case "scatter":
+      case "bubble":
+        return buildScatter(panel);
+      case "line":
+        return buildLine(panel, false);
+      case "area":
+        return buildLine(panel, true);
+      case "bar":
+        return buildBar(panel);
+      case "groupedBar":
+        return buildMultiBar(panel, false);
+      case "stackedBar":
+        return buildMultiBar(panel, true);
+      case "histogram":
+        return buildHistogram(panel);
+      case "donut":
+        return buildDonut(panel);
+      case "radar":
+        return buildRadar(panel);
+      case "polarArea":
+        return buildPolar(panel);
+      default:
+        return { message: "Type de graphique non pris en charge." };
+    }
+  } catch (error) {
+    console.error("[studio] construction du graphique", error);
+    return { message: "Impossible de tracer ce graphique avec la sélection courante." };
+  }
+}
+
+// ── Rendu custom SVG : heatmap & boîtes à moustaches ────────────────────────
+
+function corrColor(value: number): string {
+  if (!Number.isFinite(value)) return "#efe8da";
+  const clamped = Math.max(-1, Math.min(1, value));
+  const base = [246, 241, 231];
+  const target = clamped >= 0 ? [217, 85, 43] : [14, 116, 144];
+  const weight = Math.pow(Math.abs(clamped), 0.9);
+  const rgb = base.map((channel, index) => Math.round(channel + (target[index] - channel) * weight));
+  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
+function corrTextColor(value: number): string {
+  if (!Number.isFinite(value)) return "#7e95ad";
+  return "#14201d";
+}
+
+function buildHeatmapSvg(data: HeatmapData): string {
+  const n = data.vars.length;
+  const labelWidth = 104;
+  const cell = 52;
+  const rowHeight = 32;
+  const top = 36;
+  const width = labelWidth + n * cell + 12;
+  const height = top + n * rowHeight + 12;
+  const parts: string[] = [];
+  parts.push(
+    `<svg viewBox="0 0 ${width} ${height}" class="block h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Matrice de corrélation de Pearson" xmlns="http://www.w3.org/2000/svg">`
+  );
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#fffdf8"/>`);
+
+  data.vars.forEach((short, index) => {
+    const center = labelWidth + index * cell + cell / 2;
+    parts.push(
+      `<text x="${center}" y="${top - 12}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="7.5" font-weight="700" fill="#6b7a74">${esc(truncate(shortLabel(short), 11))}</text>`
+    );
+  });
+
+  for (let row = 0; row < n; row++) {
+    const y = top + row * rowHeight;
+    parts.push(
+      `<text x="${labelWidth - 8}" y="${y + rowHeight / 2 + 3}" text-anchor="end" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#14201d">${esc(truncate(shortLabel(data.vars[row]), 14))}</text>`
+    );
+    for (let col = 0; col < n; col++) {
+      const x = labelWidth + col * cell;
+      const value = data.matrix[row][col];
+      const sample = data.samples[row][col];
+      const isDiagonal = row === col;
+      const fill = isDiagonal ? "#e7e0d2" : corrColor(value);
+      const text = isDiagonal ? "1.00" : Number.isFinite(value) ? value.toFixed(2) : "–";
+      const foreground = isDiagonal ? "#7e95ad" : corrTextColor(value);
+      const title = `${shortLabel(data.vars[row])} × ${shortLabel(data.vars[col])} — r = ${Number.isFinite(value) ? value.toFixed(2) : "n/a"} (n = ${sample})`;
+      parts.push(
+        `<g><title>${esc(title)}</title><rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${rowHeight - 4}" rx="4" fill="${fill}"/><text x="${x + cell / 2}" y="${y + rowHeight / 2 + 3.5}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="${foreground}">${text}</text></g>`
+      );
+    }
+  }
+  parts.push(
+    `<text x="${labelWidth}" y="${height - 3}" font-family="Manrope, system-ui, sans-serif" font-size="7.5" fill="#6b7a74">Pearson · bleu = négatif · or = positif</text>`
+  );
+  parts.push("</svg>");
+  return parts.join("");
+}
+
+function buildBoxSvg(boxes: BoxDatum[]): string {
+  const width = 560;
+  const height = 300;
+  const left = 54;
+  const right = 14;
+  const top = 16;
+  const bottom = 46;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const summaries = boxes.map((box) => ({ ...box, summary: summarize(box.values) }));
+  let min = Math.min(...summaries.map((item) => item.summary.min));
+  let max = Math.max(...summaries.map((item) => item.summary.max));
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return "";
+  if (max === min) {
+    min -= 1;
+    max += 1;
+  }
+  const pad = (max - min) * 0.08;
+  min -= pad;
+  max += pad;
+  const yScale = (value: number) => top + ((max - value) / (max - min)) * plotHeight;
+  const slot = plotWidth / summaries.length;
+  const boxWidth = Math.max(14, Math.min(46, slot * 0.46));
+
+  const parts: string[] = [];
+  parts.push(
+    `<svg viewBox="0 0 ${width} ${height}" class="block h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Boîtes à moustaches par groupe" xmlns="http://www.w3.org/2000/svg">`
+  );
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#fffdf8"/>`);
+
+  for (let tick = 0; tick <= 4; tick++) {
+    const value = min + ((max - min) * tick) / 4;
+    const y = yScale(value);
+    parts.push(
+      `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="#ddd2bf" stroke-width="1"/>`
+    );
+    parts.push(
+      `<text x="${left - 7}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="8" fill="#6b7a74">${compactNumber(value)}</text>`
+    );
+  }
+
+  summaries.forEach((item, index) => {
+    const center = left + slot * (index + 0.5);
+    const { summary, color } = item;
+    const yMin = yScale(summary.min);
+    const yMax = yScale(summary.max);
+    const yQ1 = yScale(summary.q1);
+    const yQ3 = yScale(summary.q3);
+    const yMedian = yScale(summary.median);
+    const title = `${item.label} — n=${summary.n} · médiane ${compactNumber(summary.median)} · min ${compactNumber(summary.min)} · max ${compactNumber(summary.max)}`;
+    parts.push(`<g><title>${esc(title)}</title>`);
+    parts.push(
+      `<line x1="${center}" y1="${yMin.toFixed(1)}" x2="${center}" y2="${yMax.toFixed(1)}" stroke="${color}" stroke-width="1.4"/>`
+    );
+    parts.push(
+      `<line x1="${(center - 9).toFixed(1)}" y1="${yMin.toFixed(1)}" x2="${(center + 9).toFixed(1)}" y2="${yMin.toFixed(1)}" stroke="${color}" stroke-width="1.4"/>`
+    );
+    parts.push(
+      `<line x1="${(center - 9).toFixed(1)}" y1="${yMax.toFixed(1)}" x2="${(center + 9).toFixed(1)}" y2="${yMax.toFixed(1)}" stroke="${color}" stroke-width="1.4"/>`
+    );
+    const rectY = Math.min(yQ1, yQ3);
+    const rectH = Math.max(2, Math.abs(yQ1 - yQ3));
+    parts.push(
+      `<rect x="${(center - boxWidth / 2).toFixed(1)}" y="${rectY.toFixed(1)}" width="${boxWidth.toFixed(1)}" height="${rectH.toFixed(1)}" rx="2" fill="${withAlpha(color, 0.3)}" stroke="${color}" stroke-width="1.4"/>`
+    );
+    parts.push(
+      `<line x1="${(center - boxWidth / 2).toFixed(1)}" y1="${yMedian.toFixed(1)}" x2="${(center + boxWidth / 2).toFixed(1)}" y2="${yMedian.toFixed(1)}" stroke="${color}" stroke-width="2.2"/>`
+    );
+    summary.outliers.forEach((outlier) => {
+      const oy = yScale(outlier);
+      parts.push(`<circle cx="${center}" cy="${oy.toFixed(1)}" r="2.3" fill="${withAlpha(color, 0.9)}"/>`);
+    });
+    parts.push("</g>");
+    parts.push(
+      `<text x="${center}" y="${height - bottom + 18}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#14201d">${esc(truncate(item.label, 13))}</text>`
+    );
+    parts.push(
+      `<text x="${center}" y="${height - bottom + 31}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" fill="#6b7a74">n=${summary.n}</text>`
+    );
+  });
+
+  parts.push(
+    `<line x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="#ddd2bf" stroke-width="1"/>`
+  );
+  parts.push("</svg>");
+  return parts.join("");
+}
+
+function renderCustomPanel(panel: PanelModel): BuildResult {
+  try {
+    if (panel.chart === "heatmap") {
+      const data = heatmapData(panel);
+      if (!data) return { message: "La heatmap nécessite au moins 2 variables valides (X + Y)." };
+      return { svg: buildHeatmapSvg(data) };
+    }
+    const boxes = boxData(panel);
+    if (!boxes) return { message: "Pas assez de valeurs (minimum 2) pour dessiner des boîtes à moustaches." };
+    return { svg: buildBoxSvg(boxes) };
+  } catch (error) {
+    console.error("[studio] rendu SVG", error);
+    return { message: "Impossible de dessiner ce graphique SVG." };
+  }
+}
+
+// ── Rendu de la grille de panneaux ──────────────────────────────────────────
+
+const ICONS = {
+  config:
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h4M12 7h8M4 17h8M16 17h4"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg>',
+  duplicate:
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  up: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>',
+  down: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10l6 6 6-6"/></svg>',
+  width:
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="1.6"/><path d="M12 5v14"/></svg>',
+  trash:
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/></svg>',
+  csv: '<svg width="12" height="12"><use href="#ic-filetype-csv"/></svg>',
+  svg: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 10.5L12 15l4.5-4.5"/><path d="M5 21h14"/></svg>',
+};
+
+function iconButton(
+  action: string,
+  label: string,
+  icon: string,
+  options: { disabled?: boolean } = {}
+): string {
+  return `<button type="button" data-action="${action}" title="${esc(label)}" aria-label="${esc(label)}"${
+    options.disabled ? " disabled" : ""
+  } class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-cyan disabled:cursor-not-allowed disabled:opacity-25">${icon}</button>`;
+}
+
+function insightHtml(panel: PanelModel): string {
+  const insight = panelInsight(panel);
+  const unit =
+    panel.chart === "heatmap"
+      ? "var."
+      : panel.chart === "donut"
+        ? "gr."
+        : panel.chart === "box"
+          ? "boîtes"
+          : panel.chart === "radar" || panel.chart === "polarArea"
+            ? "axes"
+            : "pays";
+  const parts = [
+    `<span class="inline-flex items-baseline gap-1"><b class="num text-[11px] font-bold text-ink">${insight.n}</b>${unit}</span>`,
+  ];
+  if (insight.r != null) {
+    const tone = insight.r >= 0 ? "text-cyan" : "text-error";
+    parts.push(
+      `<span class="inline-flex items-baseline gap-1" title="${esc(describeCorrelation(insight.r))}">r = <b class="num ${tone}">${insight.r >= 0 ? "+" : ""}${insight.r.toFixed(2)}</b></span>`
+    );
+  }
+  parts.push(`<span class="num text-muted/80">${esc(insight.extra)}</span>`);
+  return parts.join('<span class="text-muted/30">·</span>');
+}
+
+function scopeChipHtml(label: string, title: string): string {
+  return `<button type="button" data-action="config" title="${esc(title)}" class="max-w-[148px] truncate rounded border border-cyan/25 bg-cyan/[0.06] px-1.5 py-[1px] font-mono text-[8px] font-semibold text-cyan/90 transition-colors hover:border-cyan/50 hover:text-cyan">${esc(label)}</button>`;
+}
+
+function chipsHtml(panel: PanelModel): string {
+  const ys = panelY(panel);
+  const shown = ys.slice(0, 3);
+  const chips = shown
+    .map(
+      (short) =>
+        `<button type="button" data-action="config" title="${esc(indicator(short).name)} — configurer les variables" class="max-w-[124px] truncate rounded border border-border/80 bg-surface-2/50 px-1.5 py-[1px] font-mono text-[8px] font-semibold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${esc(shortLabel(short))}</button>`
+    )
+    .join("");
+  const more = ys.length > shown.length ? `<span class="font-mono text-[8px] text-muted/70">+${ys.length - shown.length}</span>` : "";
+  const region = panel.region === "all" ? "Toutes régions" : REGION_LABELS[panel.region] ?? panel.region;
+  const income = panel.income === "all" ? "Tous revenus" : INCOME_LABELS[panel.income] ?? panel.income;
+  const scopeChips = [
+    scopeChipHtml(String(panel.year), `Année ${panel.year}`),
+    scopeChipHtml(region, `Région : ${region}`),
+    scopeChipHtml(income, `Revenu : ${income}`),
+    scopeChipHtml(
+      panel.includeImputed ? "ML inclus" : "Observé seul",
+      panel.includeImputed ? "Valeurs imputées incluses" : "Valeurs imputées exclues"
+    ),
+  ].join("");
+  return `<span class="inline-flex min-w-0 flex-wrap items-center gap-1">${chips}${more}<span class="mx-0.5 h-2.5 w-px shrink-0 bg-border"></span>${scopeChips}</span>`;
+}
+
+function panelCardHtml(panel: PanelModel, index: number, total: number): string {
+  const isActive = panel.id === activePanelId;
+  const custom = isCustomType(panel.chart);
+  const widthClass = panel.width === 2 ? "lg:col-span-2" : "";
+  const activeClass = isActive ? "border-cyan/60 ring-1 ring-cyan/20" : "border-border hover:border-border/90";
+  const heightClass = panel.width === 2 ? "h-[300px] sm:h-[350px]" : "h-[260px] sm:h-[300px]";
+  const title = displayTitle(panel);
+  const subtitle = panelSubtitle(panel);
+
+  return `<article data-panel-id="${panel.id}" data-panel-chart="${panel.chart}" class="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-surface/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors ${widthClass} ${activeClass}">
+    <header class="flex items-start gap-2 border-b border-border/70 px-3 py-2.5">
+      <div class="min-w-0 flex-1">
+        <button type="button" data-action="activate" class="flex w-full min-w-0 items-start gap-2 text-left" title="Activer ce panneau pour l'export">
+          <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${CHART_DOTS[panel.chart]} shadow-[0_0_8px_rgba(34,211,238,0.65)]"></span>
+          <span class="min-w-0">
+            <span class="flex min-w-0 items-center gap-1.5">
+              <span class="truncate font-display text-[12.5px] font-bold tracking-tight text-ink">${esc(title)}</span>
+              <span class="shrink-0 rounded border border-border bg-surface-2/60 px-1 py-[1px] font-mono text-[7.5px] font-bold uppercase tracking-wide text-muted">${CHART_LABELS[panel.chart]}</span>
+            </span>
+            <span class="mt-0.5 block truncate text-[9.5px] font-medium text-muted">${esc(subtitle)}</span>
+          </span>
+        </button>
+        <div class="mt-1 min-w-0 pl-3.5">${chipsHtml(panel)}</div>
+      </div>
+      <div class="flex shrink-0 items-center gap-0.5">
+        ${iconButton("config", "Configurer le panneau", ICONS.config)}
+        ${iconButton("duplicate", "Dupliquer", ICONS.duplicate)}
+        ${iconButton("up", "Monter", ICONS.up, { disabled: index === 0 })}
+        ${iconButton("down", "Descendre", ICONS.down, { disabled: index === total - 1 })}
+        <button type="button" data-action="width" title="${panel.width === 1 ? "Élargir sur 2 colonnes" : "Réduire à 1 colonne"}" aria-label="${panel.width === 1 ? "Élargir sur 2 colonnes" : "Réduire à 1 colonne"}" class="flex h-6 shrink-0 items-center justify-center gap-0.5 rounded-md px-1 text-muted transition-colors hover:bg-surface-2 hover:text-cyan">${ICONS.width}<span class="font-mono text-[8px] font-bold">${panel.width}c</span></button>
+        ${iconButton("remove", "Supprimer le panneau", ICONS.trash)}
+      </div>
+    </header>
+    <div class="relative min-w-0 ${heightClass} px-1.5 pb-1 pt-2">
+      <canvas role="img" aria-label="${esc(title)} — ${esc(subtitle)}"></canvas>
+      <div data-panel-custom class="absolute inset-1.5 hidden overflow-hidden rounded-lg"></div>
+      <div data-panel-message class="absolute inset-2 hidden flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/70 bg-surface/85 px-4 text-center text-[10.5px] leading-snug text-muted"></div>
+    </div>
+    <footer class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/70 px-3 py-1.5">
+      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] font-medium text-muted">${insightHtml(panel)}</div>
+      <div class="flex shrink-0 items-center gap-1">
+        ${
+          custom
+            ? `<button type="button" data-action="svg" title="Exporter ce graphique SVG" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[9px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.svg}SVG</button>`
+            : ""
+        }
+        <button type="button" data-action="csv" title="Exporter les données de ce panneau en CSV" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[9px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.csv}CSV</button>
+      </div>
+    </footer>
+  </article>`;
+}
+
+function showPanelMessage(card: HTMLElement, message: string): void {
+  const element = card.querySelector<HTMLElement>("[data-panel-message]");
+  if (!element) return;
+  element.textContent = message;
+  element.classList.remove("hidden");
+  element.classList.add("flex");
+}
+
+function hidePanelMessage(card: HTMLElement): void {
+  const element = card.querySelector<HTMLElement>("[data-panel-message]");
+  if (!element) return;
+  element.classList.add("hidden");
+  element.classList.remove("flex");
+}
+
+function renderPanelChart(panel: PanelModel): void {
+  const card = document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`);
+  if (!card) return;
+  const canvas = card.querySelector<HTMLCanvasElement>("canvas");
+  const custom = card.querySelector<HTMLElement>("[data-panel-custom]");
+  if (!canvas || !custom) return;
+
+  if (isCustomType(panel.chart)) {
+    canvas.style.display = "none";
+    custom.classList.remove("hidden");
+    const result = renderCustomPanel(panel);
+    if (!result.svg) {
+      custom.innerHTML = "";
+      showPanelMessage(card, result.message ?? "Graphique SVG indisponible.");
+      return;
+    }
+    hidePanelMessage(card);
+    custom.innerHTML = result.svg;
+    const svg = custom.querySelector<SVGSVGElement>("svg");
+    if (svg) customSvgs.set(panel.id, svg);
     return;
   }
-  wrap.style.height = Math.max(384, points.length * 24) + "px";
 
-  const canvas = makeCanvas(wrap);
-  currentChart = new Chart(canvas.getContext("2d")!, {
-    type: "bar",
-    data: {
-      labels: points.map((p) => p.name),
-      datasets: [{ label: ind.name, data: points.map((p) => p.value), backgroundColor: points.map((_, i) => COLORS[i % COLORS.length] + "cc"), borderRadius: 5 }],
-    },
-    options: {
-      indexAxis: "y" as const,
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: { ticks: { color: textColor() }, grid: { color: gridColor() }, title: { display: true, text: ind.name + unitLabel(ind), color: textColor() } },
-        y: { ticks: { color: textColor(), font: { size: 11.5 } }, grid: { display: false } },
-      },
-      plugins: { legend: { display: false } },
-    },
+  custom.classList.add("hidden");
+  custom.innerHTML = "";
+  customSvgs.delete(panel.id);
+  canvas.style.display = "";
+  const result = buildPanelConfig(panel);
+  if (!result.config) {
+    showPanelMessage(card, result.message ?? "Graphique indisponible.");
+    return;
+  }
+  hidePanelMessage(card);
+  try {
+    const chart = new Chart(canvas, result.config);
+    charts.set(panel.id, chart);
+  } catch (error) {
+    console.error("[studio] Chart.js", error);
+    showPanelMessage(card, "Impossible d'afficher ce graphique.");
+  }
+}
+
+function updateStatus(): void {
+  const status = byId("studio-status");
+  const active = activePanel();
+  if (!panels.length) {
+    status.textContent = "Aucun graphique — ajoutez-en un ou choisissez un preset.";
+  } else if (active) {
+    status.textContent = `${panels.length} graphique${panels.length > 1 ? "s" : ""} · actif : ${displayTitle(active)}`;
+  } else {
+    status.textContent = `${panels.length} graphique${panels.length > 1 ? "s" : ""}`;
+  }
+}
+
+function syncExportButtons(): void {
+  const active = activePanel();
+  const custom = !!active && isCustomType(active.chart);
+  const exportButton = byId<HTMLButtonElement>("btn-export-png");
+  const label = byId("btn-export-png-label");
+  label.textContent = custom ? "SVG actif" : "PNG actif";
+  exportButton.title = custom ? "Exporter le panneau SVG actif" : "Exporter le panneau actif en PNG";
+  exportButton.disabled = !active;
+  byId<HTMLButtonElement>("btn-export-csv").disabled = !active;
+  byId<HTMLButtonElement>("btn-export-all").disabled = charts.size === 0;
+}
+
+function renderGrid(): void {
+  for (const chart of charts.values()) chart.destroy();
+  charts.clear();
+  customSvgs.clear();
+
+  const grid = byId("studio-grid");
+  const empty = byId("studio-empty");
+
+  if (!panels.length) {
+    grid.innerHTML = "";
+    empty.style.display = "flex";
+    updateStatus();
+    syncExportButtons();
+    return;
+  }
+
+  empty.style.display = "none";
+  if (!panelById(activePanelId)) activePanelId = panels[0]?.id ?? null;
+
+  grid.innerHTML = panels.map((panel, index) => panelCardHtml(panel, index, panels.length)).join("");
+  panels.forEach(renderPanelChart);
+  updateStatus();
+  syncExportButtons();
+}
+
+function setActivePanel(id: string | null): void {
+  activePanelId = id;
+  document.querySelectorAll<HTMLElement>("[data-panel-id]").forEach((card) => {
+    const on = card.dataset.panelId === id;
+    card.classList.toggle("border-cyan/60", on);
+    card.classList.toggle("ring-1", on);
+    card.classList.toggle("ring-cyan/20", on);
+    card.classList.toggle("border-border", !on);
+    card.classList.toggle("hover:border-border/90", !on);
+  });
+  updateStatus();
+  syncExportButtons();
+}
+
+// ── Actions structurelles ───────────────────────────────────────────────────
+
+function addPanel(seed: Partial<PanelModel> = {}, options: { silent?: boolean } = {}): void {
+  const panel = makePanel(seed);
+  panels.push(panel);
+  activePanelId = panel.id;
+  renderGrid();
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  if (!options.silent) showToast("Panneau ajouté.");
+}
+
+function duplicatePanel(id: string): void {
+  const index = panels.findIndex((panel) => panel.id === id);
+  if (index < 0) return;
+  const source = panels[index];
+  const copy = makePanel({
+    title: source.title,
+    chart: source.chart,
+    x: source.x,
+    y: [...source.y],
+    size: source.size,
+    year: source.year,
+    region: source.region,
+    income: source.income,
+    includeImputed: source.includeImputed,
+    group: source.group,
+    width: source.width,
+  });
+  panels.splice(index + 1, 0, copy);
+  activePanelId = copy.id;
+  renderGrid();
+  showToast("Panneau dupliqué.");
+}
+
+function movePanel(id: string, direction: -1 | 1): void {
+  const index = panels.findIndex((panel) => panel.id === id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= panels.length) return;
+  const [panel] = panels.splice(index, 1);
+  panels.splice(target, 0, panel);
+  renderGrid();
+}
+
+function togglePanelWidth(id: string): void {
+  const panel = panelById(id);
+  if (!panel) return;
+  panel.width = panel.width === 1 ? 2 : 1;
+  renderGrid();
+}
+
+function removePanel(id: string): void {
+  const index = panels.findIndex((panel) => panel.id === id);
+  if (index < 0) return;
+  const chart = charts.get(id);
+  chart?.destroy();
+  charts.delete(id);
+  customSvgs.delete(id);
+  panels.splice(index, 1);
+  if (activePanelId === id) {
+    activePanelId = panels[index]?.id ?? panels[index - 1]?.id ?? null;
+  }
+  renderGrid();
+  showToast("Panneau supprimé.");
+}
+
+// ── Listes de variables (drawer + picker) ───────────────────────────────────
+
+function variableRow(short: string, mode: "drawer" | "picker"): string {
+  const meta = indicator(short);
+  const pole = poleOf(short);
+  const search = normalizeSearch(`${meta.name} ${short} ${POLE_META[pole].label}`);
+  if (mode === "drawer") {
+    return `<label data-var-row data-search="${esc(search)}" class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-2/70">
+      <input type="checkbox" data-y-key="${short}" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-[10.5px] font-semibold text-ink">${esc(meta.name)}</span>
+        <span class="block font-mono text-[8px] text-muted/80">${short}</span>
+      </span>
+    </label>`;
+  }
+  return `<div data-var-row data-search="${esc(search)}" class="flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-surface-2/70">
+    <label class="flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border/70 bg-surface-2/50 px-1 py-0.5 font-mono text-[8px] font-bold text-muted transition-colors hover:text-cyan" title="Définir comme variable X">
+      <input type="radio" name="picker-x" data-picker-x value="${short}" class="h-3 w-3 accent-cyan" />X
+    </label>
+    <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+      <input type="checkbox" data-picker-y value="${short}" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
+      <span class="min-w-0">
+        <span class="block truncate text-[10.5px] font-semibold text-ink">${esc(meta.name)}</span>
+        <span class="block font-mono text-[8px] text-muted/80">${short}</span>
+      </span>
+    </label>
+  </div>`;
+}
+
+function renderVariableLists(): void {
+  if (listsRendered) return;
+  const drawerList = byId("cfg-y-list");
+  const pickerList = byId("picker-list");
+  const build = (mode: "drawer" | "picker"): string =>
+    POLES.map((pole) => {
+      const rows = orderedIndicators
+        .filter((meta) => poleByIndicator.get(meta.short_name) === pole)
+        .map((meta) => variableRow(meta.short_name, mode))
+        .join("");
+      return `<div data-var-group>
+          <p class="sticky top-0 z-[1] bg-surface/95 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.14em] text-muted/80 backdrop-blur-sm">${poleLabel(pole)}</p>
+          <div class="pb-1">${rows}</div>
+        </div>`;
+    }).join("");
+  drawerList.innerHTML = build("drawer");
+  pickerList.innerHTML = build("picker");
+  listsRendered = true;
+}
+
+function poleLabel(pole: string): string {
+  return POLE_META[pole as Pole]?.label ?? pole;
+}
+
+function updateYCounter(): void {
+  const count = byId("cfg-y-list").querySelectorAll<HTMLInputElement>("input[data-y-key]:checked").length;
+  byId("cfg-y-count").textContent = `${count}/${MAX_Y}`;
+}
+
+function updatePickerCounter(): void {
+  const count = byId("picker-list").querySelectorAll<HTMLInputElement>("input[data-picker-y]:checked").length;
+  byId("picker-count").textContent = `${count}/${MAX_Y} Y`;
+}
+
+function filterVariableList(listId: string, query: string): void {
+  const list = byId(listId);
+  const needle = normalizeSearch(query.trim());
+  list.querySelectorAll<HTMLElement>("[data-var-row]").forEach((row) => {
+    const match = !needle || (row.dataset.search ?? "").includes(needle);
+    row.style.display = match ? "" : "none";
+  });
+  list.querySelectorAll<HTMLElement>("[data-var-group]").forEach((group) => {
+    const hasRow = !!group.querySelector<HTMLElement>("[data-var-row]") &&
+      [...group.querySelectorAll<HTMLElement>("[data-var-row]")].some((row) => row.style.display !== "none");
+    group.style.display = hasRow ? "" : "none";
+  });
+}
+
+function enforceMaxY(container: HTMLElement, input: HTMLInputElement, selector: string): boolean {
+  if (!input.checked) return true;
+  const checked = container.querySelectorAll<HTMLInputElement>(`${selector}:checked`);
+  if (checked.length <= MAX_Y) return true;
+  input.checked = false;
+  showToast(`Maximum ${MAX_Y} variables Y par panneau.`);
+  return false;
+}
+
+// ── Drawer de configuration ─────────────────────────────────────────────────
+
+function cfgTitle(): HTMLInputElement {
+  return byId<HTMLInputElement>("cfg-title");
+}
+function cfgX(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-x");
+}
+function cfgYList(): HTMLElement {
+  return byId("cfg-y-list");
+}
+function cfgSize(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-size");
+}
+function cfgGroup(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-group");
+}
+function cfgYear(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-year");
+}
+function cfgRegion(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-region");
+}
+function cfgIncome(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-income");
+}
+function cfgImputed(): HTMLInputElement {
+  return byId<HTMLInputElement>("cfg-imputed");
+}
+
+function paintDraftTypes(): void {
+  document.querySelectorAll<HTMLElement>("[data-cfg-type]").forEach((button) => {
+    button.dataset.active = String(button.dataset.cfgType === draftType);
+  });
+}
+
+function syncDrawerHints(): void {
+  const xUsed = draftType === "scatter" || draftType === "bubble" || draftType === "heatmap";
+  const sizeUsed = draftType === "bubble";
+  cfgX().disabled = !xUsed;
+  byId("hint-x").textContent = xUsed ? "utilisée" : "non utilisée";
+  cfgSize().disabled = !sizeUsed;
+  byId("hint-size").textContent = sizeUsed ? "rayon des bulles" : "non utilisée";
+  byId("cfg-type-hint").textContent = CHART_NOTES[draftType];
+  byId("hint-y").textContent =
+    draftType === "scatter" || draftType === "bubble" || draftType === "bar" || draftType === "histogram"
+      ? "Seule la 1re variable Y est utilisée par ce type."
+      : draftType === "line" || draftType === "area"
+        ? "Une courbe par variable Y (moyenne Afrique) si plusieurs Y."
+        : draftType === "groupedBar" || draftType === "stackedBar"
+          ? "Une série / une strate par variable Y (top 10 pays)."
+          : draftType === "donut"
+            ? "En mode pôle, les parts sont calculées par variable Y."
+            : draftType === "radar" || draftType === "polarArea"
+              ? "Axes = variables Y (complétées si moins de 3)."
+              : draftType === "heatmap"
+                ? "Matrice X + toutes les variables Y (7 max)."
+                : "En mode pôle : une boîte par variable Y ; sinon 1re variable Y par groupe.";
+  byId("cfg-note").textContent =
+    "Le périmètre (année, région, revenu, imputées) est propre à ce panneau ; les autres ne bougent pas. " +
+    (draftType === "bubble"
+      ? "La taille est réservée aux bulles."
+      : draftType === "heatmap" || draftType === "box"
+        ? "Ce type est rendu en SVG : export SVG disponible."
+        : "");
+  updateAutoTitlePlaceholder();
+}
+
+function updateAutoTitlePlaceholder(): void {
+  const checked = [...cfgYList().querySelectorAll<HTMLInputElement>("input[data-y-key]:checked")].map(
+    (input) => input.dataset.yKey ?? DEFAULT_Y
+  );
+  cfgTitle().placeholder = autoTitle(draftType, cfgX().value, checked.length ? checked : [DEFAULT_Y]);
+}
+
+function syncDrawer(panel: PanelModel): void {
+  editingId = panel.id;
+  draftType = panel.chart;
+  cfgTitle().value = panel.title ?? "";
+  cfgX().value = panel.x;
+  cfgX().disabled = !(panel.chart === "scatter" || panel.chart === "bubble" || panel.chart === "heatmap");
+  cfgSize().value = panel.size;
+  cfgGroup().value = panel.group;
+  cfgYear().value = String(panel.year);
+  cfgRegion().value = panel.region;
+  cfgIncome().value = panel.income;
+  cfgImputed().checked = panel.includeImputed;
+  const selected = new Set(panelY(panel));
+  cfgYList().querySelectorAll<HTMLInputElement>("input[data-y-key]").forEach((input) => {
+    input.checked = selected.has(input.dataset.yKey ?? "");
+  });
+  byId<HTMLInputElement>("cfg-search").value = "";
+  filterVariableList("cfg-y-list", "");
+  paintDraftTypes();
+  syncDrawerHints();
+  updateYCounter();
+}
+
+function openDrawer(panel: PanelModel): void {
+  if (!dataReady) {
+    showToast("Les variables sont encore en cours de chargement…");
+    return;
+  }
+  syncDrawer(panel);
+  byId("panel-drawer").classList.remove("hidden");
+  requestAnimationFrame(() => cfgTitle().focus());
+}
+
+function closeDrawer(): void {
+  byId("panel-drawer").classList.add("hidden");
+  editingId = null;
+}
+
+function applyDrawer(): void {
+  const panel = panelById(editingId);
+  if (!panel) {
+    closeDrawer();
+    return;
+  }
+  const ys = [...cfgYList().querySelectorAll<HTMLInputElement>("input[data-y-key]:checked")].map(
+    (input) => input.dataset.yKey ?? ""
+  );
+  if (!ys.length) {
+    showToast("Sélectionnez au moins une variable Y.");
+    return;
+  }
+  panel.chart = draftType;
+  panel.title = cfgTitle().value.trim() || null;
+  panel.x = cfgX().value;
+  panel.y = ys.slice(0, MAX_Y);
+  panel.size = cfgSize().value;
+  panel.group = cfgGroup().value as GroupKind;
+  panel.year = Number(cfgYear().value) || 2024;
+  panel.region = cfgRegion().value;
+  panel.income = cfgIncome().value;
+  panel.includeImputed = cfgImputed().checked;
+  closeDrawer();
+  renderGrid();
+  showToast("Panneau mis à jour.");
+}
+
+// ── Sélecteur de variables (picker) ─────────────────────────────────────────
+
+function pickerPanel(): PanelModel | undefined {
+  return activePanel();
+}
+
+function syncPicker(): void {
+  const panel = pickerPanel();
+  const xValue = panel?.x ?? DEFAULT_X;
+  const yValues = new Set(panel ? panelY(panel) : [DEFAULT_Y]);
+  byId("picker-title").textContent = panel ? "Variables du panneau actif" : "Variables du nouveau panneau";
+  byId("picker-subtitle").textContent = panel
+    ? `${displayTitle(panel)} · ${CHART_LABELS[panel.chart]}`
+    : "Aucun panneau actif — un nouveau panneau sera créé.";
+  byId("picker-list")
+    .querySelectorAll<HTMLInputElement>("input[data-picker-x]")
+    .forEach((input) => {
+      input.checked = input.value === xValue;
+    });
+  byId("picker-list")
+    .querySelectorAll<HTMLInputElement>("input[data-picker-y]")
+    .forEach((input) => {
+      input.checked = yValues.has(input.value);
+    });
+  byId<HTMLInputElement>("picker-search").value = "";
+  filterVariableList("picker-list", "");
+  updatePickerCounter();
+  byId<HTMLButtonElement>("btn-picker-apply").disabled = !dataReady;
+}
+
+function openPicker(): void {
+  if (!dataReady) {
+    showToast("Les variables sont encore en cours de chargement…");
+    return;
+  }
+  syncPicker();
+  byId("variable-picker").classList.remove("hidden");
+  requestAnimationFrame(() => byId<HTMLInputElement>("picker-search").focus());
+}
+
+function closePicker(): void {
+  byId("variable-picker").classList.add("hidden");
+}
+
+function applyPicker(): void {
+  const checked = [...byId("picker-list").querySelectorAll<HTMLInputElement>("input[data-picker-y]:checked")].map(
+    (input) => input.value
+  );
+  if (!checked.length) {
+    showToast("Cochez au moins une variable Y.");
+    return;
+  }
+  const xInput = byId("picker-list").querySelector<HTMLInputElement>("input[data-picker-x]:checked");
+  const xValue = xInput?.value ?? pickerPanel()?.x ?? DEFAULT_X;
+  const panel = pickerPanel();
+  if (panel) {
+    panel.x = xValue;
+    panel.y = checked.slice(0, MAX_Y);
+    renderGrid();
+    showToast("Variables appliquées au panneau actif.");
+  } else {
+    addPanel({ x: xValue, y: checked.slice(0, MAX_Y), chart: "scatter", size: DEFAULT_SIZE });
+    showToast("Nouveau panneau créé avec ces variables.");
+  }
+  closePicker();
+}
+
+// ── Export PNG / SVG / CSV ──────────────────────────────────────────────────
+
+function triggerDownload(url: string, filename: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function downloadCanvas(canvas: HTMLCanvasElement, filename: string): void {
+  triggerDownload(canvas.toDataURL("image/png"), filename);
+}
+
+function downloadSvg(svg: SVGSVGElement, filename: string): void {
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const viewBox = svg.viewBox?.baseVal;
+  if (viewBox && viewBox.width > 0 && viewBox.height > 0) {
+    clone.setAttribute("width", String(viewBox.width));
+    clone.setAttribute("height", String(viewBox.height));
+    clone.setAttribute("style", "background:#0a1421");
+  }
+  const source = `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(clone)}`;
+  const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  triggerDownload(url, filename);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportPanelPNG(id: string): void {
+  const panel = panelById(id);
+  const chart = charts.get(id);
+  if (!panel || !chart) {
+    showToast("Aucun graphique bitmap à exporter pour ce panneau.");
+    return;
+  }
+  const source = chart.canvas;
+  const dpr = source.clientWidth > 0 ? source.width / source.clientWidth : 1;
+  const headerHeight = Math.round(56 * dpr);
+  const output = document.createElement("canvas");
+  output.width = source.width;
+  output.height = source.height + headerHeight;
+  const context = output.getContext("2d");
+  if (!context) return;
+
+  context.fillStyle = "#f6f1e7";
+  context.fillRect(0, 0, output.width, output.height);
+  context.fillStyle = "#fffdf8";
+  context.fillRect(0, 0, output.width, headerHeight);
+  context.fillStyle = "#0b5d4b";
+  context.fillRect(0, headerHeight - Math.max(1, Math.round(2 * dpr)), output.width, Math.max(1, Math.round(2 * dpr)));
+
+  context.textBaseline = "middle";
+  context.fillStyle = "#14201d";
+  context.font = `700 ${Math.round(16 * dpr)}px Fraunces, Manrope, system-ui, sans-serif`;
+  context.fillText(displayTitle(panel), Math.round(18 * dpr), Math.round(22 * dpr), output.width - Math.round(200 * dpr));
+  context.fillStyle = "#6b7a74";
+  context.font = `500 ${Math.round(10 * dpr)}px Manrope, system-ui, sans-serif`;
+  context.fillText(panelSubtitle(panel), Math.round(18 * dpr), Math.round(41 * dpr), output.width - Math.round(160 * dpr));
+  context.fillStyle = "#0b5d4b";
+  context.font = `700 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
+  context.textAlign = "right";
+  context.fillText("OPENDATAVIZ · STUDIO", output.width - Math.round(18 * dpr), Math.round(22 * dpr));
+
+  context.drawImage(source, 0, headerHeight);
+  downloadCanvas(output, `opendataviz-studio-${slug(displayTitle(panel))}-${panel.year}.png`);
+  showToast("PNG du panneau actif exporté.");
+}
+
+function exportPanelSVG(id: string): void {
+  const panel = panelById(id);
+  const svg =
+    customSvgs.get(id) ?? document.querySelector<SVGSVGElement>(`[data-panel-id="${id}"] [data-panel-custom] svg`);
+  if (!panel || !svg) {
+    showToast("Aucun graphique SVG à exporter pour ce panneau.");
+    return;
+  }
+  downloadSvg(svg, `opendataviz-studio-${slug(displayTitle(panel))}-${panel.year}.svg`);
+  showToast("SVG du panneau actif exporté.");
+}
+
+function exportActivePanel(): void {
+  const panel = activePanel();
+  if (!panel) {
+    showToast("Aucun panneau actif.");
+    return;
+  }
+  if (isCustomType(panel.chart)) exportPanelSVG(panel.id);
+  else exportPanelPNG(panel.id);
+}
+
+function exportAllPNG(): void {
+  const entries = panels
+    .map((panel) => ({ panel, chart: charts.get(panel.id) }))
+    .filter((entry): entry is { panel: PanelModel; chart: Chart } => !!entry.chart);
+  const skipped = panels.filter((panel) => isCustomType(panel.chart)).length;
+  if (!entries.length) {
+    showToast(
+      skipped
+        ? "Les panneaux restants sont en SVG — exportez-les individuellement via « SVG actif »."
+        : "Aucun graphique à exporter."
+    );
+    return;
+  }
+
+  const years = [...new Set(entries.map((entry) => entry.panel.year))].sort((a, b) => a - b);
+  const yearLabel = years.length === 1 ? String(years[0]) : "perimetres-multiples";
+  const periodLabel = years.length === 1 ? String(years[0]) : `périmètres ${years.join(", ")}`;
+
+  const firstCanvas = entries[0].chart.canvas;
+  const dpr = firstCanvas.clientWidth > 0 ? firstCanvas.width / firstCanvas.clientWidth : 1;
+  const pad = Math.round(18 * dpr);
+  const gap = Math.round(14 * dpr);
+  const headerHeight = Math.round(50 * dpr);
+  const footerHeight = Math.round(26 * dpr);
+  const width = Math.max(...entries.map((entry) => entry.chart.canvas.width)) + pad * 2;
+  const height =
+    pad * 2 +
+    entries.reduce((total, entry) => total + headerHeight + entry.chart.canvas.height + gap, 0) +
+    footerHeight;
+
+  const output = document.createElement("canvas");
+  output.width = width;
+  output.height = height;
+  const context = output.getContext("2d");
+  if (!context) return;
+
+  context.fillStyle = "#f6f1e7";
+  context.fillRect(0, 0, width, height);
+
+  let y = pad;
+  entries.forEach((entry, index) => {
+    context.fillStyle = "#fffdf8";
+    context.fillRect(pad, y, width - pad * 2, headerHeight);
+    context.fillStyle = "#0b5d4b";
+    context.fillRect(pad, y, Math.round(3 * dpr), headerHeight);
+    context.textBaseline = "middle";
+    context.textAlign = "left";
+    context.fillStyle = "#14201d";
+    context.font = `700 ${Math.round(12.5 * dpr)}px Fraunces, Manrope, system-ui, sans-serif`;
+    context.fillText(
+      displayTitle(entry.panel),
+      pad + Math.round(14 * dpr),
+      y + Math.round(17 * dpr),
+      width - pad * 2 - Math.round(90 * dpr)
+    );
+    context.fillStyle = "#6b7a74";
+    context.font = `500 ${Math.round(8.5 * dpr)}px Manrope, system-ui, sans-serif`;
+    context.fillText(
+      panelSubtitle(entry.panel),
+      pad + Math.round(14 * dpr),
+      y + Math.round(33 * dpr),
+      width - pad * 2 - Math.round(90 * dpr)
+    );
+    context.fillStyle = "#6b7a74";
+    context.font = `600 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
+    context.textAlign = "right";
+    context.fillText(String(index + 1).padStart(2, "0"), width - pad - Math.round(12 * dpr), y + Math.round(17 * dpr));
+    context.drawImage(entry.chart.canvas, pad, y + headerHeight);
+    y += headerHeight + entry.chart.canvas.height + gap;
   });
 
-  setHeader(`Classement — ${ind.name}`, `${points.length} pays · ${state.year} · ${state.rankOrder === "desc" ? "valeurs les plus élevées" : "valeurs les plus faibles"}`);
-  setMethodology(`n = ${points.length} pays (${natureBreakdown(points)}).`);
+  context.textAlign = "left";
+  context.fillStyle = "#6b7a74";
+  context.font = `500 ${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
+  context.fillText(
+    `OPENDATAVIZ · STUDIO D'ANALYSE — ${periodLabel} — ${entries.length} panneaux bitmap${skipped ? ` (+${skipped} SVG ignorés)` : ""}`,
+    pad,
+    height - pad
+  );
+
+  downloadCanvas(output, `opendataviz-studio-complet-${yearLabel}.png`);
+  showToast(skipped ? `PNG exporté (${skipped} panneau(x) SVG ignoré(s)).` : "Export PNG du studio généré.");
 }
 
-// ── Export ────────────────────────────────────────────────────
+function exportPanelCSV(id: string): void {
+  const panel = panelById(id);
+  if (!panel) return;
+  const short = primaryY(panel);
+  const base = `opendataviz-studio-${slug(displayTitle(panel))}-${panel.year}`;
 
-function exportCurrentPNG() {
-  if (!currentCanvas) return;
-  const composite = document.createElement("canvas");
-  composite.width = currentCanvas.width;
-  composite.height = currentCanvas.height;
-  const ctx = composite.getContext("2d")!;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, composite.width, composite.height);
-  ctx.drawImage(currentCanvas, 0, 0);
-  const url = composite.toDataURL("image/png", 1.0);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `opendataviz-${state.analysis}-${state.chartType}.png`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
+  if (panel.chart === "scatter" || panel.chart === "bubble") {
+    const rows = scatterRows(panel);
+    const useSize = panel.chart === "bubble" && panel.size !== "none";
+    const headers = [
+      "iso3",
+      "country",
+      "region",
+      "income",
+      "year",
+      `x_${panel.x}`,
+      "x_is_imputed",
+      `y_${short}`,
+      "y_is_imputed",
+      ...(useSize ? ["size_indicator", "size_value", "size_is_imputed"] : []),
+    ];
+    const data = rows.map((row) => [
+      row.iso3,
+      row.name,
+      row.region,
+      row.income,
+      panel.year,
+      row.x,
+      row.xImputed ? "true" : "false",
+      row.y,
+      row.yImputed ? "true" : "false",
+      ...(useSize ? [panel.size, row.size, row.sizeImputed ? "true" : "false"] : []),
+    ]);
+    downloadCSV(`${base}.csv`, headers, data);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "line" || panel.chart === "area") {
+    const headers = ["year", "group", "indicator", "indicator_label", "mean_value", "n_countries"];
+    const rows: (string | number | null)[][] = [];
+    for (const series of lineSeries(panel)) {
+      for (const point of series.points) {
+        rows.push([point.x, series.label, series.short, indicator(series.short).name, round2(point.y), point.n]);
+      }
+    }
+    rows.sort((a, b) => Number(a[0]) - Number(b[0]) || String(a[1]).localeCompare(String(b[1])));
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "bar") {
+    const cells = barCells(panel);
+    const headers = ["rank", "iso3", "country", "region", "income", "year", `y_${short}`, "y_is_imputed"];
+    const rows = cells.map((cell, index) => [
+      index + 1,
+      cell.iso3,
+      cell.name,
+      cell.region,
+      cell.income,
+      panel.year,
+      cell.value,
+      cell.isImputed ? "true" : "false",
+    ]);
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "groupedBar" || panel.chart === "stackedBar") {
+    const ys = panelY(panel);
+    const top = barCells(panel).slice(0, MULTI_BAR_LIMIT);
+    const maps = ys.map((varShort) => new Map(crossSection(varShort, panel).map((cell) => [cell.iso3, cell.value] as const)));
+    const headers = ["iso3", "country", "region", "income", "year", ...ys];
+    const rows = top.map((cell) => [
+      cell.iso3,
+      cell.name,
+      cell.region,
+      cell.income,
+      panel.year,
+      ...maps.map((map) => map.get(cell.iso3) ?? null),
+    ]);
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "histogram") {
+    const data = histogramData(panel);
+    const headers = ["bin_start", "bin_end", "group", "count"];
+    const rows: (string | number | null)[][] = [];
+    if (data) {
+      data.labels.forEach((_label, index) => {
+        data.datasets.forEach((dataset) => {
+          rows.push([round2(data.edges[index]), round2(data.edges[index + 1]), dataset.label, dataset.counts[index]]);
+        });
+      });
+    }
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "donut") {
+    const data = donutData(panel);
+    const headers = ["group", "value", "share_pct", "mode", "year"];
+    const rows: (string | number | null)[][] = [];
+    if (data) {
+      const total = data.values.reduce((acc, value) => acc + value, 0);
+      data.labels.forEach((label, index) => {
+        const value = data.values[index];
+        rows.push([label, value, total > 0 ? round2((value / total) * 100) : 0, data.mode, panel.year]);
+      });
+    }
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "radar" || panel.chart === "polarArea") {
+    const axes = radarAxes(panel);
+    const headers = ["group", "indicator", "indicator_label", "normalized_value_0_100", "year"];
+    const rows: (string | number | null)[][] = [];
+    if (panel.group === "pole") {
+      axes.forEach((varShort) => {
+        const mean = normalizedMean(varShort, "pole", null, panel);
+        rows.push(["Moyenne Afrique", varShort, indicator(varShort).name, mean == null ? null : round2(mean), panel.year]);
+      });
+    } else {
+      groupDefs(panel.group).forEach((group) => {
+        axes.forEach((varShort) => {
+          const mean = normalizedMean(varShort, panel.group, group.value, panel);
+          rows.push([group.label, varShort, indicator(varShort).name, mean == null ? null : round2(mean), panel.year]);
+        });
+      });
+    }
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "heatmap") {
+    const data = heatmapData(panel);
+    const headers = ["variable_a", "variable_b", "label_a", "label_b", "pearson_r", "n_countries", "year"];
+    const rows: (string | number | null)[][] = [];
+    if (data) {
+      data.vars.forEach((varA, i) => {
+        data.vars.forEach((varB, j) => {
+          rows.push([
+            varA,
+            varB,
+            indicator(varA).name,
+            indicator(varB).name,
+            Number.isFinite(data.matrix[i][j]) ? round2(data.matrix[i][j]) : null,
+            data.samples[i][j],
+            panel.year,
+          ]);
+        });
+      });
+    }
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  const boxes = boxData(panel) ?? [];
+  const headers = [
+    "group",
+    "indicator",
+    "year",
+    "n_countries",
+    "min",
+    "q1",
+    "median",
+    "q3",
+    "max",
+    "lower_fence",
+    "upper_fence",
+    "outliers_count",
+  ];
+  const labelToShort = new Map(panelY(panel).map((varShort) => [shortLabel(varShort), varShort] as const));
+  const rows = boxes.map((box) => {
+    const summary = summarize(box.values);
+    const varShort = panel.group === "pole" ? labelToShort.get(box.label) ?? short : short;
+    return [
+      box.label,
+      varShort,
+      panel.year,
+      summary.n,
+      round2(summary.min),
+      round2(summary.q1),
+      round2(summary.median),
+      round2(summary.q3),
+      round2(summary.max),
+      round2(summary.lowerFence),
+      round2(summary.upperFence),
+      summary.outliers.length,
+    ];
+  });
+  downloadCSV(`${base}.csv`, headers, rows);
+  showToast("CSV du panneau actif exporté.");
 }
 
-main();
+// ── Filtres globaux ─────────────────────────────────────────────────────────
+
+function syncDefaultControls(): void {
+  byId<HTMLSelectElement>("flt-year").value = String(defaultScope.year);
+  byId<HTMLSelectElement>("flt-region").value = defaultScope.region;
+  byId<HTMLSelectElement>("flt-income").value = defaultScope.income;
+  byId<HTMLInputElement>("flt-imputed").checked = defaultScope.includeImputed;
+  updateDefaultsLabel();
+}
+
+function updateDefaultsLabel(): void {
+  const label = document.getElementById("defaults-label");
+  if (!label) return;
+  const region = defaultScope.region === "all" ? "toutes régions" : REGION_LABELS[defaultScope.region] ?? defaultScope.region;
+  const income = defaultScope.income === "all" ? "tous revenus" : INCOME_LABELS[defaultScope.income] ?? defaultScope.income;
+  label.textContent =
+    String(defaultScope.year) +
+    " · " +
+    region +
+    (defaultScope.income !== "all" ? " · " + income : "") +
+    (defaultScope.includeImputed ? " · ML" : "");
+}
+
+function resetStudio(): void {
+  panels = defaultPanels();
+  activePanelId = panels[0]?.id ?? null;
+  Object.assign(defaultScope, DEFAULT_SCOPE);
+  syncDefaultControls();
+  renderGrid();
+  showToast("Studio réinitialisé (périmètres par défaut).");
+}
+
+// ── Toast ───────────────────────────────────────────────────────────────────
+
+function showToast(message: string): void {
+  const toast = byId("studio-toast");
+  toast.textContent = message;
+  toast.classList.remove("hidden");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add("hidden"), 2400);
+}
+
+// ── Événements ──────────────────────────────────────────────────────────────
+
+function bindGrid(): void {
+  byId("studio-grid").addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const card = target.closest<HTMLElement>("[data-panel-id]");
+    if (card?.dataset.panelId) setActivePanel(card.dataset.panelId);
+
+    const actionButton = target.closest<HTMLElement>("[data-action]");
+    if (!actionButton || !card?.dataset.panelId) return;
+    const id = card.dataset.panelId;
+    event.stopPropagation();
+    switch (actionButton.dataset.action) {
+      case "config": {
+        const panel = panelById(id);
+        if (panel) openDrawer(panel);
+        break;
+      }
+      case "duplicate":
+        duplicatePanel(id);
+        break;
+      case "up":
+        movePanel(id, -1);
+        break;
+      case "down":
+        movePanel(id, 1);
+        break;
+      case "width":
+        togglePanelWidth(id);
+        break;
+      case "remove":
+        removePanel(id);
+        break;
+      case "csv":
+        exportPanelCSV(id);
+        break;
+      case "svg":
+        exportPanelSVG(id);
+        break;
+      case "activate":
+        setActivePanel(id);
+        break;
+      default:
+        break;
+    }
+  });
+}
+
+function bindToolbar(): void {
+  byId<HTMLSelectElement>("flt-year").addEventListener("change", (event) => {
+    defaultScope.year = Number((event.target as HTMLSelectElement).value) || 2024;
+    updateDefaultsLabel();
+  });
+  byId<HTMLSelectElement>("flt-region").addEventListener("change", (event) => {
+    defaultScope.region = (event.target as HTMLSelectElement).value;
+    updateDefaultsLabel();
+  });
+  byId<HTMLSelectElement>("flt-income").addEventListener("change", (event) => {
+    defaultScope.income = (event.target as HTMLSelectElement).value;
+    updateDefaultsLabel();
+  });
+  byId<HTMLInputElement>("flt-imputed").addEventListener("change", (event) => {
+    defaultScope.includeImputed = (event.target as HTMLInputElement).checked;
+    updateDefaultsLabel();
+  });
+
+  byId("btn-add-panel").addEventListener("click", () => addPanel());
+  byId("btn-add-panel").addEventListener("click", () => addPanel());
+  byId("btn-export-png").addEventListener("click", exportActivePanel);
+  byId("btn-export-csv").addEventListener("click", () => {
+    const panel = activePanel();
+    if (panel) exportPanelCSV(panel.id);
+  });
+  byId("btn-export-all").addEventListener("click", exportAllPNG);
+  byId("btn-reset").addEventListener("click", resetStudio);
+
+  byId("studio").addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const preset = target.closest<HTMLElement>("[data-preset]");
+    if (preset) {
+      byId<HTMLDetailsElement>("preset-menu").open = false;
+      const ys = (preset.dataset.y || DEFAULT_Y)
+        .split(",")
+        .map((value) => value.trim())
+        .filter((value) => value.length > 0);
+      const imputedAttr = preset.dataset.imputed;
+      addPanel({
+        chart: (preset.dataset.chart as ChartKind) || "scatter",
+        x: preset.dataset.x || DEFAULT_X,
+        y: ys.length ? ys : [DEFAULT_Y],
+        size: preset.dataset.size || DEFAULT_SIZE,
+        year: Number(preset.dataset.year) || defaultScope.year,
+        region: preset.dataset.region || defaultScope.region,
+        income: preset.dataset.income || defaultScope.income,
+        includeImputed: imputedAttr == null ? defaultScope.includeImputed : imputedAttr === "true",
+      });
+      return;
+    }
+    if (target.closest("[data-empty-add]")) addPanel();
+  });
+}
+
+function bindDrawer(): void {
+  document.querySelectorAll<HTMLElement>("[data-cfg-type]").forEach((button) => {
+    button.addEventListener("click", () => {
+      draftType = (button.dataset.cfgType as ChartKind) || "scatter";
+      paintDraftTypes();
+      syncDrawerHints();
+    });
+  });
+
+  cfgX().addEventListener("change", updateAutoTitlePlaceholder);
+  cfgYList().addEventListener("change", (event) => {
+    const input = (event.target as HTMLElement).closest<HTMLInputElement>("input[data-y-key]");
+    if (!input) return;
+    enforceMaxY(cfgYList(), input, "input[data-y-key]");
+    updateYCounter();
+    updateAutoTitlePlaceholder();
+  });
+
+  byId<HTMLInputElement>("cfg-search").addEventListener("input", (event) => {
+    filterVariableList("cfg-y-list", (event.target as HTMLInputElement).value);
+  });
+  byId<HTMLInputElement>("cfg-search").addEventListener("keydown", (event) => {
+    // Entrée dans la recherche ne doit pas soumettre le formulaire (et donc
+    // appliquer/prévisualiser la configuration en cours de saisie).
+    if (event.key === "Enter") event.preventDefault();
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-close-drawer]").forEach((button) =>
+    button.addEventListener("click", closeDrawer)
+  );
+  byId("drawer-backdrop").addEventListener("click", closeDrawer);
+
+  byId("panel-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyDrawer();
+  });
+
+  byId("cfg-delete").addEventListener("click", () => {
+    const id = editingId;
+    closeDrawer();
+    if (id) removePanel(id);
+  });
+}
+
+function bindPicker(): void {
+  byId("btn-open-variables").addEventListener("click", openPicker);
+  byId("btn-picker-apply").addEventListener("click", applyPicker);
+  document.querySelectorAll<HTMLElement>("[data-close-picker]").forEach((button) =>
+    button.addEventListener("click", closePicker)
+  );
+  byId("picker-backdrop").addEventListener("click", closePicker);
+
+  byId<HTMLInputElement>("picker-search").addEventListener("input", (event) => {
+    filterVariableList("picker-list", (event.target as HTMLInputElement).value);
+  });
+
+  byId("picker-list").addEventListener("change", (event) => {
+    const target = event.target as HTMLElement;
+    const input = target.closest<HTMLInputElement>("input[data-picker-y]");
+    if (input) {
+      enforceMaxY(byId("picker-list"), input, "input[data-picker-y]");
+      updatePickerCounter();
+    }
+    const radio = target.closest<HTMLInputElement>("input[data-picker-x]");
+    if (radio) {
+      byId("picker-list")
+        .querySelectorAll<HTMLInputElement>("input[data-picker-x]")
+        .forEach((element) => {
+          element.checked = element === radio;
+        });
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (!byId("variable-picker").classList.contains("hidden")) {
+      closePicker();
+      return;
+    }
+    if (!byId("panel-drawer").classList.contains("hidden")) closeDrawer();
+  });
+}
+
+function updateVariablesButton(): void {
+  byId<HTMLButtonElement>("btn-open-variables").disabled = !dataReady;
+  byId<HTMLButtonElement>("btn-picker-apply").disabled = !dataReady;
+}
+
+// ── Bootstrap ───────────────────────────────────────────────────────────────
+
+async function main(): Promise<void> {
+  panels = defaultPanels();
+  activePanelId = panels[0]?.id ?? null;
+
+  bindGrid();
+  bindToolbar();
+  bindDrawer();
+  bindPicker();
+  syncDefaultControls();
+  updateVariablesButton();
+  renderGrid();
+
+  const data: DashboardData = await loadDashboardData();
+  profiles = Object.entries(data.profiles);
+
+  for (const [pole, list] of Object.entries(data.indicators)) {
+    for (const meta of list) {
+      indicatorByShort.set(meta.short_name, meta);
+      poleByIndicator.set(meta.short_name, pole as Pole);
+      orderedIndicators.push(meta);
+    }
+  }
+
+  dataReady = true;
+  renderVariableLists();
+  updateVariablesButton();
+  renderGrid();
+  showToast("Studio prêt — 13 types disponibles, cliquez un panneau pour l'activer.");
+}
+
+main().catch((error) => {
+  console.error("[studio]", error);
+  const status = document.getElementById("studio-status");
+  if (status) status.textContent = "Impossible de charger /data/*.json — vérifiez les fichiers publics.";
+  const grid = document.getElementById("studio-grid");
+  if (grid) {
+    grid.innerHTML = `<div class="rounded-2xl border border-dashed border-error/40 bg-error/[0.04] px-5 py-10 text-center text-[11px] leading-relaxed text-muted">
+      Les données n'ont pas pu être chargées. Vérifiez que le pipeline a généré <span class="font-mono text-ink">public/data/</span> (pays, indicateurs, séries).
+    </div>`;
+  }
+});

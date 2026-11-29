@@ -20,6 +20,8 @@ from ingest.config import (
     IMF_WEO,
     INGEST_DB_PATH,
     DatasetConfig,
+    ILOSTAT,
+    ILOSTAT_DATA,
     SourceConfig,
     UNICEF,
     UNICEF_GLOBAL_DATA,
@@ -28,12 +30,30 @@ from ingest.config import (
 )
 from ingest.raw_store import RawStore, StoredVintage
 from ingest.validation import validate_observations
+from ingest.sources.ilostat import (
+    ILOSTAT_COLUMNS,
+    parse_ilostat_sdmx,
+    resolve_indicator_codes as resolve_ilostat_indicator_codes,
+    ilostat_observations_resource,
+)
 from ingest.sources.imf_weo import (
     Fetch as IMFFetch,
+)
+from ingest.sources.ilostat import (
+    ILOSTAT_COLUMNS,
+    parse_ilostat_sdmx,
+    resolve_indicator_codes as resolve_ilostat_indicator_codes,
+    ilostat_observations_resource,
 )
 from ingest.sources.imf_weo import (
     WEO_COLUMNS,
     imf_weo_resource,
+)
+from ingest.sources.ilostat import (
+    ILOSTAT_COLUMNS,
+    parse_ilostat_sdmx,
+    resolve_indicator_codes as resolve_ilostat_indicator_codes,
+    ilostat_observations_resource,
 )
 from ingest.sources.imf_weo import (
     resolve_indicator_codes as resolve_imf_indicator_codes,
@@ -84,6 +104,21 @@ WEO_PARQUET_SCHEMA = pa.schema(
 )
 
 UNICEF_PARQUET_SCHEMA = pa.schema(
+    [
+        pa.field("country_iso3", pa.string(), nullable=False),
+        pa.field("country_name", pa.string(), nullable=False),
+        pa.field("indicator_code", pa.string(), nullable=False),
+        pa.field("indicator_name", pa.string(), nullable=False),
+        pa.field("year", pa.int64(), nullable=False),
+        pa.field("value", pa.float64(), nullable=True),
+        pa.field("unit", pa.string(), nullable=False),
+        pa.field("frequency", pa.string(), nullable=False),
+        pa.field("is_forecast", pa.bool_(), nullable=False),
+        pa.field("source", pa.string(), nullable=False),
+    ]
+)
+
+ILOSTAT_PARQUET_SCHEMA = pa.schema(
     [
         pa.field("country_iso3", pa.string(), nullable=False),
         pa.field("country_name", pa.string(), nullable=False),
@@ -535,5 +570,87 @@ def run_unicef_ingestion(
         pipeline_factory=make_unicef_pipeline,
         parquet_schema=UNICEF_PARQUET_SCHEMA,
         dlt_columns=UNICEF_COLUMNS,
+        started_at=started_at,
+    )
+
+
+def make_ilostat_pipeline(
+    pipeline_name: str = "ilostat_pipeline",
+    dataset_name: str = "ilostat_dataset",
+    destination: Any = "duckdb",
+) -> dlt.Pipeline:
+    """Create a dlt pipeline instance for ILOSTAT."""
+    return dlt.pipeline(
+        pipeline_name=pipeline_name,
+        dataset_name=dataset_name,
+        destination=destination,
+        pipelines_dir=str(DLT_PIPELINES_DIR),
+    )
+
+
+def run_ilostat_ingestion(
+    start_year: int = 2000,
+    end_year: int = 2026,
+    indicators: list[str] | tuple[str, ...] | None = None,
+    vintage: date | None = None,
+    run_id: str | None = None,
+    raw_store: RawStore | None = None,
+    dlt_pipeline: dlt.Pipeline | None = None,
+    now: datetime | None = None,
+    allow_empty: bool = False,
+) -> IngestResult:
+    """Ingest ILOSTAT labour market observations."""
+    started_at = perf_counter()
+    retrieved_at, resolved_run_id, resolved_vintage = _resolve_run_context(
+        start_year=start_year,
+        end_year=end_year,
+        now=now,
+        run_id=run_id,
+    )
+    if vintage is not None:
+        resolved_vintage = vintage
+
+    indicator_codes = resolve_ilostat_indicator_codes(indicators)
+    raw_rows: list[dict[str, Any]] = []
+
+    for rows in ilostat_observations_resource(indicator_codes=indicator_codes):
+        for r in rows:
+            if start_year <= r["year"] <= end_year:
+                raw_rows.append(r)
+
+    raw_rows.sort(
+        key=lambda row: (
+            row["indicator_code"],
+            row["country_iso3"],
+            row["year"],
+        )
+    )
+
+    if not raw_rows and not allow_empty:
+        raise EmptyExtractionError(
+            endpoint=ILOSTAT_DATA.endpoint_template,
+            indicators=indicator_codes,
+            start_year=start_year,
+            end_year=end_year,
+            source_name=ILOSTAT.name,
+        )
+
+    validate_observations(raw_rows, source_key=ILOSTAT.key)
+
+    return _archive_and_load(
+        raw_rows=raw_rows,
+        source=ILOSTAT,
+        dataset=ILOSTAT_DATA,
+        indicators=indicator_codes,
+        start_year=start_year,
+        end_year=end_year,
+        retrieved_at=retrieved_at,
+        vintage=resolved_vintage,
+        run_id=resolved_run_id,
+        raw_store=raw_store,
+        dlt_pipeline=dlt_pipeline,
+        pipeline_factory=make_ilostat_pipeline,
+        parquet_schema=ILOSTAT_PARQUET_SCHEMA,
+        dlt_columns=ILOSTAT_COLUMNS,
         started_at=started_at,
     )

@@ -17,6 +17,7 @@ RAW_MANIFEST_SCHEMA_VERSION = 1
 
 IMF_BASE_URL = "https://api.imf.org/external/sdmx/2.1"
 UNICEF_BASE_URL = "https://sdmx.data.unicef.org/ws/public/sdmxapi/rest"
+ILOSTAT_BASE_URL = "https://sdmx.ilo.org/rest"
 
 
 @dataclass(frozen=True)
@@ -194,14 +195,66 @@ UNICEF_INDICATORS_BY_CODE = {
     for indicator in UNICEF_INDICATORS
 }
 
+ILOSTAT_LICENSE = LicenseConfig(
+    name="Creative Commons Attribution 4.0 International",
+    url="https://ilostat.ilo.org/about/licence-and-citation/",
+)
+
+ILOSTAT = SourceConfig(
+    key="ilostat",
+    name="International Labour Organization",
+    base_url=ILOSTAT_BASE_URL,
+    license=ILOSTAT_LICENSE,
+)
+
+ILOSTAT_DATA = DatasetConfig(
+    key="labour_data",
+    name="ILOSTAT Labour Statistics",
+    source_key=ILOSTAT.key,
+    endpoint_template=(
+        f"{ILOSTAT_BASE_URL}/data/ILO,DF_{{indicator}},1.0/.A"
+    ),
+    raw_path=RAW_DATA_DIR / ILOSTAT.key / "labour_data",
+)
+
+ILOSTAT_INDICATORS = (
+    IndicatorConfig(
+        code="UNE_DEAP_SEX_AGE_RT",
+        name="Unemployment rate by sex and age",
+        unit="%",
+    ),
+    IndicatorConfig(
+        code="EMP_TEMP_SEX_AGE_STE_NB",
+        name="Informal employment rate",
+        unit="%",
+    ),
+    IndicatorConfig(
+        code="EAP_DWAP_SEX_AGE_RT",
+        name="Labour force participation rate",
+        unit="%",
+    ),
+    IndicatorConfig(
+        code="YTH_NEET_SEX_RT",
+        name="Youth not in education, employment or training (NEET)",
+        unit="%",
+    ),
+)
+
+ILOSTAT_INDICATORS_BY_CODE = {
+    indicator.code: indicator
+    for indicator in ILOSTAT_INDICATORS
+}
+
 SOURCES = {
     WORLD_BANK.key: WORLD_BANK,
     IMF.key: IMF,
     UNICEF.key: UNICEF,
+    ILOSTAT.key: ILOSTAT,
 }
 
 DATASETS = {
     f"{WORLD_BANK.key}.{WORLD_BANK_WDI.key}": WORLD_BANK_WDI,
     f"{IMF.key}.{IMF_WEO.key}": IMF_WEO,
     f"{UNICEF.key}.{UNICEF_GLOBAL_DATA.key}": UNICEF_GLOBAL_DATA,
+    f"{ILOSTAT.key}.{ILOSTAT_DATA.key}": ILOSTAT_DATA,
 }

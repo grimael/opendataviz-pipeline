@@ -153,6 +153,21 @@ async function sendMessage(text: string) {
   const typing = appendTypingIndicator();
 
   try {
+    const v1 = await fetch(`${API_BASE_URL}/v1/copilot/ask`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: text }),
+    });
+
+    if (v1.ok) {
+      const body = await v1.json();
+      typing.remove();
+      const tools = (body.tools_used || []).map((name: string) => ({ name, args: {} }));
+      appendAssistantMessage(body.answer, tools);
+      history.push({ role: "assistant", content: body.answer });
+      return;
+    }
+
     const res = await fetch(`${API_BASE_URL}/agent/chat`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

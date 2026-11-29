@@ -30,12 +30,21 @@ def _export_indicators_meta(conn: duckdb.DuckDBPyConnection) -> None:
     HTML (which is how the map/compare/rankings selectors ended up only
     covering 9 of the original 10 indicators before this catalog existed)."""
     grouped: dict[str, list[dict]] = {pole: [] for pole in POLES}
-    for code, meta in INDICATORS.items():
-        grouped[meta["category"]].append({
+    rows = conn.execute("""
+        SELECT di.indicator_code, di.short_name, di.indicator_name, di.unit, di.category
+        FROM dim_indicator di
+        WHERE EXISTS (
+            SELECT 1 FROM fact_indicators f
+            WHERE f.indicator_key = di.indicator_key AND f.value IS NOT NULL
+        )
+    """).fetchall()
+    for code, short_name, name, unit, category in rows:
+        grouped[category].append({
             "code": code,
-            "short_name": meta["short"],
-            "name": meta["name"],
-            "unit": meta["unit"],
+            "short_name": short_name,
+            "name": name,
+            "unit": unit,
+            "source": "worldbank" if code in INDICATORS else code.split("_", 1)[0].lower(),
         })
     for pole in grouped:
         grouped[pole].sort(key=lambda i: i["name"])
@@ -43,7 +52,7 @@ def _export_indicators_meta(conn: duckdb.DuckDBPyConnection) -> None:
     path = DASHBOARD_DATA_DIR / "indicators.json"
     with open(path, "w") as f:
         json.dump(grouped, f, indent=2)
-    logger.info(f"Exported indicator catalog ({len(INDICATORS)} indicators, {len(POLES)} poles)")
+    logger.info("Exported indicator catalog (%d indicators, %d poles)", len(rows), len(POLES))
 
 
 def export_quality_report(report: dict) -> None:
@@ -146,8 +155,7 @@ def _export_rankings(conn: duckdb.DuckDBPyConnection) -> None:
     """Export country rankings using each country's latest non-null point."""
     rankings: dict[str, list[dict]] = {}
 
-    for code, meta in INDICATORS.items():
-        short = meta["short"]
+    for code, short in conn.execute("SELECT indicator_code, short_name FROM dim_indicator").fetchall():
         rows = conn.execute(
             """
             WITH latest AS (
@@ -218,8 +226,11 @@ def _export_summary_stats(conn: duckdb.DuckDBPyConnection) -> None:
     """Export aggregate statistics for each indicator's latest cross-section."""
     summary: dict[str, dict] = {}
 
-    for code, meta in INDICATORS.items():
-        short = meta["short"]
+    indicators = conn.execute("""
+        SELECT indicator_code, short_name, indicator_name, category, unit
+        FROM dim_indicator
+    """).fetchall()
+    for code, short, name, category, unit in indicators:
         row = conn.execute(
             """
             WITH latest AS (
@@ -261,9 +272,9 @@ def _export_summary_stats(conn: duckdb.DuckDBPyConnection) -> None:
         imputed_count = row[6]
 
         summary[short] = {
-            "name": meta["name"],
-            "category": meta["category"],
-            "unit": meta["unit"],
+            "name": name,
+            "category": category,
+            "unit": unit,
             "avg": round(row[0], 2) if row[0] is not None else None,
             "min": round(row[1], 2) if row[1] is not None else None,
             "max": round(row[2], 2) if row[2] is not None else None,

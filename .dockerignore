@@ -1,4 +1,4 @@
-# Only pipeline/, api/, and requirements.txt are ever COPYed into the API
+# Only pipeline/, ingest/, api/, and requirements.txt are COPYed into the API
 # image (see api/Dockerfile) — everything else here just bloats and slows
 # down the build-context transfer, and .env/data/ must never reach a build.
 .git/

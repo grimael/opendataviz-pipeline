@@ -133,10 +133,24 @@ for (const entry of catalogue) {
   entry.imputed = stat.imputed;
 }
 
-const SOURCES = [
-  { name: "World Bank WDI", href: "https://data.worldbank.org/", dot: "bg-economy" },
-  { name: "IMF WEO", href: "https://www.imf.org/en/Publications/WEO", dot: "bg-cyan" },
-] as const;
+const sourceDirectory: Record<string, { name: string; href: string; dot: string }> = {
+  worldbank: { name: "World Bank WDI", href: "https://data.worldbank.org/", dot: "bg-economy" },
+  imf: { name: "IMF WEO", href: "https://www.imf.org/en/Publications/WEO", dot: "bg-cyan" },
+  unicef: { name: "UNICEF", href: "https://data.unicef.org/", dot: "bg-cyan" },
+  ilostat: { name: "ILOSTAT", href: "https://ilostat.ilo.org/", dot: "bg-cyan" },
+  faostat: { name: "FAOSTAT", href: "https://www.fao.org/faostat/", dot: "bg-cyan" },
+  who: { name: "OMS", href: "https://www.who.int/data/gho", dot: "bg-cyan" },
+  itu: { name: "UIT", href: "https://datahub.itu.int/", dot: "bg-cyan" },
+  unesco: { name: "UNESCO", href: "https://uis.unesco.org/", dot: "bg-cyan" },
+  comtrade: { name: "UN Comtrade", href: "https://comtradeplus.un.org/", dot: "bg-cyan" },
+  afdb: { name: "Banque africaine de développement", href: "https://www.afdb.org/", dot: "bg-cyan" },
+};
+const publishedSources = new Set(catalogue.filter((entry) => entry.countries > 0).map(
+  (entry) => entry.source ?? "worldbank",
+));
+const SOURCES = Object.entries(sourceDirectory)
+  .filter(([key]) => publishedSources.has(key))
+  .map(([, source]) => source);
 
 // Grouped export formats supported by the /export/bundle endpoint.
 const BUNDLE_FORMATS = [

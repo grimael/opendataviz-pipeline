@@ -3,6 +3,7 @@ export interface IndicatorMeta {
   short_name: string;
   name: string;
   unit: string;
+  source?: string;
 }
 
 export type IndicatorsByPole = Record<string, IndicatorMeta[]>;

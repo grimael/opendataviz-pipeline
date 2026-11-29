@@ -44,25 +44,21 @@ from ingest.raw_store import RawStore, StoredVintage
 from ingest.validation import validate_observations
 from ingest.sources.afdb import (
     AFDB_COLUMNS,
-    parse_afdb_data,
     resolve_indicator_codes as resolve_afdb_indicator_codes,
     afdb_observations_resource,
 )
 from ingest.sources.comtrade import (
     COMTRADE_COLUMNS,
-    parse_comtrade_data,
     resolve_indicator_codes as resolve_comtrade_indicator_codes,
     comtrade_observations_resource,
 )
 from ingest.sources.faostat import (
     FAOSTAT_COLUMNS,
-    parse_faostat_data,
     resolve_indicator_codes as resolve_faostat_indicator_codes,
     faostat_observations_resource,
 )
 from ingest.sources.ilostat import (
     ILOSTAT_COLUMNS,
-    parse_ilostat_sdmx,
     resolve_indicator_codes as resolve_ilostat_indicator_codes,
     ilostat_observations_resource,
 )
@@ -74,25 +70,21 @@ from ingest.sources.imf_weo import (
 )
 from ingest.sources.itu import (
     ITU_COLUMNS,
-    parse_itu_data,
     resolve_indicator_codes as resolve_itu_indicator_codes,
     itu_observations_resource,
 )
 from ingest.sources.unesco import (
     UNESCO_COLUMNS,
-    parse_unesco_sdmx,
     resolve_indicator_codes as resolve_unesco_indicator_codes,
     unesco_observations_resource,
 )
 from ingest.sources.unicef import (
     UNICEF_COLUMNS,
-    parse_unicef_sdmx,
     resolve_indicator_codes as resolve_unicef_indicator_codes,
     unicef_observations_resource,
 )
 from ingest.sources.who import (
     WHO_COLUMNS,
-    parse_who_data,
     resolve_indicator_codes as resolve_who_indicator_codes,
     who_observations_resource,
 )

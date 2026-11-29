@@ -121,6 +121,54 @@ def write_imf(root: pathlib.Path) -> None:
         connection.close()
 
 
+EXTRA_SOURCES = [
+    ("unicef", "global_data", "CME_MRY0T4", "Under-five mortality rate", "deaths per 1,000"),
+    ("ilostat", "labour_data", "UNE_DEAP_SEX_AGE_RT", "Unemployment rate", "%"),
+    ("faostat", "agri_food", "FS", "Prevalence of undernourishment", "%"),
+    ("who", "gho", "WHOSIS_000001", "Life expectancy at birth", "years"),
+    ("itu", "telecom", "INT_USERS", "Internet users", "%"),
+    ("unesco", "education", "LR_AG15T24", "Youth literacy rate", "%"),
+    ("comtrade", "trade", "TOTAL_EXPORT", "Total Merchandise Exports", "USD"),
+    ("afdb", "socio_economic", "INFR_INDEX", "Africa Infrastructure Development Index", "index"),
+]
+
+
+def write_extra_sources(root: pathlib.Path) -> None:
+    connection = duckdb.connect()
+    try:
+        connection.execute(
+            """
+            CREATE TABLE extra (
+                country_iso3 VARCHAR,
+                country_name VARCHAR,
+                indicator_code VARCHAR,
+                indicator_name VARCHAR,
+                year INTEGER,
+                value DOUBLE,
+                unit VARCHAR,
+                frequency VARCHAR,
+                is_forecast BOOLEAN,
+                source VARCHAR
+            )
+            """
+        )
+        for source_key, dataset_key, code, name, unit in EXTRA_SOURCES:
+            connection.execute("DELETE FROM extra")
+            for iso3, cname in [("KEN", "Kenya"), ("NGA", "Nigeria")]:
+                for year in [2022, 2023, 2024]:
+                    connection.execute(
+                        "INSERT INTO extra VALUES (?, ?, ?, ?, ?, ?, ?, 'A', false, ?)",
+                        [iso3, cname, code, name, year, 42.0 + (year - 2022), unit, source_key],
+                    )
+            _write_parquet(
+                connection,
+                "SELECT * FROM extra",
+                root / source_key / dataset_key / "vintage=2026-11-29" / "observations.parquet",
+            )
+    finally:
+        connection.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -132,6 +180,7 @@ def main() -> None:
     root = pathlib.Path(args.output)
     write_world_bank(root)
     write_imf(root)
+    write_extra_sources(root)
     print(f"dbt fixtures written under {root.resolve()}")
 
 

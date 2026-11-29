@@ -77,7 +77,28 @@ IMF WEO API ────┘         (manifeste + SHA-256 + licence)
 
 ---
 
-## 4. Les 5 pages en détail
+## 4. Design — « Africa Intelligence Terminal »
+
+La refonte visuelle abandonne le SaaS bleu clair générique pour une identité de
+**terminal d'intelligence économique** :
+
+- **Fond nuit profond** (`#050a12`) avec grille subtile, halos cyan/ambre ;
+- **Typographie** Sora pour les titres, Manrope pour l'interface, JetBrains Mono
+  pour les chiffres ;
+- **Couleurs** cyan signal, ambre, corail, indigo — une couleur par pôle ;
+- **Shell** : sidebar compacte 248 px avec qualité des données et CTA API,
+  header sticky avec recherche pays globale et raccourci API v1 ;
+- **Overview** éditorial : hero « L'Afrique en chiffres, en clair. », recherche
+  pays, couverture live, KPI denses ;
+- **Densité maîtrisée** : panneaux sombres, bordures fines, axes de graphiques
+  compacts, tableaux lisibles ;
+- **Mobile** vérifié à 390 px : aucun débordement horizontal, navigation
+  coulissante, grilles qui se réorganisent.
+
+Contrôle qualité : captures Playwright sur les 5 pages en 1440 px et 390 px,
+mesure du `scrollWidth`, test réel du Copilote dans l'interface.
+
+## 5. Les 5 pages en détail
 
 ### Overview
 
@@ -112,7 +133,7 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 
 ---
 
-## 5. Chiffres clés
+## 6. Chiffres clés
 
 | Indicateur | Valeur |
 |---|---|
@@ -127,7 +148,7 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 
 ---
 
-## 6. Qualité et preuves
+## 7. Qualité et preuves
 
 - **Tests** : 134 passed, dont ingestion, dbt, API, copilote, orchestration.
 - **CI** : backend Python 3.12, frontend Node 22, dbt DuckDB, Dagster.
@@ -138,7 +159,7 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 
 ---
 
-## 7. Limites assumées
+## 8. Limites assumées
 
 | Sujet | État |
 |---|---|
@@ -150,7 +171,7 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 
 ---
 
-## 8. Prochaines étapes
+## 9. Prochaines étapes
 
 1. Merger la branche dans `main` et déployer.
 2. Vérifier en production `/v1/meta`, `/marketplace/`, les fiches pays.
@@ -159,7 +180,7 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 
 ---
 
-## 9. Artefacts
+## 10. Artefacts
 
 - Rapports Phase 1 : `audit/PHASE1/10-slice2-validation.md`, `12-slice3-validation.md`, `13-slice4-validation.md`
 - Rapports Phase 2 : `audit/PHASE2/01` à `07`

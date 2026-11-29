@@ -15,6 +15,8 @@ DLT_PIPELINES_DIR = DATA_DIR / ".dlt"
 DLT_VERSION = "1.32.0"
 RAW_MANIFEST_SCHEMA_VERSION = 1
 
+IMF_BASE_URL = "https://api.imf.org/external/sdmx/2.1"
+
 
 @dataclass(frozen=True)
 class LicenseConfig:
@@ -45,6 +47,15 @@ class DatasetConfig:
     raw_path: Path
 
 
+@dataclass(frozen=True)
+class IndicatorConfig:
+    """Configuration for one source indicator."""
+
+    code: str
+    name: str
+    unit: str
+
+
 WORLD_BANK_LICENSE = LicenseConfig(
     name="Creative Commons Attribution 4.0 International",
     url="https://datacatalog.worldbank.org/public-licenses",
@@ -67,10 +78,77 @@ WORLD_BANK_WDI = DatasetConfig(
     raw_path=RAW_DATA_DIR / WORLD_BANK.key / "wdi",
 )
 
+IMF_LICENSE = LicenseConfig(
+    name="International Monetary Fund Copyright and Usage Terms",
+    url="https://www.imf.org/external/terms.htm",
+)
+
+IMF = SourceConfig(
+    key="imf",
+    name="International Monetary Fund",
+    base_url=IMF_BASE_URL,
+    license=IMF_LICENSE,
+)
+
+IMF_WEO = DatasetConfig(
+    key="weo",
+    name="World Economic Outlook",
+    source_key=IMF.key,
+    endpoint_template=(
+        f"{IMF_BASE_URL}/data/WEO/.{{indicator}}.A"
+    ),
+    raw_path=RAW_DATA_DIR / IMF.key / "weo",
+)
+
+IMF_WEO_INDICATORS = (
+    IndicatorConfig(
+        code="NGDP_RPCH",
+        name="Real GDP growth",
+        unit="%",
+    ),
+    IndicatorConfig(
+        code="NGDPD",
+        name="Gross domestic product, current prices",
+        unit="USD billions",
+    ),
+    IndicatorConfig(
+        code="NGDPDPC",
+        name="Gross domestic product per capita, current prices",
+        unit="USD",
+    ),
+    IndicatorConfig(
+        code="PCPIPCH",
+        name="Inflation, average consumer prices",
+        unit="%",
+    ),
+    IndicatorConfig(
+        code="LUR",
+        name="Unemployment rate",
+        unit="%",
+    ),
+    IndicatorConfig(
+        code="GGXWDG_NGDP",
+        name="General government gross debt",
+        unit="% GDP",
+    ),
+    IndicatorConfig(
+        code="BCA_NGDPD",
+        name="Current account balance",
+        unit="% GDP",
+    ),
+)
+
+IMF_WEO_INDICATORS_BY_CODE = {
+    indicator.code: indicator
+    for indicator in IMF_WEO_INDICATORS
+}
+
 SOURCES = {
     WORLD_BANK.key: WORLD_BANK,
+    IMF.key: IMF,
 }
 
 DATASETS = {
     f"{WORLD_BANK.key}.{WORLD_BANK_WDI.key}": WORLD_BANK_WDI,
+    f"{IMF.key}.{IMF_WEO.key}": IMF_WEO,
 }

@@ -1,10 +1,11 @@
-"""dlt pipeline factory and World Bank ingestion entry point."""
+"""dlt pipelines for versioned raw-data ingestion."""
 
 from __future__ import annotations
 
 import secrets
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -15,13 +16,29 @@ import pyarrow as pa
 from ingest.config import (
     DLT_PIPELINES_DIR,
     DLT_VERSION,
+    IMF,
+    IMF_WEO,
     INGEST_DB_PATH,
+    DatasetConfig,
+    SourceConfig,
     WORLD_BANK,
     WORLD_BANK_WDI,
 )
 from ingest.raw_store import RawStore, StoredVintage
+from ingest.sources.imf_weo import (
+    Fetch as IMFFetch,
+)
+from ingest.sources.imf_weo import (
+    WEO_COLUMNS,
+    imf_weo_resource,
+)
+from ingest.sources.imf_weo import (
+    resolve_indicator_codes as resolve_imf_indicator_codes,
+)
 from ingest.sources.worldbank import (
-    Fetch,
+    Fetch as WorldBankFetch,
+)
+from ingest.sources.worldbank import (
     WDI_COLUMNS,
     resolve_indicator_codes,
     worldbank_resource,
@@ -42,6 +59,21 @@ WDI_PARQUET_SCHEMA = pa.schema(
     ]
 )
 
+WEO_PARQUET_SCHEMA = pa.schema(
+    [
+        pa.field("country_iso3", pa.string(), nullable=False),
+        pa.field("country_name", pa.string(), nullable=False),
+        pa.field("indicator_code", pa.string(), nullable=False),
+        pa.field("indicator_name", pa.string(), nullable=False),
+        pa.field("year", pa.int64(), nullable=False),
+        pa.field("value", pa.float64(), nullable=True),
+        pa.field("unit", pa.string(), nullable=False),
+        pa.field("frequency", pa.string(), nullable=False),
+        pa.field("is_forecast", pa.bool_(), nullable=False),
+        pa.field("source", pa.string(), nullable=False),
+    ]
+)
+
 
 class EmptyExtractionError(RuntimeError):
     """Raised when an extraction contains no retained observations."""
@@ -53,15 +85,17 @@ class EmptyExtractionError(RuntimeError):
         indicators: tuple[str, ...],
         start_year: int,
         end_year: int,
+        source_name: str = "World Bank",
     ) -> None:
         self.endpoint = endpoint
         self.indicators = indicators
         self.start_year = start_year
         self.end_year = end_year
+        self.source_name = source_name
 
         indicator_list = ", ".join(indicators)
         super().__init__(
-            "World Bank extraction returned no retained rows: "
+            f"{source_name} extraction returned no retained rows: "
             f"endpoint={endpoint}, indicators={indicator_list}, "
             f"period={start_year}:{end_year}. Check the API response "
             "and filters, or pass --allow-empty to archive an "
@@ -70,7 +104,7 @@ class EmptyExtractionError(RuntimeError):
 
 
 class DuckDBLoadAfterArchiveError(RuntimeError):
-    """Raised when DuckDB loading fails after raw archive publication."""
+    """Raised when DuckDB loading fails after raw publication."""
 
     def __init__(self, stored: StoredVintage) -> None:
         self.run_id = stored.run_id
@@ -103,12 +137,13 @@ class IngestResult:
     duration_seconds: float
 
 
-def make_pipeline(
+def _make_pipeline(
     *,
-    database_path: Path = INGEST_DB_PATH,
-    pipelines_dir: Path = DLT_PIPELINES_DIR,
+    pipeline_name: str,
+    dataset_name: str,
+    database_path: Path,
+    pipelines_dir: Path,
 ) -> Any:
-    """Create the isolated DuckDB-backed dlt pipeline."""
     database_path = Path(database_path)
     pipelines_dir = Path(pipelines_dir)
 
@@ -116,13 +151,41 @@ def make_pipeline(
     pipelines_dir.mkdir(parents=True, exist_ok=True)
 
     return dlt.pipeline(
-        pipeline_name="worldbank_wdi_ingest",
+        pipeline_name=pipeline_name,
         destination=dlt.destinations.duckdb(
             str(database_path)
         ),
-        dataset_name="raw_worldbank",
+        dataset_name=dataset_name,
         pipelines_dir=str(pipelines_dir),
         dev_mode=False,
+    )
+
+
+def make_pipeline(
+    *,
+    database_path: Path = INGEST_DB_PATH,
+    pipelines_dir: Path = DLT_PIPELINES_DIR,
+) -> Any:
+    """Create the World Bank DuckDB-backed dlt pipeline."""
+    return _make_pipeline(
+        pipeline_name="worldbank_wdi_ingest",
+        dataset_name="raw_worldbank",
+        database_path=database_path,
+        pipelines_dir=pipelines_dir,
+    )
+
+
+def make_imf_pipeline(
+    *,
+    database_path: Path = INGEST_DB_PATH,
+    pipelines_dir: Path = DLT_PIPELINES_DIR,
+) -> Any:
+    """Create the IMF WEO DuckDB-backed dlt pipeline."""
+    return _make_pipeline(
+        pipeline_name="imf_weo_ingest",
+        dataset_name="raw_imf_weo",
+        database_path=database_path,
+        pipelines_dir=pipelines_dir,
     )
 
 
@@ -131,81 +194,67 @@ def _new_run_id(now: datetime) -> str:
     return f"{timestamp}-{secrets.token_hex(4)}"
 
 
-def run_worldbank_ingestion(
+def _resolve_run_context(
     *,
     start_year: int,
     end_year: int,
-    indicators: list[str] | tuple[str, ...] | None = None,
-    fetch: Fetch | None = None,
-    dlt_pipeline: Any | None = None,
-    raw_store: RawStore | None = None,
-    now: datetime | None = None,
-    run_id: str | None = None,
-    allow_empty: bool = False,
-) -> IngestResult:
-    """Archive one WDI extraction, then load it into DuckDB."""
-    started_at = perf_counter()
-    retrieved_at = now or datetime.now(UTC)
+    now: datetime | None,
+    run_id: str | None,
+) -> tuple[datetime, str, date]:
+    if start_year > end_year:
+        raise ValueError(
+            "start_year must be lower than or equal to end_year"
+        )
 
+    retrieved_at = now or datetime.now(UTC)
     if (
         retrieved_at.tzinfo is None
         or retrieved_at.utcoffset() is None
     ):
         raise ValueError("now must be timezone-aware")
 
-    if start_year > end_year:
-        raise ValueError(
-            "start_year must be lower than or equal to end_year"
-        )
-
-    indicator_codes = resolve_indicator_codes(indicators)
     resolved_run_id = run_id or _new_run_id(retrieved_at)
-    vintage = retrieved_at.date()
+    return retrieved_at, resolved_run_id, retrieved_at.date()
 
-    extraction = worldbank_resource(
-        start_year=start_year,
-        end_year=end_year,
-        indicator_codes=indicator_codes,
-        fetch=fetch,
-    )
-    raw_rows = [dict(row) for row in extraction]
 
-    raw_rows.sort(
-        key=lambda row: (
-            row["indicator_code"],
-            row["country_iso3"],
-            row["year"],
-        )
-    )
-
-    if not raw_rows and not allow_empty:
-        raise EmptyExtractionError(
-            endpoint=WORLD_BANK_WDI.endpoint_template,
-            indicators=indicator_codes,
-            start_year=start_year,
-            end_year=end_year,
-        )
-
+def _archive_and_load(
+    *,
+    raw_rows: list[dict[str, Any]],
+    source: SourceConfig,
+    dataset: DatasetConfig,
+    indicators: tuple[str, ...],
+    start_year: int,
+    end_year: int,
+    retrieved_at: datetime,
+    vintage: date,
+    run_id: str,
+    raw_store: RawStore | None,
+    dlt_pipeline: Any | None,
+    pipeline_factory: Callable[[], Any],
+    parquet_schema: pa.Schema,
+    dlt_columns: Mapping[str, Any],
+    started_at: float,
+) -> IngestResult:
     store = raw_store or RawStore()
     stored = store.write_vintage(
         raw_rows,
-        source=WORLD_BANK.key,
-        dataset=WORLD_BANK_WDI.key,
-        endpoint=WORLD_BANK_WDI.endpoint_template,
+        source=source.key,
+        dataset=dataset.key,
+        endpoint=dataset.endpoint_template,
         license_info={
-            "name": WORLD_BANK.license.name,
-            "url": WORLD_BANK.license.url,
+            "name": source.license.name,
+            "url": source.license.url,
         },
         vintage=vintage,
         retrieved_at=retrieved_at,
-        run_id=resolved_run_id,
+        run_id=run_id,
         run_metadata={
             "dlt_version": DLT_VERSION,
-            "indicators": list(indicator_codes),
+            "indicators": list(indicators),
             "start_year": start_year,
             "end_year": end_year,
         },
-        parquet_schema=WDI_PARQUET_SCHEMA,
+        parquet_schema=parquet_schema,
     )
 
     def tagged_rows():
@@ -213,7 +262,7 @@ def run_worldbank_ingestion(
             yield {
                 **row,
                 "vintage": vintage.isoformat(),
-                "run_id": resolved_run_id,
+                "run_id": run_id,
                 "retrieved_at": retrieved_at.isoformat(),
             }
 
@@ -221,11 +270,11 @@ def run_worldbank_ingestion(
         tagged_rows(),
         name="observations",
         write_disposition="append",
-        columns=WDI_COLUMNS,
+        columns=dict(dlt_columns),
     )
 
     try:
-        pipeline = dlt_pipeline or make_pipeline()
+        pipeline = dlt_pipeline or pipeline_factory()
         pipeline.run(
             resource,
             loader_file_format="parquet",
@@ -242,4 +291,139 @@ def run_worldbank_ingestion(
         sha256=stored.sha256,
         reused_existing_file=stored.reused_existing_file,
         duration_seconds=perf_counter() - started_at,
+    )
+
+
+def run_worldbank_ingestion(
+    *,
+    start_year: int,
+    end_year: int,
+    indicators: list[str] | tuple[str, ...] | None = None,
+    fetch: WorldBankFetch | None = None,
+    dlt_pipeline: Any | None = None,
+    raw_store: RawStore | None = None,
+    now: datetime | None = None,
+    run_id: str | None = None,
+    allow_empty: bool = False,
+) -> IngestResult:
+    """Archive one WDI extraction, then load it into DuckDB."""
+    started_at = perf_counter()
+    retrieved_at, resolved_run_id, vintage = (
+        _resolve_run_context(
+            start_year=start_year,
+            end_year=end_year,
+            now=now,
+            run_id=run_id,
+        )
+    )
+    indicator_codes = resolve_indicator_codes(indicators)
+
+    extraction = worldbank_resource(
+        start_year=start_year,
+        end_year=end_year,
+        indicator_codes=indicator_codes,
+        fetch=fetch,
+    )
+    raw_rows = [dict(row) for row in extraction]
+    raw_rows.sort(
+        key=lambda row: (
+            row["indicator_code"],
+            row["country_iso3"],
+            row["year"],
+        )
+    )
+
+    if not raw_rows and not allow_empty:
+        raise EmptyExtractionError(
+            endpoint=WORLD_BANK_WDI.endpoint_template,
+            indicators=indicator_codes,
+            start_year=start_year,
+            end_year=end_year,
+            source_name=WORLD_BANK.name,
+        )
+
+    return _archive_and_load(
+        raw_rows=raw_rows,
+        source=WORLD_BANK,
+        dataset=WORLD_BANK_WDI,
+        indicators=indicator_codes,
+        start_year=start_year,
+        end_year=end_year,
+        retrieved_at=retrieved_at,
+        vintage=vintage,
+        run_id=resolved_run_id,
+        raw_store=raw_store,
+        dlt_pipeline=dlt_pipeline,
+        pipeline_factory=make_pipeline,
+        parquet_schema=WDI_PARQUET_SCHEMA,
+        dlt_columns=WDI_COLUMNS,
+        started_at=started_at,
+    )
+
+
+def run_imf_weo_ingestion(
+    *,
+    start_year: int,
+    end_year: int,
+    indicators: list[str] | tuple[str, ...] | None = None,
+    fetch: IMFFetch | None = None,
+    dlt_pipeline: Any | None = None,
+    raw_store: RawStore | None = None,
+    now: datetime | None = None,
+    run_id: str | None = None,
+    allow_empty: bool = False,
+) -> IngestResult:
+    """Archive one IMF WEO extraction, then load it into DuckDB."""
+    started_at = perf_counter()
+    retrieved_at, resolved_run_id, vintage = (
+        _resolve_run_context(
+            start_year=start_year,
+            end_year=end_year,
+            now=now,
+            run_id=run_id,
+        )
+    )
+    indicator_codes = resolve_imf_indicator_codes(indicators)
+
+    extraction = imf_weo_resource(
+        start_year=start_year,
+        end_year=end_year,
+        indicator_codes=indicator_codes,
+        vintage_year=vintage.year,
+        fetch=fetch,
+    )
+    raw_rows = [dict(row) for row in extraction]
+    raw_rows.sort(
+        key=lambda row: (
+            row["indicator_code"],
+            row["country_iso3"],
+            row["year"],
+        )
+    )
+
+    if not raw_rows and not allow_empty:
+        raise EmptyExtractionError(
+            endpoint=IMF_WEO.endpoint_template,
+            indicators=indicator_codes,
+            start_year=start_year,
+            end_year=end_year,
+            source_name=IMF.name,
+        )
+
+    return _archive_and_load(
+        raw_rows=raw_rows,
+        source=IMF,
+        dataset=IMF_WEO,
+        indicators=indicator_codes,
+        start_year=start_year,
+        end_year=end_year,
+        retrieved_at=retrieved_at,
+        vintage=vintage,
+        run_id=resolved_run_id,
+        raw_store=raw_store,
+        dlt_pipeline=dlt_pipeline,
+        pipeline_factory=make_imf_pipeline,
+        parquet_schema=WEO_PARQUET_SCHEMA,
+        dlt_columns=WEO_COLUMNS,
+        started_at=started_at,
     )

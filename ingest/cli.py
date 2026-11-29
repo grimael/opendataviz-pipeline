@@ -8,7 +8,12 @@ import sys
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from ingest.sources.worldbank import resolve_indicator_codes
+from ingest.sources.imf_weo import (
+    resolve_indicator_codes as resolve_imf_indicator_codes,
+)
+from ingest.sources.worldbank import (
+    resolve_indicator_codes as resolve_worldbank_indicator_codes,
+)
 from pipeline.config import get_wb_date_range
 
 
@@ -18,6 +23,19 @@ Runner = Callable[..., Any]
 def _default_years() -> tuple[int, int]:
     start, end = get_wb_date_range().split(":", maxsplit=1)
     return int(start), int(end)
+
+
+def _add_allow_empty_argument(
+    parser: argparse.ArgumentParser,
+) -> None:
+    parser.add_argument(
+        "--allow-empty",
+        action="store_true",
+        help=(
+            "Archive an intentional empty extraction instead of "
+            "failing"
+        ),
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -54,14 +72,30 @@ def build_parser() -> argparse.ArgumentParser:
             "defaults to all configured indicators"
         ),
     )
-    worldbank.add_argument(
-        "--allow-empty",
-        action="store_true",
+    _add_allow_empty_argument(worldbank)
+
+    imf_weo = commands.add_parser(
+        "imf_weo",
+        help="Ingest IMF World Economic Outlook observations",
+    )
+    imf_weo.add_argument(
+        "--start-year",
+        type=int,
+        required=True,
+    )
+    imf_weo.add_argument(
+        "--end-year",
+        type=int,
+        required=True,
+    )
+    imf_weo.add_argument(
+        "--indicators",
         help=(
-            "Archive an intentional empty extraction instead of "
-            "failing"
+            "Comma-separated configured WEO codes; defaults to all "
+            "seven configured indicators"
         ),
     )
+    _add_allow_empty_argument(imf_weo)
 
     return parser
 
@@ -84,15 +118,28 @@ def main(
         if args.indicators is None
         else args.indicators.split(",")
     )
-    indicator_codes = resolve_indicator_codes(requested)
 
     from ingest.pipeline import (
         DuckDBLoadAfterArchiveError,
         EmptyExtractionError,
+        run_imf_weo_ingestion,
         run_worldbank_ingestion,
     )
 
-    selected_runner = runner or run_worldbank_ingestion
+    if args.command == "worldbank":
+        indicator_codes = resolve_worldbank_indicator_codes(
+            requested
+        )
+        default_runner = run_worldbank_ingestion
+        source = "worldbank"
+        dataset = "wdi"
+    else:
+        indicator_codes = resolve_imf_indicator_codes(requested)
+        default_runner = run_imf_weo_ingestion
+        source = "imf"
+        dataset = "weo"
+
+    selected_runner = runner or default_runner
 
     try:
         result = selected_runner(
@@ -137,8 +184,8 @@ def main(
         json.dumps(
             {
                 "status": "ok",
-                "source": "worldbank",
-                "dataset": "wdi",
+                "source": source,
+                "dataset": dataset,
                 "run_id": result.run_id,
                 "vintage_dir": str(result.vintage_dir),
                 "parquet_path": str(result.parquet_path),

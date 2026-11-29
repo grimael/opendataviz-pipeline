@@ -16,6 +16,7 @@ DLT_VERSION = "1.32.0"
 RAW_MANIFEST_SCHEMA_VERSION = 1
 
 IMF_BASE_URL = "https://api.imf.org/external/sdmx/2.1"
+UNICEF_BASE_URL = "https://sdmx.data.unicef.org/ws/public/sdmxapi/rest"
 
 
 @dataclass(frozen=True)
@@ -143,12 +144,64 @@ IMF_WEO_INDICATORS_BY_CODE = {
     for indicator in IMF_WEO_INDICATORS
 }
 
+UNICEF_LICENSE = LicenseConfig(
+    name="Creative Commons Attribution 3.0 IGO",
+    url="https://data.unicef.org/legal/",
+)
+
+UNICEF = SourceConfig(
+    key="unicef",
+    name="United Nations Children's Fund",
+    base_url=UNICEF_BASE_URL,
+    license=UNICEF_LICENSE,
+)
+
+UNICEF_GLOBAL_DATA = DatasetConfig(
+    key="global_data",
+    name="UNICEF Global Databases",
+    source_key=UNICEF.key,
+    endpoint_template=(
+        f"{UNICEF_BASE_URL}/data/UNICEF,GLOBAL_DATAFLOW,1.0/.{{indicator}}...A"
+    ),
+    raw_path=RAW_DATA_DIR / UNICEF.key / "global_data",
+)
+
+UNICEF_INDICATORS = (
+    IndicatorConfig(
+        code="CME_MRY0T4",
+        name="Under-five mortality rate",
+        unit="deaths per 1,000 live births",
+    ),
+    IndicatorConfig(
+        code="CME_MRY0",
+        name="Infant mortality rate",
+        unit="deaths per 1,000 live births",
+    ),
+    IndicatorConfig(
+        code="NT_SNT_ST_MOD",
+        name="Stunting prevalence, moderate and severe",
+        unit="%",
+    ),
+    IndicatorConfig(
+        code="WS_PPL_W-SM",
+        name="Proportion of population using safely managed drinking water services",
+        unit="%",
+    ),
+)
+
+UNICEF_INDICATORS_BY_CODE = {
+    indicator.code: indicator
+    for indicator in UNICEF_INDICATORS
+}
+
 SOURCES = {
     WORLD_BANK.key: WORLD_BANK,
     IMF.key: IMF,
+    UNICEF.key: UNICEF,
 }
 
 DATASETS = {
     f"{WORLD_BANK.key}.{WORLD_BANK_WDI.key}": WORLD_BANK_WDI,
     f"{IMF.key}.{IMF_WEO.key}": IMF_WEO,
+    f"{UNICEF.key}.{UNICEF_GLOBAL_DATA.key}": UNICEF_GLOBAL_DATA,
 }

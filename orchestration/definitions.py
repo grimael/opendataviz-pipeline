@@ -12,6 +12,7 @@ from dagster import (
 )
 
 from ingest.pipeline import (
+    run_ilostat_ingestion,
     run_imf_weo_ingestion,
     run_unicef_ingestion,
     run_worldbank_ingestion,
@@ -81,7 +82,23 @@ def raw_unicef(config: IngestConfig) -> dict:
     }
 
 
-@asset(group_name="transformation", deps=[raw_worldbank, raw_imf_weo, raw_unicef])
+@asset(group_name="ingestion")
+def raw_ilostat(config: IngestConfig) -> dict:
+    """Archive and load one ILOSTAT labour market extraction."""
+    result = run_ilostat_ingestion(
+        start_year=config.start_year,
+        end_year=config.end_year,
+        indicators=config.indicators or None,
+    )
+    return {
+        "run_id": result.run_id,
+        "vintage": str(result.vintage),
+        "row_count": result.row_count,
+        "sha256": result.sha256,
+    }
+
+
+@asset(group_name="transformation", deps=[raw_worldbank, raw_imf_weo, raw_unicef, raw_ilostat])
 def dbt_mart(config: DbtConfig) -> dict:
     """Build the dbt staging, intermediate and mart models."""
     env = {
@@ -125,7 +142,7 @@ daily_pipeline_schedule = ScheduleDefinition(
 )
 
 defs = Definitions(
-    assets=[raw_worldbank, raw_imf_weo, raw_unicef, dbt_mart],
+    assets=[raw_worldbank, raw_imf_weo, raw_unicef, raw_ilostat, dbt_mart],
     jobs=[daily_pipeline_job],
     schedules=[daily_pipeline_schedule],
 )

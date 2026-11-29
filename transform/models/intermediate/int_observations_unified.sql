@@ -13,6 +13,11 @@ with combined as (
     select *, 3 as source_priority
     from {{ ref('stg_unicef__observations') }}
 
+    union all
+
+    select *, 4 as source_priority
+    from {{ ref('stg_ilostat__observations') }}
+
 ),
 
 deduplicated as (

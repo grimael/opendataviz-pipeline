@@ -64,6 +64,27 @@ models:
           - accepted_values:
               values: ["unicef"]
 
+  - name: stg_ilostat__observations
+    description: "ILOSTAT labour market observations, typed, with employment metrics."
+    columns:
+      - name: observation_key
+        tests:
+          - unique
+          - not_null
+      - name: country_iso3
+        tests:
+          - not_null
+      - name: indicator_code
+        tests:
+          - not_null
+      - name: year
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - accepted_values:
+              values: ["ilostat"]
+
   - name: int_observations_unified
     description: "All sources unified, latest vintage per source/country/indicator/year."
     columns:

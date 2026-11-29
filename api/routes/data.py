@@ -17,7 +17,7 @@ def get_indicator_data(
     include_imputed: bool = Query(True, description="Set false to return only genuinely-observed values"),
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):
-    """Historical data for one indicator (World Bank code or short name), real + ML-imputed, flagged."""
+    """Historical data for one published indicator, by catalogue code or short name."""
     code = resolve_indicator_code(conn, indicator_code)
 
     query = """

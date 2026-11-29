@@ -13,6 +13,7 @@ from typing import Any, TypedDict
 
 import duckdb
 from langgraph.graph import END, START, StateGraph
+from pipeline.export import indicator_source
 
 from .intelligence import compute_country_intelligence
 
@@ -38,6 +39,18 @@ CITATIONS: dict[str, dict[str, str]] = {
         "url": "https://github.com/grimael/opendataviz-pipeline",
     },
 }
+
+for key, label, url in (
+    ("unicef", "UNICEF", "https://data.unicef.org/open-data/"),
+    ("ilostat", "ILOSTAT", "https://ilostat.ilo.org/data/bulk/"),
+    ("faostat", "FAOSTAT", "https://www.fao.org/faostat/"),
+    ("who", "OMS — Global Health Observatory", "https://www.who.int/data/gho"),
+    ("itu", "UIT — Base mondiale des ODD", "https://unstats.un.org/sdgapi/swagger/"),
+    ("unesco", "UNESCO — Institut de statistique", "https://databrowser.uis.unesco.org/"),
+    ("comtrade", "UN Comtrade", "https://comtrade.un.org/en/api-docs"),
+    ("afdb", "Banque africaine de développement — IATI", "https://d-portal.iatistandard.org/ctrack.html?reporting_ref=XM-DAC-46002#view=main"),
+):
+    CITATIONS[key] = {"label": label, "kind": "dataset", "url": url}
 
 INDICATOR_KEYWORDS: list[tuple[str, list[str]]] = [
     ("gdp_per_capita_ppp", ["pib par habitant", "pib/habitant", "pib par tête"]),
@@ -112,7 +125,15 @@ def classify(state: CopilotState) -> dict[str, Any]:
         if hint not in countries:
             countries.insert(0, hint)
 
-    indicator = _match_indicator(question)
+    catalogue = conn.execute("""
+        SELECT indicator_code, indicator_name, short_name FROM dim_indicator
+        ORDER BY LENGTH(indicator_name) DESC, indicator_code
+    """).fetchall()
+    indicator = next((
+        short for code, name, short in catalogue
+        if any(re.search(rf"(?<!\w){re.escape(term.lower())}(?!\w)", lowered)
+               for term in (code, name, short))
+    ), None) or _match_indicator(question)
     is_projection = any(word in lowered for word in PROJECTION_WORDS)
     is_profile = any(word in lowered for word in PROFILE_WORDS)
 
@@ -233,14 +254,13 @@ def collect(state: CopilotState) -> dict[str, Any]:
         payload = compute_country_intelligence(conn, countries[0])
         context["profile"] = payload
         tools.append("country_intelligence")
-        citations.extend([CITATIONS["worldbank"], CITATIONS["imf"]])
+        citations.append(CITATIONS["worldbank"])
 
     elif intent == "indicator" and countries:
         rows = _latest_indicator_rows(conn, indicator, countries[0])
         context["values"] = rows
         context["indicator"] = indicator
         tools.append("latest_indicator")
-        citations.append(CITATIONS["warehouse"])
 
     elif intent == "compare" and countries:
         rows = []
@@ -252,7 +272,6 @@ def collect(state: CopilotState) -> dict[str, Any]:
             compute_country_intelligence(conn, iso3) for iso3 in countries
         ]
         tools.extend(["latest_indicator", "country_intelligence"])
-        citations.extend([CITATIONS["worldbank"], CITATIONS["imf"]])
 
     elif intent == "projection" and countries:
         rows = _projection_rows(conn, indicator, countries[0])
@@ -266,7 +285,13 @@ def collect(state: CopilotState) -> dict[str, Any]:
         context["values"] = rows[:8]
         context["indicator"] = indicator
         tools.append("latest_indicator")
-        citations.append(CITATIONS["warehouse"])
+
+    if context.get("values"):
+        match = conn.execute(
+            "SELECT indicator_code FROM dim_indicator WHERE short_name = ?", [indicator]
+        ).fetchone()
+        if match:
+            citations.append(CITATIONS.get(indicator_source(match[0]), CITATIONS["warehouse"]))
 
     return {"context": context, "citations": citations, "tools": tools}
 

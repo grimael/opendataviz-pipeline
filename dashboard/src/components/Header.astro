@@ -10,7 +10,7 @@ const { eyebrow, title } = Astro.props;
 
 <header class="sticky top-0 z-20 flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 h-[68px] border-b border-slate-200/80 bg-white/80 backdrop-blur-xl">
   <div class="flex items-center gap-3 min-w-0">
-    <button id="sidebar-open" class="lg:hidden shrink-0 w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors" aria-label="Ouvrir le menu">
+    <button id="sidebar-open" type="button" aria-controls="app-sidebar" aria-expanded="false" class="lg:hidden shrink-0 w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center text-slate-700 transition-colors" aria-label="Ouvrir le menu">
       <Menu class="w-4 h-4" />
     </button>
     <div class="min-w-0">

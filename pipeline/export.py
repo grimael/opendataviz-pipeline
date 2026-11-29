@@ -10,6 +10,11 @@ from .config import DB_PATH, DASHBOARD_DATA_DIR, INDICATORS, AFRICAN_COUNTRIES, 
 logger = logging.getLogger(__name__)
 
 
+def indicator_source(code: str) -> str:
+    """Return the provider key used by the published indicator catalogue."""
+    return "worldbank" if code in INDICATORS else code.split("_", 1)[0].lower()
+
+
 def export_all() -> None:
     """Export all dashboard data files."""
     conn = duckdb.connect(str(DB_PATH), read_only=True)
@@ -44,7 +49,7 @@ def _export_indicators_meta(conn: duckdb.DuckDBPyConnection) -> None:
             "short_name": short_name,
             "name": name,
             "unit": unit,
-            "source": "worldbank" if code in INDICATORS else code.split("_", 1)[0].lower(),
+            "source": indicator_source(code),
         })
     for pole in grouped:
         grouped[pole].sort(key=lambda i: i["name"])

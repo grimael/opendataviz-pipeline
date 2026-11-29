@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import { API_BASE_URL } from "../lib/config";
+import { countryCount, indicatorCount, publishedSources } from "../lib/published-data";
 ---
 
 <Layout
@@ -19,7 +20,7 @@ import { API_BASE_URL } from "../lib/config";
           <span id="marketplace-version" class="text-[10px] font-semibold text-muted">v1</span>
         </div>
         <h2 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mt-3">
-          Une API, 54 pays, des données prêtes pour vos produits.
+          Une API, {countryCount} pays, des données prêtes pour vos produits.
         </h2>
         <p class="text-sm text-muted mt-2 leading-relaxed">
           Digital twin par pays, séries historiques, projections backtestées et copilote
@@ -38,15 +39,15 @@ import { API_BASE_URL } from "../lib/config";
     </div>
     <div class="relative grid grid-cols-2 sm:grid-cols-4 gap-3 mt-7">
       <div class="rounded-2xl bg-surface-2 p-3.5">
-        <div id="marketplace-countries" class="font-display text-xl font-extrabold tabular-nums">54</div>
+        <div id="marketplace-countries" class="font-display text-xl font-extrabold tabular-nums">{countryCount}</div>
         <div class="text-[11px] text-muted mt-0.5">pays couverts</div>
       </div>
       <div class="rounded-2xl bg-surface-2 p-3.5">
-        <div id="marketplace-indicators" class="font-display text-xl font-extrabold tabular-nums">60</div>
+        <div id="marketplace-indicators" class="font-display text-xl font-extrabold tabular-nums">{indicatorCount}</div>
         <div class="text-[11px] text-muted mt-0.5">indicateurs</div>
       </div>
       <div class="rounded-2xl bg-surface-2 p-3.5">
-        <div class="font-display text-xl font-extrabold">2</div>
+        <a href="/data/#sources" class="font-display text-xl font-extrabold hover:text-cyan">{publishedSources.length}</a>
         <div class="text-[11px] text-muted mt-0.5">sources officielles</div>
       </div>
       <div class="rounded-2xl bg-surface-2 p-3.5">

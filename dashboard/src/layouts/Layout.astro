@@ -37,7 +37,7 @@ const { title, description, active, eyebrow, pageTitle, fullHeight = false } = A
   <body class:list={["font-sans antialiased bg-canvas text-ink", fullHeight ? "h-dvh overflow-hidden" : "min-h-screen"]}>
     <IconSprite />
     <Sidebar active={active} />
-    <div class:list={["relative z-10 flex flex-col lg:pl-[248px]", fullHeight ? "h-dvh" : "min-h-screen"]}>
+    <div id="app-content" class:list={["relative z-10 flex flex-col lg:pl-[248px]", fullHeight ? "h-dvh" : "min-h-screen"]}>
       <Header eyebrow={eyebrow} title={pageTitle} />
       <main class="flex-1 min-h-0 px-4 sm:px-6 lg:px-9 py-5 sm:py-7 flex flex-col gap-4 sm:gap-5 min-w-0 overflow-x-hidden">
         <slot />
@@ -46,6 +46,7 @@ const { title, description, active, eyebrow, pageTitle, fullHeight = false } = A
     </div>
     <script>
       import { initSidebarQuality } from "../lib/qualityBadge";
+      import "../lib/sidebar";
       initSidebarQuality();
     </script>
   </body>

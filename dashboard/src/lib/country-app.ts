@@ -515,12 +515,15 @@ function initChartControls() {
   const select = document.getElementById("country-indicator") as HTMLSelectElement | null;
   if (!select) return;
   const flat = Object.values(DATA.indicators).flat();
-  select.innerHTML = CHART_INDICATORS.map((short) => {
-    const meta = flat.find((i) => i.short_name === short);
-    return `<option value="${short}">${meta?.name || short}</option>`;
-  }).join("");
+  const available = flat.filter((indicator) => trendFor(indicator.short_name).length > 0);
+  const primary = CHART_INDICATORS.flatMap((short) => available.filter((indicator) => indicator.short_name === short));
+  const remaining = available.filter((indicator) => !primary.includes(indicator));
+  select.replaceChildren(...[...primary, ...remaining].map((indicator) =>
+    new Option(indicator.name, indicator.short_name),
+  ));
+  select.disabled = available.length === 0;
   select.addEventListener("change", () => renderChart(select.value));
-  renderChart(CHART_INDICATORS[0]);
+  if (select.value) renderChart(select.value);
 }
 
 function renderProjections() {

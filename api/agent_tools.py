@@ -13,6 +13,7 @@ from pathlib import Path
 import duckdb
 
 from pipeline.config import DASHBOARD_DATA_DIR, POLES
+from pipeline.export import indicator_source
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,8 @@ def list_indicators(conn: duckdb.DuckDBPyConnection, pole: str | None = None) ->
     rows = conn.execute(query, params).fetchall()
     return {
         "indicators": [
-            {"code": r[0], "name": r[1], "short_name": r[2], "pole": r[3], "unit": r[4]} for r in rows
+            {"code": r[0], "name": r[1], "short_name": r[2], "pole": r[3], "unit": r[4],
+             "source": indicator_source(r[0])} for r in rows
         ]
     }
 
@@ -122,7 +124,8 @@ def get_indicator_timeseries(
         series.setdefault(f"{cname} ({iso3})", []).append(
             {"year": year, "value": value, "nature": "imputée" if is_imputed else "observée"}
         )
-    return {"indicator": {"code": code, "name": name, "short_name": short}, "series": series}
+    return {"indicator": {"code": code, "name": name, "short_name": short,
+                          "source": indicator_source(code)}, "series": series}
 
 
 def get_indicator_ranking(
@@ -402,7 +405,7 @@ TOOL_SCHEMAS = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "indicator": {"type": "string", "description": "Code World Bank (ex: NY.GDP.MKTP.CD) ou nom court (ex: gdp)"},
+                    "indicator": {"type": "string", "description": "Code du catalogue (ex: NY.GDP.MKTP.CD) ou nom court (ex: gdp)"},
                     "countries": {"type": "array", "items": {"type": "string"}, "description": "Noms ou codes ISO3 des pays, ex: ['Nigeria', 'KEN']"},
                     "year_from": {"type": "integer"},
                     "year_to": {"type": "integer"},

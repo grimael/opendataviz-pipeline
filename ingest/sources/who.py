@@ -131,7 +131,7 @@ def parse_who_data(
         except (ValueError, TypeError):
             continue
 
-        country_name = AFRICAN_COUNTRIES[iso3].name
+        country_name = AFRICAN_COUNTRIES[iso3]["name"]
 
         records.append({
             "country_iso3": iso3,

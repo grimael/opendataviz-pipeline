@@ -504,6 +504,37 @@ Le manifeste de chaque vintage conserve cette référence. Ces conditions
 doivent être vérifiées avant toute redistribution ou exploitation
 commerciale.
 
+## Transformation dbt (Phase 1)
+
+La couche de transformation SQL utilise `dbt-duckdb` (projet `transform/`).
+Elle lit les archives brutes versionnées (Parquet) et produit un mart
+consolidé, sans modifier l'entrepôt produit ni l'API.
+
+```text
+transform/
+├── dbt_project.yml
+├── profiles.yml                  # DuckDB : data/analytics.duckdb
+└── models/
+    ├── staging/                  # World Bank + IMF WEO, typés
+    ├── intermediate/             # union + dernier vintage par source
+    └── marts/                    # un point par pays/indicateur/année
+```
+
+Installation et exécution :
+
+```bash
+pip install -r requirements-transform.txt
+python scripts/seed_dbt_fixtures.py --output data/raw   # fixtures CI uniquement
+export RAW_DATA_DIR="$PWD/data/raw"
+export DBT_DUCKDB_PATH="$PWD/data/analytics.duckdb"
+dbt build --project-dir transform --profiles-dir transform
+```
+
+Le mart `mart_country_indicator_year` applique la priorité de source
+(World Bank avant IMF), conserve le dernier vintage par source et expose
+`is_forecast`, `source_count` et `is_multi_source`. Les tests dbt couvrent
+l'unicité des clés, les valeurs non nulles et les valeurs acceptées.
+
 ## Tests
 
 ```bash

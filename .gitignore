@@ -60,6 +60,11 @@ pytest-cache-files-*/
 htmlcov/
 .coverage
 
+# dbt artifacts (models are versioned; build output is not)
+transform/target/
+transform/dbt_packages/
+transform/logs/
+
 # AI coding assistant config/instructions — not part of the project itself
 CLAUDE.md
 AGENTS.md

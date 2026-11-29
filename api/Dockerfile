@@ -6,6 +6,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY pipeline/ pipeline/
+COPY ingest/ ingest/
 COPY api/ api/
 
 # Bake a fresh warehouse + dashboard JSON into the image at build time (needs

@@ -14,6 +14,31 @@ GDP_CODE = "NY.GDP.MKTP.CD"
 GDP_SHORT = INDICATORS[GDP_CODE]["short"]
 
 
+def test_indicator_catalog_includes_secondary_source_with_data(export_conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(export_module, "DASHBOARD_DATA_DIR", tmp_path)
+    export_conn.execute("""
+        INSERT INTO dim_indicator
+            (indicator_key, indicator_code, indicator_name, category, unit, short_name)
+        VALUES (2, 'WHO_TEST', 'WHO test indicator', 'Health', '%', 'who_test')
+    """)
+    export_conn.execute("""
+        INSERT INTO fact_indicators (country_key, indicator_key, date_key, value)
+        VALUES (1, 2, 2024, 0)
+    """)
+
+    export_module._export_indicators_meta(export_conn)
+
+    catalog = json.loads((tmp_path / "indicators.json").read_text())
+    assert catalog["Health"] == [{
+        "code": "WHO_TEST",
+        "short_name": "who_test",
+        "name": "WHO test indicator",
+        "unit": "%",
+        "source": "who",
+    }]
+    assert catalog["Economy"][0]["source"] == "worldbank"
+
+
 @pytest.fixture
 def export_conn(tmp_path):
     """Create a warehouse containing observed and imputed zeroes."""

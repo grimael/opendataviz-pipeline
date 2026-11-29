@@ -208,6 +208,7 @@ FastAPI, documentée en direct sur `/docs` (Swagger) et `/redoc`. Chaque route l
 | `GET /v1/countries/{iso3}/intelligence` | Digital twin pays : scores économie/santé/éducation/infrastructures, couverture observée, valeurs clés, rangs régionaux et projections fiables |
 | `POST /v1/copilot/ask` | Copilote ancré sur l'entrepôt : réponse, citations, outils utilisés et intention détectée |
 | `GET /v1/meta` | Métadonnées publiques : couverture, version, catalogue d'endpoints et paliers |
+| GET /export/bundle?indicators=A,B | Export groupé de plusieurs indicateurs en CSV, Excel ou Parquet (scope observé/complet) |
 
 ### Copilote (LangGraph)
 

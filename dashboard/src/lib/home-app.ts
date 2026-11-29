@@ -24,11 +24,8 @@ async function main() {
   DATA = await loadDashboardData();
   LABELS = buildIndicatorLabelMap(DATA.indicators);
 
-  renderKPIs();
   renderQualityMini();
   chartGDPBar();
-  chartPopRegion();
-  chartIncomeLevel();
   chartGrowthLine();
   chartScatter();
   chartGrowthInflation();

@@ -27,6 +27,7 @@ const state = {
   year: 2024,
   includeImputed: true,
   sort: "desc" as "desc" | "asc" | "name",
+  mode: "ranking" as "ranking" | "distribution" | "regions" | "scatter",
 };
 
 function allIndicators(): IndicatorMeta[] {
@@ -125,94 +126,130 @@ function renderKpis(data: ExplorerRow[]) {
     .join("");
 }
 
+function setChartHeader(title: string, subtitle: string) {
+  document.getElementById("exp-chart-title")!.textContent = title;
+  document.getElementById("exp-chart-subtitle")!.textContent = subtitle;
+}
+
 function renderChart(data: ExplorerRow[]) {
   const meta = indicatorMeta(state.indicator);
-  const top = data.slice(0, 15);
   const canvas = document.getElementById("exp-chart") as HTMLCanvasElement | null;
   if (!canvas) return;
   const ctx = canvas.getContext("2d")!;
   chart?.destroy();
-  chart = new Chart(ctx, {
-    type: "bar",
-    data: {
-      labels: top.map((row) => row.name),
-      datasets: [
-        {
-          label: meta?.name || state.indicator,
-          data: top.map((row) => row.value),
-          backgroundColor: top.map((row) => (row.isImputed ? COLORS[1] + "aa" : COLORS[0] + "cc")),
-          borderRadius: 4,
-        },
-      ],
-    },
-    options: {
-      indexAxis: "y",
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        x: {
-          ticks: { color: textColor(), font: { size: 10 }, callback: (v: any) => compactNumber(Number(v)) },
-          grid: { color: gridColor() },
-          border: { display: false },
-        },
-        y: {
-          ticks: { color: textColor(), font: { size: 10.5 } },
-          grid: { display: false },
-          border: { display: false },
-        },
-      },
-      plugins: {
-        legend: { display: false },
-        tooltip: { backgroundColor: "#0a1421", borderColor: "#1c2e44", borderWidth: 1 },
-      },
-      onClick: (_: any, elements: any) => {
-        const index = elements[0]?.index;
-        if (index != null) window.location.href = `/country/${top[index].iso3}/`;
-      },
-    },
-  });
 
+  const baseTooltip = { backgroundColor: "#0a1421", borderColor: "#1c2e44", borderWidth: 1 };
+  const axisX = { ticks: { color: textColor(), font: { size: 10 }, callback: (v: any) => compactNumber(Number(v)) }, grid: { color: gridColor() }, border: { display: false } };
+  const axisY = { ticks: { color: textColor(), font: { size: 10.5 } }, grid: { display: false }, border: { display: false } };
+
+  if (state.mode === "ranking") {
+    const top = data.slice(0, 20);
+    setChartHeader("Classement", `Top ${top.length} · ${meta?.name || state.indicator} · ${state.year}`);
+    chart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: top.map((row) => row.name),
+        datasets: [{ label: meta?.name || state.indicator, data: top.map((row) => row.value), backgroundColor: top.map((row) => (row.isImputed ? COLORS[1] + "aa" : COLORS[0] + "cc")), borderRadius: 4 }],
+      },
+      options: {
+        indexAxis: "y", responsive: true, maintainAspectRatio: false,
+        scales: { x: axisX, y: axisY },
+        plugins: { legend: { display: false }, tooltip: baseTooltip },
+        onClick: (_: any, elements: any) => { const i = elements[0]?.index; if (i != null) window.location.href = `/country/${top[i].iso3}/`; },
+      },
+    });
+  } else if (state.mode === "distribution") {
+    const values = data.map((row) => row.value);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const bins = 10;
+    const width = max === min ? 1 : (max - min) / bins;
+    const counts = new Array(bins).fill(0);
+    values.forEach((value) => { const i = Math.min(bins - 1, Math.max(0, Math.floor((value - min) / width))); counts[i] += 1; });
+    const labels = counts.map((_, i) => `${compactNumber(min + i * width)}–${compactNumber(min + (i + 1) * width)}`);
+    setChartHeader("Distribution", `${data.length} pays · ${meta?.name || state.indicator} · ${state.year}`);
+    chart = new Chart(ctx, {
+      type: "bar",
+      data: { labels, datasets: [{ label: "Pays", data: counts, backgroundColor: COLORS[2] + "cc", borderRadius: 4 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { ticks: { color: textColor(), font: { size: 9 }, maxRotation: 45, minRotation: 0 }, grid: { display: false }, border: { display: false } },
+          y: { ticks: { color: textColor(), font: { size: 10 }, precision: 0 }, grid: { color: gridColor() }, border: { display: false } },
+        },
+        plugins: { legend: { display: false }, tooltip: baseTooltip },
+      },
+    });
+  } else if (state.mode === "regions") {
+    const groups = new Map<string, { sum: number; count: number }>();
+    data.forEach((row) => {
+      const current = groups.get(row.region) || { sum: 0, count: 0 };
+      current.sum += row.value; current.count += 1; groups.set(row.region, current);
+    });
+    const entries = [...groups.entries()].map(([region, group]) => ({ region, value: group.sum / group.count, count: group.count })).sort((a, b) => b.value - a.value);
+    setChartHeader("Moyennes régionales", `Moyenne ${meta?.name || state.indicator} · ${state.year}`);
+    chart = new Chart(ctx, {
+      type: "bar",
+      data: { labels: entries.map((e) => e.region), datasets: [{ label: "Moyenne", data: entries.map((e) => e.value), backgroundColor: entries.map((_, i) => COLORS[i % COLORS.length] + "cc"), borderRadius: 4 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { x: { ticks: { color: textColor(), font: { size: 10 } }, grid: { display: false }, border: { display: false } }, y: axisX },
+        plugins: { legend: { display: false }, tooltip: baseTooltip },
+      },
+    });
+  } else {
+    const points = data.map((row) => ({ iso3: row.iso3, name: row.name, x: DATA.profiles[row.iso3]?.latest?.population, y: row.value })).filter((p): p is { iso3: string; name: string; x: number; y: number } => typeof p.x === "number" && p.x > 0);
+    setChartHeader("Nuage de pays", `Population vs ${meta?.name || state.indicator} · ${state.year}`);
+    chart = new Chart(ctx, {
+      type: "scatter",
+      data: { datasets: [{ label: "Pays", data: points.map((p) => ({ x: p.x, y: p.y })), backgroundColor: COLORS[0] + "aa", borderColor: COLORS[0], pointRadius: 4 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { type: "logarithmic", ticks: { color: textColor(), font: { size: 9 }, callback: (v: any) => compactNumber(Number(v)) }, grid: { color: gridColor() }, border: { display: false } },
+          y: { ticks: { color: textColor(), font: { size: 10 }, callback: (v: any) => compactNumber(Number(v)) }, grid: { color: gridColor() }, border: { display: false } },
+        },
+        plugins: { legend: { display: false }, tooltip: { ...baseTooltip, callbacks: { label: (c: any) => `${points[c.dataIndex].name}: ${formatValue(points[c.dataIndex].y, state.indicator)}` } } },
+        onClick: (_: any, elements: any) => { const i = elements[0]?.index; if (i != null) window.location.href = `/country/${points[i].iso3}/`; },
+      },
+    });
+  }
+
+  renderHighlights(data);
   const note = document.getElementById("exp-note");
   if (note) {
     note.innerHTML = `Indicateur : <strong>${meta?.name || state.indicator}</strong> (${meta?.unit || "—"}).<br/>
       Année : <strong>${state.year}</strong>.<br/>
-      ${data.length} pays affichés, dont ${data.filter((row) => !row.isImputed).length} valeurs observées.
-      Les barres orange signalent une valeur estimée par ML ; cliquez une barre ou une ligne pour ouvrir la fiche pays.`;
+      ${data.length} pays, dont ${data.filter((row) => !row.isImputed).length} valeurs observées.
+      ${state.mode === "ranking" ? "Cliquez une barre pour ouvrir la fiche pays." : "Les valeurs estimées par ML sont prises en compte et signalées."}`;
   }
 }
 
-function renderTable(data: ExplorerRow[]) {
+function renderHighlights(data: ExplorerRow[]) {
+  const el = document.getElementById("exp-highlights");
+  if (!el) return;
   const meta = indicatorMeta(state.indicator);
-  const body = document.getElementById("exp-table");
-  if (!body) return;
-  body.innerHTML = data
-    .map(
-      (row, index) => `<tr class="border-b border-border last:border-0 hover:bg-surface-2 cursor-pointer" data-iso3="${row.iso3}">
-        <td class="py-2 px-3 font-mono text-muted">${index + 1}</td>
-        <td class="py-2 px-3 font-medium">${row.name}</td>
-        <td class="py-2 px-3 text-muted">${row.region}</td>
-        <td class="py-2 px-3 text-right font-mono tabular-nums">${formatValue(row.value, state.indicator)}</td>
-        <td class="py-2 px-3">${row.isImputed ? '<span class="text-infrastructure font-semibold">Estimée</span>' : '<span class="text-muted">Observée</span>'}</td>
-        <td class="py-2 px-3 text-right text-muted">${row.year}</td>
-      </tr>`
-    )
-    .join("");
-  body.querySelectorAll<HTMLTableRowElement>("tr[data-iso3]").forEach((row) => {
-    row.addEventListener("click", () => {
-      window.location.href = `/country/${row.dataset.iso3}/`;
-    });
+  const sorted = [...data].sort((a, b) => b.value - a.value);
+  const top = sorted.slice(0, 3);
+  const bottom = sorted.slice(-3).reverse();
+  document.getElementById("exp-extremes-count")!.textContent = `${data.length} pays`;
+  const list = (title: string, rows: ExplorerRow[], tone: string) =>
+    `<div><div class="text-[9px] font-bold uppercase tracking-[0.14em] ${tone}">${title}</div>` +
+    rows.map((row) => `<button type="button" data-iso3="${row.iso3}" class="w-full flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-surface-2 text-left transition-colors">
+      <span class="text-[11px] text-ink truncate">${row.name}</span>
+      <span class="text-[10px] font-mono text-muted tabular-nums shrink-0">${formatValue(row.value, state.indicator)}</span>
+    </button>`).join("") + `</div>`;
+  el.innerHTML = list("Top 3", top, "text-cyan") + list("À surveiller", bottom, "text-economy") +
+    `<p class="text-[9.5px] text-muted">${meta?.name || state.indicator} · ${state.year}</p>`;
+  el.querySelectorAll<HTMLButtonElement>("button[data-iso3]").forEach((btn) => {
+    btn.addEventListener("click", () => { window.location.href = `/country/${btn.dataset.iso3}/`; });
   });
-
-  if (!data.length) {
-    body.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-muted">Aucune donnée pour cette sélection (${meta?.name || state.indicator}, ${state.year}).</td></tr>`;
-  }
 }
 
 function render() {
   const data = rows();
   renderKpis(data);
   renderChart(data);
-  renderTable(data);
 }
 
 function bind() {
@@ -255,6 +292,20 @@ function bind() {
     state.sort = sortSelect.value as typeof state.sort;
     render();
   });
+  document.querySelectorAll<HTMLButtonElement>(".exp-mode").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.mode = button.dataset.mode as typeof state.mode;
+      document.querySelectorAll<HTMLButtonElement>(".exp-mode").forEach((item) => {
+        const active = item === button;
+        item.dataset.active = String(active);
+        item.classList.toggle("bg-cyan", active);
+        item.classList.toggle("text-[#04121a]", active);
+        item.classList.toggle("text-muted", !active);
+      });
+      renderChart(rows());
+    });
+  });
+
   csvButton.addEventListener("click", () => {
     const data = rows();
     downloadCSV(

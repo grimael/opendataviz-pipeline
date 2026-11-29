@@ -2,7 +2,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import Layout from "../layouts/Layout.astro";
-import BentoCard from "../components/BentoCard.astro";
 import { POLE_META, POLES } from "../lib/types";
 import type { IndicatorMeta, Pole } from "../lib/types";
 
@@ -11,14 +10,6 @@ const indicatorsByPole: Record<string, IndicatorMeta[]> = JSON.parse(fs.readFile
 
 const poleLabel = (pole: string): string => POLE_META[pole as Pole]?.label ?? pole;
 const indicatorPoles = POLES.filter((pole) => (indicatorsByPole[pole] || []).length > 0);
-
-const CHART_TYPES = [
-  { id: "scatter", label: "Scatter", hint: "Nuage X × Y", icon: "ic-dots" },
-  { id: "bubble", label: "Bulles", hint: "X × Y × taille", icon: "ic-node" },
-  { id: "line", label: "Ligne", hint: "Évolution dans le temps", icon: "ic-trend" },
-  { id: "bar", label: "Barres", hint: "Classement", icon: "ic-bars" },
-  { id: "radar", label: "Radar", hint: "Profil multi-variables", icon: "ic-grid" },
-];
 
 const PRESETS = [
   {
@@ -80,347 +71,357 @@ const INCOMES = [
   { value: "High income", label: "Revenu élevé" },
 ];
 
-const DEFAULT_X = "gdp_per_capita_ppp";
-const DEFAULT_Y = "life_expectancy";
+const CHART_TYPES = [
+  { id: "scatter", label: "Nuage", icon: "ic-dots" },
+  { id: "bubble", label: "Bulles", icon: "ic-node" },
+  { id: "line", label: "Ligne", icon: "ic-trend" },
+  { id: "bar", label: "Barres", icon: "ic-bars" },
+  { id: "radar", label: "Radar", icon: "ic-grid" },
+];
 
-const selectClass =
-  "w-full rounded-lg border border-border bg-surface-2/70 px-2.5 py-2 text-[12px] font-semibold text-ink outline-none transition-colors hover:border-border/80 focus:border-cyan/60 min-w-0";
-const labelClass = "text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted";
+const labelClass = "text-[9px] font-bold uppercase tracking-[0.14em] text-muted";
+const toolSelect =
+  "rounded-lg border border-border bg-surface-2/70 px-2 py-1.5 text-[11px] font-semibold text-ink outline-none transition-colors hover:border-border/80 focus:border-cyan/60";
+const drawerSelect =
+  "w-full min-w-0 rounded-lg border border-border bg-surface-2/70 px-2.5 py-2 text-[12px] font-semibold text-ink outline-none transition-colors hover:border-border/80 focus:border-cyan/60 disabled:cursor-not-allowed disabled:opacity-40";
+const btnSecondary =
+  "inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan disabled:cursor-not-allowed disabled:opacity-40";
+const btnPrimary =
+  "inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3 py-2 text-[11px] font-extrabold text-[#04121a] transition-colors hover:bg-cyan-soft";
 ---
 
+{/* L'app shell clippe l'overflow horizontal (overflow-x: hidden), ce qui casse
+    position: sticky. `overflow-x: clip` garde la page sans débordement tout en
+    laissant la barre d'outils coller au viewport. Scopé à ce studio. */}
+<style is:global>
+  html:has(#studio),
+  body:has(#studio),
+  main:has(#studio) {
+    overflow-x: clip;
+  }
+</style>
+
 <Layout
-  title="OpenDataViz — Analysis Studio"
-  description="Studio d'analyse interactif : croisez les 60 indicateurs africains, calculez des corrélations de Pearson, comparez les pays et exportez vos graphiques en PNG ou CSV."
+  title="OpenDataViz — Studio d'analyse"
+  description="Studio d'analyse éditable : composez librement vos graphiques croisant les indicateurs africains (année, région, revenu), exportez-les en PNG ou CSV."
   active="statistics"
   eyebrow="Analyse"
-  pageTitle="Analysis Studio"
+  pageTitle="Studio d'analyse"
 >
-  <div class="grid grid-cols-1 xl:grid-cols-[318px_minmax(0,1fr)] gap-4 xl:gap-5 items-start min-w-0">
-    <!-- ==================== CONTROL PANEL ==================== -->
-    <aside class="flex min-w-0 flex-col gap-3.5 xl:sticky xl:top-[84px] xl:overflow-y-auto xl:pr-1 xl:[max-height:calc(100dvh_-_104px)]">
-      <!-- Presets -->
-      <BentoCard title="Presets" subtitle="Analyses prêtes à l'emploi" bodyClass="p-4">
-        <div id="studio-presets" class="flex flex-col gap-1.5">
-          {PRESETS.map((preset) => (
-            <button
-              type="button"
-              data-preset={preset.id}
-              data-x={preset.x}
-              data-y={preset.y}
-              data-chart={preset.chart}
-              data-size={preset.size}
-              class="preset-btn group flex w-full items-center gap-2.5 rounded-lg border border-border/80 bg-surface-2/30 px-2.5 py-2 text-left transition-colors hover:border-cyan/40 hover:bg-surface-2/70 data-[active=true]:border-cyan/60 data-[active=true]:bg-cyan/[0.08]"
-            >
-              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-brand transition-colors group-data-[active=true]:bg-cyan/15 group-data-[active=true]:text-cyan">
-                <svg width="13" height="13"><use href={`#${preset.icon}`} /></svg>
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-[11px] font-bold leading-tight text-ink">{preset.label}</span>
-                <span class="mt-0.5 block text-[9px] font-medium leading-tight text-muted">{preset.hint}</span>
-              </span>
-              <svg width="11" height="11" class="shrink-0 text-muted/50 transition-colors group-hover:text-cyan group-data-[active=true]:text-cyan"><use href="#ic-arrow-right" /></svg>
-            </button>
-          ))}
-        </div>
-      </BentoCard>
-
-      <!-- Chart type -->
-      <BentoCard title="Graphique" subtitle="Type de visualisation" bodyClass="p-4">
-        <div id="studio-chart-types" class="grid grid-cols-2 gap-1.5">
-          {CHART_TYPES.map((type) => (
-            <button
-              type="button"
-              data-chart={type.id}
-              data-active="false"
-              class:list={[
-                "group flex items-center gap-2 rounded-lg border border-border/80 bg-surface-2/30 px-2.5 py-2 text-left transition-colors hover:border-cyan/40 hover:bg-surface-2/70",
-                "data-[active=true]:border-cyan data-[active=true]:bg-cyan data-[active=true]:hover:bg-cyan",
-                type.id === "radar" ? "col-span-2" : "",
-              ]}
-            >
-              <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-surface-2 text-brand transition-colors group-data-[active=true]:bg-black/15 group-data-[active=true]:text-[#04121a]">
-                <svg width="13" height="13"><use href={`#${type.icon}`} /></svg>
-              </span>
-              <span class="min-w-0">
-                <span class="block text-[11.5px] font-bold leading-tight text-ink group-data-[active=true]:text-[#04121a]">{type.label}</span>
-                <span class="mt-0.5 block text-[9px] leading-tight text-muted group-data-[active=true]:text-[#04121a]/70">{type.hint}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </BentoCard>
-
-      <!-- Variables -->
-      <BentoCard title="Variables" subtitle="60 indicateurs · 4 pôles" bodyClass="p-4">
-        <div class="flex flex-col gap-3">
-          <div id="field-x" class="flex flex-col gap-1">
-            <div class="flex items-baseline justify-between gap-2">
-              <label for="ctl-x" class={labelClass}>Variable X</label>
-              <span id="hint-x" class="text-[9px] font-medium text-muted/80">axe horizontal</span>
-            </div>
-            <select id="ctl-x" class={selectClass} aria-label="Variable X">
-              {indicatorPoles.map((pole) => (
-                <optgroup label={poleLabel(pole)}>
-                  {(indicatorsByPole[pole] || []).map((ind) => (
-                    <option value={ind.short_name} selected={ind.short_name === DEFAULT_X}>{ind.name}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-
-          <div id="field-y" class="flex flex-col gap-1">
-            <div class="flex items-baseline justify-between gap-2">
-              <label for="ctl-y" class={labelClass}>Variable Y</label>
-              <span class="text-[9px] font-medium text-muted/80">axe vertical</span>
-            </div>
-            <select id="ctl-y" class={selectClass} aria-label="Variable Y">
-              {indicatorPoles.map((pole) => (
-                <optgroup label={poleLabel(pole)}>
-                  {(indicatorsByPole[pole] || []).map((ind) => (
-                    <option value={ind.short_name} selected={ind.short_name === DEFAULT_Y}>{ind.name}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-
-          <div id="field-size" class="flex flex-col gap-1">
-            <div class="flex items-baseline justify-between gap-2">
-              <label for="ctl-size" class={labelClass}>Taille</label>
-              <span class="text-[9px] font-medium text-muted/80">rayon des bulles</span>
-            </div>
-            <select id="ctl-size" class={selectClass} aria-label="Variable de taille">
-              <option value="none">Aucune — rayon fixe</option>
-              {indicatorPoles.map((pole) => (
-                <optgroup label={poleLabel(pole)}>
-                  {(indicatorsByPole[pole] || []).map((ind) => (
-                    <option value={ind.short_name} selected={ind.short_name === "population"}>{ind.name}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-
-          <div class="flex flex-col gap-1">
-            <label for="ctl-group" class={labelClass}>Couleur / groupe</label>
-            <select id="ctl-group" class={selectClass} aria-label="Groupes de couleur">
-              <option value="region" selected>Région</option>
-              <option value="income">Niveau de revenu</option>
-              <option value="pole">Pôle</option>
-            </select>
-          </div>
-        </div>
-      </BentoCard>
-
-      <!-- Scope -->
-      <BentoCard title="Périmètre" subtitle="Année et filtres" bodyClass="p-4">
-        <div class="flex flex-col gap-3">
-          <div class="flex flex-col gap-1">
-            <label for="ctl-year" class={labelClass}>Année</label>
-            <select id="ctl-year" class={selectClass} aria-label="Année">
-              {YEARS.map((year) => (
-                <option value={year} selected={year === 2024}>{year}</option>
-              ))}
-            </select>
-          </div>
-          <div class="grid grid-cols-1 gap-2.5">
+  <section id="studio" class="flex min-w-0 flex-col gap-4" aria-label="Studio d'analyse multi-graphiques">
+    <!-- ==================== TOOLBAR ==================== -->
+    <div
+      id="studio-toolbar"
+      class="sticky top-[68px] z-30 min-w-0 rounded-2xl border border-border bg-surface/95 shadow-[0_18px_44px_rgba(0,0,0,0.38)] backdrop-blur-xl"
+    >
+      <div class="h-[2px] w-full rounded-t-2xl bg-gradient-to-r from-cyan/90 via-cyan/25 to-transparent"></div>
+      <div class="flex flex-col gap-3 p-3 sm:p-3.5">
+        <!-- Filtres globaux -->
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div class="flex min-w-0 flex-1 flex-wrap items-end gap-2 sm:gap-2.5">
             <div class="flex flex-col gap-1">
-              <label for="ctl-region" class={labelClass}>Région</label>
-              <select id="ctl-region" class={selectClass} aria-label="Filtre région">
+              <label for="flt-year" class={labelClass}>Année</label>
+              <select id="flt-year" class={toolSelect} aria-label="Année">
+                {YEARS.map((year) => (
+                  <option value={year} selected={year === 2024}>{year}</option>
+                ))}
+              </select>
+            </div>
+            <div class="flex min-w-0 flex-col gap-1">
+              <label for="flt-region" class={labelClass}>Région</label>
+              <select id="flt-region" class={toolSelect} aria-label="Filtre région">
                 <option value="all" selected>Toutes les régions</option>
                 {REGIONS.map((region) => (
                   <option value={region.value}>{region.label}</option>
                 ))}
               </select>
             </div>
-            <div class="flex flex-col gap-1">
-              <label for="ctl-income" class={labelClass}>Niveau de revenu</label>
-              <select id="ctl-income" class={selectClass} aria-label="Filtre niveau de revenu">
+            <div class="flex min-w-0 flex-col gap-1">
+              <label for="flt-income" class={labelClass}>Revenu</label>
+              <select id="flt-income" class={toolSelect} aria-label="Filtre niveau de revenu">
                 <option value="all" selected>Tous niveaux</option>
                 {INCOMES.map((income) => (
                   <option value={income.value}>{income.label}</option>
                 ))}
               </select>
             </div>
-          </div>
-          <label class="flex cursor-pointer items-start gap-2 rounded-lg border border-border/70 bg-surface-2/30 px-2.5 py-2">
-            <input id="ctl-imputed" type="checkbox" checked class="mt-0.5 h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
-            <span class="min-w-0">
-              <span class="block text-[11px] font-semibold leading-tight text-ink">Inclure les valeurs imputées</span>
-              <span class="mt-0.5 block text-[9px] leading-tight text-muted">Valeurs estimées par ML, signalées dans les classements.</span>
-            </span>
-          </label>
-        </div>
-      </BentoCard>
-    </aside>
-
-    <!-- ==================== RESULTS ==================== -->
-    <div class="flex min-w-0 flex-col gap-4">
-      <!-- Main chart -->
-      <BentoCard accent="education" bodyClass="flex flex-col p-4 sm:p-5">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="min-w-0">
-            <div class="flex min-w-0 items-center gap-2">
-              <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan shadow-[0_0_8px_rgba(34,211,238,0.8)]"></span>
-              <h2 id="studio-chart-title" class="min-w-0 truncate font-display text-[15px] font-bold tracking-tight text-ink">Analysis Studio</h2>
-            </div>
-            <p id="studio-chart-subtitle" class="mt-0.5 text-[11px] text-muted" aria-live="polite">Chargement des données…</p>
-          </div>
-          <div class="flex shrink-0 items-center gap-1.5">
-            <button
-              id="btn-export-png"
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-2.5 py-1.5 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan"
+            <label
+              class="flex h-[33px] cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-2/50 px-2.5 text-[10.5px] font-semibold text-ink transition-colors hover:border-cyan/40"
+              title="Inclure les valeurs estimées par ML"
             >
-              <svg width="12" height="12"><use href="#ic-download" /></svg> PNG
+              <input id="flt-imputed" type="checkbox" checked class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
+              Inclure les imputées
+            </label>
+          </div>
+
+          <!-- Presets -->
+          <details id="preset-menu" class="relative shrink-0">
+            <summary
+              class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan [&::-webkit-details-marker]:hidden"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" />
+              </svg>
+              Presets
+              <svg width="11" height="11" class="text-muted"><use href="#ic-chevron" /></svg>
+            </summary>
+            <div
+              class="absolute right-0 top-[calc(100%+6px)] z-40 w-[292px] max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
+            >
+              <p class="px-2 py-1.5 text-[8.5px] font-bold uppercase tracking-[0.16em] text-muted">Ajouter un panneau prêt à l'emploi</p>
+              {PRESETS.map((preset) => (
+                <button
+                  type="button"
+                  data-preset={preset.id}
+                  data-x={preset.x}
+                  data-y={preset.y}
+                  data-chart={preset.chart}
+                  data-size={preset.size}
+                  class="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
+                >
+                  <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-2 text-brand">
+                    <svg width="11" height="11"><use href={`#${preset.icon}`} /></svg>
+                  </span>
+                  <span class="min-w-0">
+                    <span class="block truncate text-[11px] font-bold leading-tight text-ink">{preset.label}</span>
+                    <span class="mt-0.5 block text-[9px] leading-tight text-muted">{preset.hint}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </details>
+        </div>
+
+        <!-- Actions + statut -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btn-add-panel" type="button" class={btnPrimary}>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              Ajouter un graphique
+            </button>
+            <button id="btn-export-png" type="button" class={btnSecondary} title="Exporter le panneau actif en PNG">
+              <svg width="12" height="12"><use href="#ic-download" /></svg>
+              PNG actif
+            </button>
+            <button id="btn-export-csv" type="button" class={btnSecondary} title="Exporter les données du panneau actif en CSV">
+              <svg width="13" height="13"><use href="#ic-filetype-csv" /></svg>
+              CSV actif
+            </button>
+            <button id="btn-export-all" type="button" class={btnSecondary} title="Exporter tous les panneaux en une image PNG">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" />
+                <rect x="7.5" y="7.5" width="9" height="9" rx="1.5" />
+              </svg>
+              Tout (PNG)
             </button>
             <button
-              id="btn-export-csv"
+              id="btn-reset"
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-2.5 py-1.5 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan"
+              class="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-[10.5px] font-bold text-muted transition-colors hover:text-ink"
+              title="Revenir aux deux graphiques par défaut"
             >
-              <svg width="12" height="12"><use href="#ic-filetype-csv" /></svg> CSV
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 4v5h5" />
+                <path d="M4.6 9a8.5 8.5 0 1 1 1.9 8.5" />
+              </svg>
+              Réinitialiser
             </button>
           </div>
+          <p id="studio-status" class="text-[10px] font-medium text-muted" aria-live="polite">Chargement des données…</p>
         </div>
-
-        <div class="relative mt-3 h-[360px] min-w-0 sm:h-[420px]">
-          <canvas id="studio-chart" aria-label="Graphique d'analyse" role="img"></canvas>
-          <div
-            id="studio-chart-message"
-            role="status"
-            class="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/70 bg-surface/60 px-6 text-center text-xs text-muted"
-          >
-            <svg width="26" height="26"><use href="#ic-bars" /></svg>
-            <p id="studio-chart-message-text">Chargement…</p>
-          </div>
-        </div>
-
-        <p id="studio-chart-note" class="mt-2.5 border-t border-border/70 pt-2.5 text-[10.5px] leading-relaxed text-muted">—</p>
-      </BentoCard>
-
-      <!-- KPI strip -->
-      <section class="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-        <div class="min-w-0 rounded-2xl border border-border bg-surface/80 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-          <div class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Pays inclus</div>
-          <div id="kpi-n" class="mt-1 font-display text-xl font-extrabold leading-none num text-ink">—</div>
-          <div id="kpi-n-detail" class="mt-1 truncate text-[9.5px] text-muted">—</div>
-        </div>
-        <div class="min-w-0 rounded-2xl border border-border bg-surface/80 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-          <div class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Corrélation (Pearson)</div>
-          <div id="kpi-r" class="mt-1 font-display text-xl font-extrabold leading-none num">—</div>
-          <div id="kpi-r-detail" class="mt-1 truncate text-[9.5px] text-muted">X × Y · sélection courante</div>
-        </div>
-        <div class="min-w-0 rounded-2xl border border-border bg-surface/80 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-          <div class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">R²</div>
-          <div id="kpi-r2" class="mt-1 font-display text-xl font-extrabold leading-none num text-ink">—</div>
-          <div id="kpi-r2-detail" class="mt-1 truncate text-[9.5px] text-muted">part de variance expliquée</div>
-        </div>
-        <div class="min-w-0 rounded-2xl border border-border bg-surface/80 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)]">
-          <div class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Couverture observée</div>
-          <div id="kpi-coverage" class="mt-1 font-display text-xl font-extrabold leading-none num text-ink">—</div>
-          <div id="kpi-coverage-detail" class="mt-1 truncate text-[9.5px] text-muted">—</div>
-        </div>
-      </section>
-
-      <!-- Palmarès -->
-      <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div class="min-w-0 rounded-2xl border border-border bg-surface/80 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] sm:p-5">
-          <div class="mb-3 flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h3 class="truncate font-display text-[13.5px] font-semibold tracking-tight text-ink">
-                Palmarès <span class="text-cyan">X</span>
-              </h3>
-              <p id="palmares-x-name" class="mt-0.5 truncate text-[11px] text-muted">—</p>
-            </div>
-            <span class="shrink-0 rounded-md border border-border bg-surface-2/60 px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wide text-muted">X</span>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 text-[8.5px] font-bold uppercase tracking-[0.14em] text-success">
-                <span class="h-1 w-1 rounded-full bg-success"></span> Top 3
-              </div>
-              <div id="top-x-list" class="mt-2 flex flex-col gap-1.5"></div>
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 text-[8.5px] font-bold uppercase tracking-[0.14em] text-error">
-                <span class="h-1 w-1 rounded-full bg-error"></span> Flop 3
-              </div>
-              <div id="flop-x-list" class="mt-2 flex flex-col gap-1.5"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="min-w-0 rounded-2xl border border-border bg-surface/80 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] sm:p-5">
-          <div class="mb-3 flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h3 class="truncate font-display text-[13.5px] font-semibold tracking-tight text-ink">
-                Palmarès <span class="text-cyan">Y</span>
-              </h3>
-              <p id="palmares-y-name" class="mt-0.5 truncate text-[11px] text-muted">—</p>
-            </div>
-            <span class="shrink-0 rounded-md border border-border bg-surface-2/60 px-1.5 py-0.5 font-mono text-[8.5px] font-bold uppercase tracking-wide text-muted">Y</span>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 text-[8.5px] font-bold uppercase tracking-[0.14em] text-success">
-                <span class="h-1 w-1 rounded-full bg-success"></span> Top 3
-              </div>
-              <div id="top-y-list" class="mt-2 flex flex-col gap-1.5"></div>
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5 text-[8.5px] font-bold uppercase tracking-[0.14em] text-error">
-                <span class="h-1 w-1 rounded-full bg-error"></span> Flop 3
-              </div>
-              <div id="flop-y-list" class="mt-2 flex flex-col gap-1.5"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Correlation matrix -->
-      <BentoCard accent="infrastructure" title="Matrice de corrélation" subtitle="Coefficients de Pearson par paire · 2 à 8 indicateurs" bodyClass="p-4 sm:p-5">
-        <div class="flex flex-wrap items-center gap-2">
-          <div id="matrix-chips" class="flex min-w-0 flex-wrap items-center gap-1.5"></div>
-          <select
-            id="matrix-add"
-            class="w-auto min-w-0 max-w-[260px] rounded-lg border border-border bg-surface-2/70 px-2.5 py-2 text-[12px] font-semibold text-ink outline-none transition-colors hover:border-border/80 focus:border-cyan/60"
-            aria-label="Ajouter un indicateur à la matrice"
-          >
-            <option value="">+ Ajouter un indicateur…</option>
-            {indicatorPoles.map((pole) => (
-              <optgroup label={poleLabel(pole)}>
-                {(indicatorsByPole[pole] || []).map((ind) => (
-                  <option value={ind.short_name}>{ind.name}</option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          <button
-            id="matrix-reset"
-            type="button"
-            class="rounded-lg border border-border bg-surface-2/60 px-2.5 py-1.5 text-[10px] font-bold text-muted transition-colors hover:border-cyan/40 hover:text-cyan"
-          >
-            Réinitialiser
-          </button>
-        </div>
-        <p id="matrix-best" class="mt-2 text-[10.5px] text-muted">—</p>
-        <div id="matrix-table" class="mt-2 min-w-0 overflow-x-auto"></div>
-        <div class="mt-3 flex flex-wrap items-center gap-2 text-[9px] font-medium text-muted">
-          <span>−1</span>
-          <span class="h-1.5 w-36 max-w-[40%] rounded-full" style="background: linear-gradient(90deg, #22d3ee, #0a1421, #f5b84b)"></span>
-          <span>+1</span>
-          <span class="ml-1 text-muted/80">Corrélation négative → positive · diagonale = 1</span>
-        </div>
-      </BentoCard>
-
-      <p class="px-1 text-[9.5px] leading-relaxed text-muted/70">
-        Corrélations de Pearson calculées par paire, avec suppression par paire des valeurs manquantes. Sources : Banque mondiale et API OpenDataViz
-        (données observées, imputées et projetées). Aucune donnée quitte votre navigateur.
-      </p>
+      </div>
     </div>
+
+    <!-- ==================== GRID ==================== -->
+    <div id="studio-grid" class="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2"></div>
+
+    <div
+      id="studio-empty"
+      class="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-surface/40 px-6 py-12 text-center"
+      style="display:none"
+    >
+      <span class="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2/60 text-cyan">
+        <svg width="22" height="22"><use href="#ic-bars" /></svg>
+      </span>
+      <div>
+        <p class="font-display text-[14px] font-bold text-ink">Composez votre studio</p>
+        <p class="mt-1 max-w-md text-[11px] leading-relaxed text-muted">
+          Ajoutez un graphique libre ou partez d'un preset. Chaque panneau se configure, se duplique, se déplace et s'exporte indépendamment.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <button type="button" data-empty-add class={btnPrimary}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Ajouter un graphique
+        </button>
+        {PRESETS.map((preset) => (
+          <button
+            type="button"
+            data-preset={preset.id}
+            data-x={preset.x}
+            data-y={preset.y}
+            data-chart={preset.chart}
+            data-size={preset.size}
+            class="rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan"
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <p class="px-1 text-[9.5px] leading-relaxed text-muted/70">
+      Studio local : les filtres s'appliquent à tous les panneaux, les corrélations sont des Pearson sur valeurs communes (suppression par paire).
+      Sources : Banque mondiale et API OpenDataViz (données observées, imputées et projetées). Aucune donnée ne quitte votre navigateur.
+    </p>
+  </section>
+
+  <!-- ==================== CONFIG DRAWER ==================== -->
+  <div id="panel-drawer" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div id="drawer-backdrop" class="absolute inset-0 bg-canvas/75 backdrop-blur-sm"></div>
+    <aside class="absolute inset-y-0 right-0 flex w-full max-w-[430px] flex-col border-l border-border bg-surface shadow-[-24px_0_60px_rgba(0,0,0,0.55)]">
+      <header class="flex items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
+        <div class="min-w-0">
+          <p class="text-[8.5px] font-bold uppercase tracking-[0.16em] text-cyan/90">Configuration</p>
+          <h2 id="drawer-title" class="mt-0.5 font-display text-[15px] font-bold tracking-tight text-ink">Personnaliser le panneau</h2>
+        </div>
+        <button
+          type="button"
+          data-close-drawer
+          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2/60 text-muted transition-colors hover:text-ink"
+          aria-label="Fermer la configuration"
+        >
+          <svg width="13" height="13"><use href="#ic-close" /></svg>
+        </button>
+      </header>
+
+      <form id="panel-form" class="flex min-h-0 flex-1 flex-col">
+        <div class="flex flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-5">
+          <div class="flex flex-col gap-1">
+            <label for="cfg-title" class={labelClass}>Titre du panneau</label>
+            <input
+              id="cfg-title"
+              type="text"
+              maxlength="70"
+              placeholder="Automatique"
+              class="w-full rounded-lg border border-border bg-surface-2/70 px-2.5 py-2 text-[12px] font-semibold text-ink outline-none transition-colors placeholder:font-medium placeholder:text-muted/60 hover:border-border/80 focus:border-cyan/60"
+            />
+            <p class="text-[9.5px] leading-snug text-muted/80">Laissez vide pour un titre généré à partir des variables.</p>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <span class={labelClass}>Type de graphique</span>
+            <div id="cfg-types" class="grid grid-cols-5 gap-1">
+              {CHART_TYPES.map((type) => (
+                <button
+                  type="button"
+                  data-cfg-type={type.id}
+                  data-active="false"
+                  class="flex flex-col items-center gap-1 rounded-lg border border-border bg-surface-2/50 px-1 py-2 text-[9px] font-bold text-muted transition-colors hover:border-cyan/40 hover:text-ink data-[active=true]:border-cyan/70 data-[active=true]:bg-cyan/10 data-[active=true]:text-cyan"
+                >
+                  <svg width="14" height="14"><use href={`#${type.icon}`} /></svg>
+                  {type.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="flex min-w-0 flex-col gap-1">
+              <div class="flex items-baseline justify-between gap-1">
+                <label for="cfg-x" class={labelClass}>Variable X</label>
+                <span id="hint-x" class="truncate text-[8.5px] text-muted/80">axe horizontal</span>
+              </div>
+              <select id="cfg-x" class={drawerSelect} aria-label="Variable X">
+                {indicatorPoles.map((pole) => (
+                  <optgroup label={poleLabel(pole)}>
+                    {(indicatorsByPole[pole] || []).map((ind) => (
+                      <option value={ind.short_name}>{ind.name}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+            <div class="flex min-w-0 flex-col gap-1">
+              <div class="flex items-baseline justify-between gap-1">
+                <label for="cfg-y" class={labelClass}>Variable Y</label>
+                <span class="truncate text-[8.5px] text-muted/80">axe vertical</span>
+              </div>
+              <select id="cfg-y" class={drawerSelect} aria-label="Variable Y">
+                {indicatorPoles.map((pole) => (
+                  <optgroup label={poleLabel(pole)}>
+                    {(indicatorsByPole[pole] || []).map((ind) => (
+                      <option value={ind.short_name}>{ind.name}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div id="cfg-size-field" class="flex min-w-0 flex-col gap-1">
+              <div class="flex items-baseline justify-between gap-1">
+                <label for="cfg-size" class={labelClass}>Taille</label>
+                <span id="hint-size" class="truncate text-[8.5px] text-muted/80">bulles</span>
+              </div>
+              <select id="cfg-size" class={drawerSelect} aria-label="Variable de taille">
+                <option value="none">Aucune — rayon fixe</option>
+                {indicatorPoles.map((pole) => (
+                  <optgroup label={poleLabel(pole)}>
+                    {(indicatorsByPole[pole] || []).map((ind) => (
+                      <option value={ind.short_name}>{ind.name}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+            <div class="flex min-w-0 flex-col gap-1">
+              <label for="cfg-group" class={labelClass}>Couleur / groupe</label>
+              <select id="cfg-group" class={drawerSelect} aria-label="Groupes de couleur">
+                <option value="region">Région</option>
+                <option value="income">Niveau de revenu</option>
+                <option value="pole">Pôle</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-border/70 bg-surface-2/30 px-3 py-2.5 text-[10px] leading-relaxed text-muted">
+            <p id="cfg-note">
+              Les filtres globaux (année, région, revenu, imputées) s'appliquent en direct à ce panneau.
+            </p>
+          </div>
+        </div>
+
+        <footer class="flex items-center justify-between gap-2 border-t border-border px-4 py-3 sm:px-5">
+          <button
+            id="cfg-delete"
+            type="button"
+            class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-[10.5px] font-bold text-muted transition-colors hover:text-error"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13" />
+            </svg>
+            Supprimer
+          </button>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-close-drawer class={btnSecondary}>Annuler</button>
+            <button type="submit" class={btnPrimary}>Appliquer</button>
+          </div>
+        </footer>
+      </form>
+    </aside>
   </div>
+
+  <div
+    id="studio-toast"
+    role="status"
+    class="pointer-events-none fixed bottom-6 left-1/2 z-[60] hidden -translate-x-1/2 rounded-xl border border-cyan/40 bg-surface px-3.5 py-2 text-[11px] font-semibold text-ink shadow-[0_18px_40px_rgba(0,0,0,0.5)]"
+  ></div>
 </Layout>
 
 <script>

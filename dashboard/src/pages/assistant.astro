@@ -128,10 +128,10 @@ const WAYS = [
   fullHeight
 >
   <div
-    class="flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-4 lg:overflow-hidden"
+    class="flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto"
   >
     <!-- ============ CHAT COLUMN ============ -->
-    <section class="flex min-h-[70dvh] flex-col overflow-hidden rounded-bento border border-border bg-surface lg:min-h-0">
+    <section class="mx-auto flex min-h-[70dvh] w-full max-w-4xl flex-col overflow-hidden rounded-bento border border-border bg-surface lg:min-h-0">
       <!-- Identity strip -->
       <div class="flex items-center gap-3 border-b border-border bg-surface-2/30 px-4 py-3.5 sm:px-5 shrink-0">
         <span class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan/25 bg-cyan/10 text-cyan">
@@ -281,122 +281,7 @@ const WAYS = [
       </div>
     </section>
 
-    <!-- ============ CONTEXT PANEL ============ -->
-    <aside class="flex shrink-0 flex-col gap-3 pb-1 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5" aria-label="Contexte du copilote">
-      <!-- Sources -->
-      <div class="overflow-hidden rounded-bento border border-border bg-surface">
-        <div class="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 class="font-display text-[12.5px] font-bold tracking-tight text-ink">Sources</h2>
-          <span class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">3 référentiels</span>
-        </div>
-        <div class="p-2">
-          {SOURCES.map((source) => (
-            <a
-              href={source.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="flex items-start gap-2.5 rounded-xl px-2.5 py-2 transition-colors hover:bg-surface-2"
-            >
-              <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-cyan">
-                <svg width="13" height="13"><use href={`#${source.icon}`}/></svg>
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="flex items-center justify-between gap-2">
-                  <span class="truncate text-[11.5px] font-semibold text-ink">{source.label}</span>
-                  <span class="shrink-0 text-[8px] font-bold uppercase tracking-[0.12em] text-muted">{source.kind}</span>
-                </span>
-                <span class="mt-0.5 block text-[10.5px] leading-snug text-muted">{source.note}</span>
-              </span>
-            </a>
-          ))}
-        </div>
-      </div>
 
-      <!-- Coverage -->
-      <div class="rounded-bento border border-border bg-surface px-4 py-3.5">
-        <div class="flex items-center justify-between">
-          <h2 class="font-display text-[12.5px] font-bold tracking-tight text-ink">Couverture</h2>
-          <span class="flex items-center gap-1 text-[9px] font-bold uppercase tracking-[0.14em] text-success">
-            <span class="h-1 w-1 rounded-full bg-success"></span>
-            À jour
-          </span>
-        </div>
-        <div class="mt-3 grid grid-cols-4 gap-1.5">
-          {COVERAGE.map((item) => (
-            <div class="rounded-lg border border-border bg-surface-2/50 px-1 py-2 text-center">
-              <div class="num font-display text-[15px] font-bold leading-none text-ink">{item.value}</div>
-              <div class="mt-1 text-[8.5px] font-semibold uppercase tracking-[0.08em] text-muted">{item.label}</div>
-            </div>
-          ))}
-        </div>
-        <p class="mt-3 text-[10px] leading-snug text-muted">
-          Observé, imputé (ML) et projeté sont distingués dans chaque réponse. Les projections sont backtestées avant
-          publication.
-        </p>
-      </div>
-
-      <!-- Links -->
-      <div class="overflow-hidden rounded-bento border border-border bg-surface p-2">
-        <a
-          href="/explorer/"
-          class="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2"
-        >
-          <span class="flex items-center gap-2 text-[11.5px] font-semibold text-ink">
-            <svg width="13" height="13" class="text-cyan"><use href="#ic-grid"/></svg>
-            Explorer les données
-          </span>
-          <svg width="12" height="12" class="text-muted"><use href="#ic-arrow-right"/></svg>
-        </a>
-        <a
-          href="/marketplace/"
-          class="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2"
-        >
-          <span class="flex items-center gap-2 text-[11.5px] font-semibold text-ink">
-            <svg width="13" height="13" class="text-cyan"><use href="#ic-node"/></svg>
-            API publique
-          </span>
-          <svg width="12" height="12" class="text-muted"><use href="#ic-arrow-right"/></svg>
-        </a>
-        <a
-          href="/resources/"
-          class="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 transition-colors hover:bg-surface-2"
-        >
-          <span class="flex items-center gap-2 text-[11.5px] font-semibold text-ink">
-            <svg width="13" height="13" class="text-cyan"><use href="#ic-compass"/></svg>
-            Méthodologie
-          </span>
-          <svg width="12" height="12" class="text-muted"><use href="#ic-arrow-right"/></svg>
-        </a>
-      </div>
-
-      <!-- 3 ways -->
-      <div class="overflow-hidden rounded-bento border border-border bg-surface">
-        <div class="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 class="font-display text-[12.5px] font-bold tracking-tight text-ink">3 façons d'interroger</h2>
-          <span class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Exemples</span>
-        </div>
-        <div class="flex flex-col gap-1 p-2">
-          {WAYS.map((way) => (
-            <button
-              type="button"
-              data-prompt={way.question}
-              class="group flex items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-surface-2"
-            >
-              <span class="num mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-[9px] font-bold text-cyan">
-                {way.number}
-              </span>
-              <span class="min-w-0">
-                <span class="block text-[11.5px] font-semibold leading-tight text-ink">{way.title}</span>
-                <span class="mt-0.5 block text-[10px] leading-snug text-muted">{way.hint}</span>
-              </span>
-              <svg width="11" height="11" class="ml-auto mt-1 shrink-0 text-muted/50 transition-colors group-hover:text-cyan">
-                <use href="#ic-arrow-right"/>
-              </svg>
-            </button>
-          ))}
-        </div>
-      </div>
-    </aside>
   </div>
 </Layout>
 

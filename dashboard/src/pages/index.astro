@@ -59,14 +59,7 @@ import CountrySearch from "../components/CountrySearch.astro";
     </div>
   </section>
 
-  <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
-    <KpiTile id="kpi-gdp" label="PIB Afrique" icon="ic-coin" accent="economy" />
-    <KpiTile id="kpi-population" label="Population" icon="ic-users" accent="economy" />
-    <KpiTile id="kpi-growth" label="Croissance moy." icon="ic-trend" accent="economy" />
-    <KpiTile id="kpi-life" label="Espérance de vie" icon="ic-pulse" accent="health" />
-    <KpiTile id="kpi-literacy" label="Alphabétisation" icon="ic-cap" accent="education" />
-    <KpiTile id="kpi-internet" label="Accès internet" icon="ic-node" accent="infrastructure" />
-  </section>
+
 
   <!-- ============ CARTOGRAPHIE ============ -->
   <section class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4">
@@ -119,34 +112,23 @@ import CountrySearch from "../components/CountrySearch.astro";
   </section>
 
   <!-- ============ GRAPHIQUES PRINCIPAUX ============ -->
-  <section class="grid grid-cols-1 lg:grid-cols-4 gap-4">
-    <BentoCard title="PIB par pays (Top 10)" subtitle="Milliards US$ courants" class="lg:col-span-2" bodyClass="h-[280px]">
+  <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <BentoCard title="PIB par pays (Top 10)" subtitle="Milliards US$ courants" class="lg:col-span-2" bodyClass="h-[300px]">
       <canvas id="chart-gdp-bar"></canvas>
     </BentoCard>
-    <BentoCard title="Population par région" class="lg:col-span-1" bodyClass="flex flex-col">
-      <div class="h-[200px]"><canvas id="chart-pop-region"></canvas></div>
-      <div id="pop-region-legend" class="flex flex-col gap-1 pt-3 text-[11px]"></div>
-    </BentoCard>
-    <BentoCard title="Niveau de revenu" class="lg:col-span-1" bodyClass="flex flex-col">
-      <div class="h-[200px]"><canvas id="chart-income-level"></canvas></div>
-      <div id="income-level-legend" class="flex flex-col gap-1 pt-3 text-[11px]"></div>
+    <BentoCard title="Croissance du PIB dans le temps" subtitle="Moyenne Afrique, 2000–2024" bodyClass="h-[300px]">
+      <canvas id="chart-growth-line"></canvas>
     </BentoCard>
   </section>
 
   <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-    <BentoCard title="Croissance du PIB dans le temps" subtitle="Moyenne Afrique, 2000–2024" class="lg:col-span-2" bodyClass="h-[300px]">
-      <canvas id="chart-growth-line"></canvas>
-    </BentoCard>
     <BentoCard title="Espérance de vie vs PIB/habitant" subtitle="Taille = population" bodyClass="h-[300px]">
       <canvas id="chart-scatter"></canvas>
     </BentoCard>
-  </section>
-
-  <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-    <BentoCard title="Croissance vs inflation" subtitle="Dernière année disponible" bodyClass="h-[280px]">
+    <BentoCard title="Croissance vs inflation" subtitle="Dernière année disponible" bodyClass="h-[300px]">
       <canvas id="chart-growth-inflation"></canvas>
     </BentoCard>
-    <BentoCard title="Couverture des données" subtitle="Part observée par pôle" class="lg:col-span-2">
+    <BentoCard title="Couverture des données" subtitle="Part observée par pôle">
       <div id="coverage-bars" class="flex flex-col gap-3"></div>
     </BentoCard>
   </section>

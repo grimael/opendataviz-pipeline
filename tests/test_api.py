@@ -608,3 +608,33 @@ def test_v1_meta_exposes_marketplace_metadata(client):
         endpoint["path"] == "/v1/countries/{iso3}/intelligence"
         for endpoint in body["endpoints"]
     )
+
+def test_export_bundle_csv_contains_both_indicators(client):
+    response = client.get(
+        "/export/bundle",
+        params={
+            "indicators": f"{GDP_CODE},{POP_CODE}",
+            "format": "csv",
+            "scope": "all",
+        },
+    )
+
+    assert response.status_code == 200
+    lines = response.text.strip().splitlines()
+    assert lines[0].startswith("iso3,country,year,indicator_code")
+    assert any(GDP_CODE in line for line in lines[1:])
+    assert any(POP_CODE in line for line in lines[1:])
+    assert len(lines) > 3
+
+
+def test_export_bundle_parquet_returns_binary(client):
+    response = client.get(
+        "/export/bundle",
+        params={
+            "indicators": f"{GDP_CODE},{POP_CODE}",
+            "format": "parquet",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.content[:4] == b"PAR1"

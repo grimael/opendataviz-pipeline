@@ -1,35 +1,131 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Analysis Studio — interactive cross-indicator analysis for the OpenDataViz
-// dashboard. Chart.js only (no extra dependency): scatter, bubble, line, bar
-// and radar views over the same 54-country / 60-indicator JSON dataset, plus
-// Pearson insights, a correlation matrix and PNG / CSV exports.
+// Studio d'analyse éditable — multi-panneaux Chart.js.
+//
+// Modèle : une barre d'outils sticky porte les filtres globaux (année, région,
+// revenu, imputées) ; un canvas en grille de cartes porte 1..N panneaux
+// indépendants. Chaque panneau a son propre type (scatter / bubble / line /
+// bar / radar), ses variables, son groupe de couleur et sa largeur. Toutes les
+// actions (ajouter, configurer, dupliquer, réordonner, redimensionner,
+// supprimer) passent par un simple tableau de panneaux re-rendu.
+//
+// Export : PNG du panneau actif, CSV de ses données, PNG de tout le studio.
+// Aucune dépendance en plus de Chart.js.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import Chart from "chart.js/auto";
 import { loadDashboardData } from "./data";
 import { downloadCSV, formatValue } from "./format";
 import { COLORS, POLE_COLORS, compactNumber, gridColor, radarOpts, textColor } from "./chartTheme";
-import { correlationMatrix, linearRegression, pearson } from "./stats";
+import { linearRegression } from "./stats";
 import { POLE_META, POLES } from "./types";
 import type { CountryProfile, DashboardData, IndicatorMeta, Pole, TrendPoint } from "./types";
 
 type ChartKind = "scatter" | "bubble" | "line" | "bar" | "radar";
 type GroupKind = "region" | "income" | "pole";
+type PanelWidth = 1 | 2;
+
+interface PanelModel {
+  id: string;
+  /** null = titre auto-généré à partir du type et des variables. */
+  title: string | null;
+  chart: ChartKind;
+  x: string;
+  y: string;
+  size: string;
+  group: GroupKind;
+  width: PanelWidth;
+}
+
+interface Cell {
+  iso3: string;
+  name: string;
+  region: string;
+  income: string;
+  value: number;
+  isImputed: boolean;
+}
+
+interface ScatterRow {
+  iso3: string;
+  name: string;
+  region: string;
+  income: string;
+  x: number;
+  y: number;
+  xImputed: boolean;
+  yImputed: boolean;
+  size: number | null;
+  sizeImputed: boolean;
+}
+
+interface GroupDef {
+  value: string;
+  label: string;
+  color: string;
+}
+
+interface SeriesPoint {
+  x: number;
+  y: number;
+  n: number;
+}
+
+interface Series {
+  label: string;
+  short: string;
+  color: string;
+  dashed?: boolean;
+  points: SeriesPoint[];
+}
+
+interface BuildResult {
+  config?: any;
+  message?: string;
+}
 
 const DEFAULT_X = "gdp_per_capita_ppp";
 const DEFAULT_Y = "life_expectancy";
-const DEFAULT_MATRIX = [
+const DEFAULT_SIZE = "population";
+const FIRST_YEAR = 2000;
+const BAR_LIMIT = 15;
+const RADAR_MAX_AXES = 6;
+const RADAR_COMPANIONS = [
   "gdp_per_capita_ppp",
-  "gdp_growth",
-  "inflation",
   "life_expectancy",
-  "infant_mortality",
   "literacy_rate",
   "internet_users",
   "electricity_access",
+  "infant_mortality",
 ];
-const FIRST_YEAR = 2000;
-const MATRIX_MAX = 8;
+
+const CHART_LABELS: Record<ChartKind, string> = {
+  scatter: "Nuage",
+  bubble: "Bulles",
+  line: "Ligne",
+  bar: "Barres",
+  radar: "Radar",
+};
+
+const CHART_DOTS: Record<ChartKind, string> = {
+  scatter: "bg-cyan",
+  bubble: "bg-cyan",
+  line: "bg-indigo-400",
+  bar: "bg-gold",
+  radar: "bg-emerald-400",
+};
+
+const CHART_NOTES: Record<ChartKind, string> = {
+  scatter:
+    "Nuage de points : chaque point est un pays (X horizontal, Y vertical) à l'année sélectionnée. Une droite OLS est ajoutée quand au moins trois pays ont les deux mesures.",
+  bubble:
+    "Bulles : identique au nuage, avec un rayon proportionnel à la racine carrée de la variable de taille. La taille n'est utilisée que pour ce type.",
+  line:
+    "Ligne : moyennes annuelles de Y par groupe (région / revenu) de 2000 à l'année sélectionnée. En mode pôle, X et Y sont tracés en indices base 100 pour rendre leurs unités comparables.",
+  bar:
+    "Barres : les 15 pays les mieux classés sur Y à l'année sélectionnée, colorés par le groupe choisi. La variable X n'est pas utilisée.",
+  radar:
+    "Radar : profils normalisés 0–100 (min-max sur la sélection) sur X, Y et jusqu'à quatre indicateurs de référence. En mode pôle, chaque polygone ne couvre que les axes de son pôle.",
+};
 
 const REGION_LABELS: Record<string, string> = {
   "Central Africa": "Afrique centrale",
@@ -53,9 +149,6 @@ const INCOME_COLORS: Record<string, string> = {
   "High income": "#34d399",
 };
 
-// Compact French labels for the correlation matrix and radar axes. Only the
-// indicators likely to be picked are mapped; the rest fall back to a cleaned
-// version of the source name.
 const SHORT_LABELS: Record<string, string> = {
   gdp: "PIB",
   gdp_per_capita_ppp: "PIB/hab",
@@ -100,87 +193,43 @@ const SHORT_LABELS: Record<string, string> = {
   renewable_energy: "Énergies renouv.",
 };
 
-interface Cell {
-  iso3: string;
-  name: string;
-  region: string;
-  income: string;
-  value: number;
-  isImputed: boolean;
-}
-
-interface GroupDef {
-  value: string;
-  label: string;
-  color: string;
-}
-
-const state: {
-  chart: ChartKind;
-  x: string;
-  y: string;
-  size: string;
-  group: GroupKind;
-  year: number;
-  region: string;
-  income: string;
-  includeImputed: boolean;
-  matrix: string[];
-} = {
-  chart: "scatter",
-  x: DEFAULT_X,
-  y: DEFAULT_Y,
-  size: "population",
-  group: "region",
+const filters = {
   year: 2024,
   region: "all",
   income: "all",
   includeImputed: true,
-  matrix: [...DEFAULT_MATRIX],
 };
 
-let DATA: DashboardData;
-let chart: Chart | null = null;
 let profiles: [string, CountryProfile][] = [];
 const indicatorByShort = new Map<string, IndicatorMeta>();
 const poleByIndicator = new Map<string, Pole>();
+let panelSeq = 0;
+let panels: PanelModel[] = [];
+let activePanelId: string | null = null;
+let editingId: string | null = null;
+let draftType: ChartKind = "scatter";
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
-// ── Tiny helpers ─────────────────────────────────────────────────────────────
+const charts = new Map<string, Chart>();
 
-function $(id: string): HTMLElement {
-  return document.getElementById(id) as HTMLElement;
-}
+// ── DOM & formatting helpers ─────────────────────────────────────────────────
 
-function selectEl(id: string): HTMLSelectElement {
-  return document.getElementById(id) as HTMLSelectElement;
+function byId<T extends HTMLElement = HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) throw new Error(`[studio] élément #${id} introuvable`);
+  return element as T;
 }
 
 function esc(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function indicator(short: string): IndicatorMeta {
-  return indicatorByShort.get(short) ?? { code: short, short_name: short, name: short, unit: "" };
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
 }
 
-function poleOf(short: string): Pole {
-  return poleByIndicator.get(short) ?? "Economy";
-}
-
-function poleLabel(short: string): string {
-  return POLE_META[poleOf(short)]?.label ?? poleOf(short);
-}
-
-function axisTitle(short: string): string {
-  const meta = indicator(short);
-  return meta.unit ? `${meta.name} (${meta.unit})` : meta.name;
-}
-
-function shortLabel(short: string): string {
-  const override = SHORT_LABELS[short];
-  if (override) return override;
-  const name = indicator(short).name.replace(/\([^)]*\)/g, "").split(",")[0].trim();
-  return name.length > 24 ? `${name.slice(0, 23)}…` : name;
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 function withAlpha(hex: string, alpha: number): string {
@@ -193,8 +242,28 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function ratio(part: number, total: number): string {
-  return total > 0 ? `${Math.round((part / total) * 100)}%` : "—";
+function indicator(short: string): IndicatorMeta {
+  return indicatorByShort.get(short) ?? { code: short, short_name: short, name: short, unit: "" };
+}
+
+function poleOf(short: string): Pole {
+  return poleByIndicator.get(short) ?? "Economy";
+}
+
+function shortLabel(short: string): string {
+  const override = SHORT_LABELS[short];
+  if (override) return override;
+  const name = indicator(short).name.replace(/\([^)]*\)/g, "").split(",")[0].trim();
+  return name.length > 24 ? `${name.slice(0, 23)}…` : name;
+}
+
+function axisTitle(short: string): string {
+  const meta = indicator(short);
+  return meta.unit ? `${meta.name} (${meta.unit})` : meta.name;
+}
+
+function groupDimensionName(group: GroupKind): string {
+  return group === "region" ? "région" : group === "income" ? "niveau de revenu" : "pôle";
 }
 
 function describeCorrelation(r: number | null): string {
@@ -205,12 +274,27 @@ function describeCorrelation(r: number | null): string {
   return direction ? `${strength} ${direction}` : strength;
 }
 
-// ── Data access ──────────────────────────────────────────────────────────────
+function slug(value: string): string {
+  const clean = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return clean || "panneau";
+}
+
+function endYear(): number {
+  return Math.max(filters.year, FIRST_YEAR + 1);
+}
+
+// ── Data access (filtres globaux) ────────────────────────────────────────────
 
 function inScope(profile: CountryProfile): boolean {
   return (
-    (state.region === "all" || profile.region === state.region) &&
-    (state.income === "all" || profile.income_level === state.income)
+    (filters.region === "all" || profile.region === filters.region) &&
+    (filters.income === "all" || profile.income_level === filters.income)
   );
 }
 
@@ -223,7 +307,7 @@ function usablePoint(point: TrendPoint | undefined): point is TrendPoint & { val
     !!point &&
     point.value != null &&
     Number.isFinite(point.value) &&
-    (state.includeImputed || !point.is_imputed)
+    (filters.includeImputed || !point.is_imputed)
   );
 }
 
@@ -231,7 +315,7 @@ function crossSection(short: string): Cell[] {
   const cells: Cell[] = [];
   for (const [iso3, profile] of profiles) {
     if (!inScope(profile)) continue;
-    const point = trendPoint(profile, short, state.year);
+    const point = trendPoint(profile, short, filters.year);
     if (!usablePoint(point)) continue;
     cells.push({
       iso3,
@@ -245,8 +329,68 @@ function crossSection(short: string): Cell[] {
   return cells;
 }
 
-function groupDefs(): GroupDef[] {
-  if (state.group === "region") {
+function meanSeries(
+  short: string,
+  match: (profile: CountryProfile) => boolean,
+  from: number,
+  to: number,
+  normalize = false
+): SeriesPoint[] {
+  const points: SeriesPoint[] = [];
+  for (let year = from; year <= to; year++) {
+    let sum = 0;
+    let count = 0;
+    for (const [, profile] of profiles) {
+      if (!inScope(profile) || !match(profile)) continue;
+      const point = trendPoint(profile, short, year);
+      if (!usablePoint(point)) continue;
+      sum += point.value;
+      count += 1;
+    }
+    if (count > 0) points.push({ x: year, y: sum / count, n: count });
+  }
+  if (normalize && points.length) {
+    const base = points[0].y;
+    if (Number.isFinite(base) && base !== 0) points.forEach((point) => (point.y = (point.y / base) * 100));
+  }
+  return points;
+}
+
+function axisScale(short: string): { min: number; max: number } {
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const [, profile] of profiles) {
+    if (!inScope(profile)) continue;
+    const point = trendPoint(profile, short, filters.year);
+    if (!usablePoint(point)) continue;
+    min = Math.min(min, point.value);
+    max = Math.max(max, point.value);
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: 0, max: 1 };
+  if (max === min) return { min: min - 1, max: max + 1 };
+  return { min, max };
+}
+
+function normalizedMean(short: string, group: GroupKind, groupValue: string | null): number | null {
+  const scale = axisScale(short);
+  let sum = 0;
+  let count = 0;
+  for (const [, profile] of profiles) {
+    if (!inScope(profile)) continue;
+    if (group !== "pole" && groupValue != null) {
+      const attribute = group === "region" ? profile.region : profile.income_level;
+      if (attribute !== groupValue) continue;
+    }
+    const point = trendPoint(profile, short, filters.year);
+    if (!usablePoint(point)) continue;
+    sum += ((point.value - scale.min) / (scale.max - scale.min)) * 100;
+    count += 1;
+  }
+  return count > 0 ? sum / count : null;
+}
+
+function groupDefs(group: GroupKind): GroupDef[] {
+  if (group === "region") {
     const regions = [...new Set(profiles.map(([, profile]) => profile.region).filter(Boolean))].sort();
     return regions.map((region, index) => ({
       value: region,
@@ -254,7 +398,7 @@ function groupDefs(): GroupDef[] {
       color: COLORS[index % COLORS.length],
     }));
   }
-  if (state.group === "income") {
+  if (group === "income") {
     const present = new Set(profiles.map(([, profile]) => profile.income_level));
     return INCOME_ORDER.filter((income) => present.has(income)).map((income, index) => ({
       value: income,
@@ -265,92 +409,241 @@ function groupDefs(): GroupDef[] {
   return POLES.map((pole) => ({ value: pole, label: POLE_META[pole].label, color: POLE_COLORS[pole] ?? COLORS[0] }));
 }
 
-function groupOfCell(cell: Cell): string {
-  if (state.group === "region") return cell.region;
-  if (state.group === "income") return cell.income;
-  return poleOf(state.y);
+function groupKeyOfCell(panel: PanelModel, cell: { region: string; income: string }): string {
+  if (panel.group === "region") return cell.region;
+  if (panel.group === "income") return cell.income;
+  return poleOf(panel.y);
 }
 
-function groupDimensionName(): string {
-  return state.group === "region" ? "région" : state.group === "income" ? "niveau de revenu" : "pôle";
+function axisMatch(group: GroupKind, value: string): (profile: CountryProfile) => boolean {
+  return (profile) => (group === "region" ? profile.region === value : profile.income_level === value);
 }
 
-function meanSeries(
-  short: string,
-  match: (profile: CountryProfile) => boolean,
-  from: number,
-  to: number,
-  normalize = false
-): { x: number; y: number; n: number }[] {
-  const points: { x: number; y: number; n: number }[] = [];
-  for (let year = from; year <= to; year++) {
-    let sum = 0;
-    let n = 0;
-    for (const [, profile] of profiles) {
-      if (!inScope(profile) || !match(profile)) continue;
-      const point = trendPoint(profile, short, year);
-      if (!usablePoint(point)) continue;
-      sum += point.value;
-      n += 1;
-    }
-    if (n > 0) points.push({ x: year, y: sum / n, n });
-  }
-  if (normalize && points.length) {
-    const base = points[0].y;
-    if (Number.isFinite(base) && base !== 0) points.forEach((point) => (point.y = (point.y / base) * 100));
-  }
-  return points;
-}
-
-function attributeForGroup(profile: CountryProfile): string {
-  return state.group === "region" ? profile.region : profile.income_level;
-}
-
-function axisScale(short: string): { min: number; max: number } {
-  let min = Number.POSITIVE_INFINITY;
-  let max = Number.NEGATIVE_INFINITY;
-  for (const [, profile] of profiles) {
-    const point = trendPoint(profile, short, state.year);
-    if (!usablePoint(point)) continue;
-    min = Math.min(min, point.value);
-    max = Math.max(max, point.value);
-  }
-  if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: 0, max: 1 };
-  if (max === min) return { min: min - 1, max: max + 1 };
-  return { min, max };
-}
-
-function normalizedMean(short: string, groupValue: string | null): number | null {
-  const scale = axisScale(short);
-  let sum = 0;
-  let n = 0;
-  for (const [, profile] of profiles) {
-    if (!inScope(profile)) continue;
-    if (groupValue != null && attributeForGroup(profile) !== groupValue) continue;
-    const point = trendPoint(profile, short, state.year);
-    if (!usablePoint(point)) continue;
-    sum += ((point.value - scale.min) / (scale.max - scale.min)) * 100;
-    n += 1;
-  }
-  return n > 0 ? sum / n : null;
-}
-
-function radarAxisKeys(): string[] {
+function radarAxes(panel: PanelModel): string[] {
   const keys: string[] = [];
   const add = (short: string) => {
     if (indicatorByShort.has(short) && !keys.includes(short)) keys.push(short);
   };
-  add(state.x);
-  add(state.y);
-  state.matrix.forEach(add);
-  const limited = keys.slice(0, 6);
-  if (state.group === "pole") {
-    limited.sort((a, b) => POLES.indexOf(poleOf(a)) - POLES.indexOf(poleOf(b)));
-  }
-  return limited;
+  add(panel.x);
+  add(panel.y);
+  RADAR_COMPANIONS.forEach(add);
+  return keys.slice(0, RADAR_MAX_AXES);
 }
 
-// ── Global chart helpers ─────────────────────────────────────────────────────
+// ── Panneaux : modèle et libellés ────────────────────────────────────────────
+
+function nextPanelId(): string {
+  panelSeq += 1;
+  return `panel-${panelSeq}`;
+}
+
+function makePanel(seed: Partial<PanelModel>): PanelModel {
+  return {
+    id: seed.id ?? nextPanelId(),
+    title: seed.title ?? null,
+    chart: seed.chart ?? "scatter",
+    x: seed.x ?? DEFAULT_X,
+    y: seed.y ?? DEFAULT_Y,
+    size: seed.size ?? DEFAULT_SIZE,
+    group: seed.group ?? "region",
+    width: seed.width ?? 1,
+  };
+}
+
+function defaultPanels(): PanelModel[] {
+  return [
+    makePanel({ chart: "bubble", x: DEFAULT_X, y: DEFAULT_Y, size: "population", group: "region" }),
+    makePanel({ chart: "scatter", x: "gdp_growth", y: "inflation", group: "region" }),
+  ];
+}
+
+function panelById(id: string | null): PanelModel | undefined {
+  return id ? panels.find((panel) => panel.id === id) : undefined;
+}
+
+function activePanel(): PanelModel | undefined {
+  return panelById(activePanelId) ?? panels[0];
+}
+
+function autoTitle(chart: ChartKind, x: string, y: string): string {
+  if (chart === "line") return `Évolution — ${shortLabel(y)}`;
+  if (chart === "bar") return `Classement — ${shortLabel(y)}`;
+  if (chart === "radar") return `Profils — ${shortLabel(x)} / ${shortLabel(y)}`;
+  return `${shortLabel(x)} × ${shortLabel(y)}`;
+}
+
+function displayTitle(panel: PanelModel): string {
+  return panel.title?.trim() || autoTitle(panel.chart, panel.x, panel.y);
+}
+
+function panelSubtitle(panel: PanelModel): string {
+  const group = groupDimensionName(panel.group);
+  if (panel.chart === "line") return `${CHART_LABELS.line} · moyennes par ${group} · ${FIRST_YEAR}–${endYear()}`;
+  if (panel.chart === "bar") return `${CHART_LABELS.bar} · ${shortLabel(panel.y)} · ${filters.year}`;
+  if (panel.chart === "radar") return `${CHART_LABELS.radar} · ${group} · ${filters.year}`;
+  return `${CHART_LABELS[panel.chart]} · ${group} · ${filters.year}`;
+}
+
+// ── Données dérivées par panneau ────────────────────────────────────────────
+
+function scatterRows(panel: PanelModel): ScatterRow[] {
+  const xMap = new Map(crossSection(panel.x).map((cell) => [cell.iso3, cell]));
+  const yMap = new Map(crossSection(panel.y).map((cell) => [cell.iso3, cell]));
+  const useSize = panel.chart === "bubble" && panel.size !== "none";
+  const sizeMap = useSize ? new Map(crossSection(panel.size).map((cell) => [cell.iso3, cell])) : null;
+  const rows: ScatterRow[] = [];
+  for (const [iso3, xCell] of xMap) {
+    const yCell = yMap.get(iso3);
+    if (!yCell) continue;
+    const sizeCell = sizeMap?.get(iso3) ?? null;
+    rows.push({
+      iso3,
+      name: xCell.name,
+      region: xCell.region,
+      income: xCell.income,
+      x: xCell.value,
+      y: yCell.value,
+      xImputed: xCell.isImputed,
+      yImputed: yCell.isImputed,
+      size: sizeCell?.value ?? null,
+      sizeImputed: sizeCell?.isImputed ?? false,
+    });
+  }
+  // Robust view: drop the most extreme 2% on each axis so one hyperinflation
+  // or collapse outlier does not flatten the whole scatter.
+  if (rows.length >= 12) {
+    const xs = rows.map((row) => row.x).sort((a, b) => a - b);
+    const ys = rows.map((row) => row.y).sort((a, b) => a - b);
+    const low = Math.floor(rows.length * 0.02);
+    const high = Math.ceil(rows.length * 0.98) - 1;
+    const xMin = xs[low];
+    const xMax = xs[high];
+    const yMin = ys[low];
+    const yMax = ys[high];
+    return rows.filter(
+      (row) => row.x >= xMin && row.x <= xMax && row.y >= yMin && row.y <= yMax
+    );
+  }
+  return rows;
+}
+
+function barCells(panel: PanelModel): Cell[] {
+  return [...crossSection(panel.y)].sort((a, b) => b.value - a.value);
+}
+
+function lineSeries(panel: PanelModel): Series[] {
+  const from = FIRST_YEAR;
+  const to = filters.year;
+  const series: Series[] = [];
+
+  if (panel.group === "pole") {
+    const xColor = POLE_COLORS[poleOf(panel.x)] ?? COLORS[0];
+    const yColor = POLE_COLORS[poleOf(panel.y)] ?? COLORS[1];
+    const xPoints = meanSeries(panel.x, () => true, from, to, true);
+    if (xPoints.length > 1) {
+      series.push({ label: `${shortLabel(panel.x)} (indice)`, short: panel.x, color: xColor, points: xPoints });
+    }
+    if (panel.y !== panel.x) {
+      const yPoints = meanSeries(panel.y, () => true, from, to, true);
+      if (yPoints.length > 1) {
+        series.push({ label: `${shortLabel(panel.y)} (indice)`, short: panel.y, color: yColor, points: yPoints });
+      }
+    }
+    return series;
+  }
+
+  for (const group of groupDefs(panel.group)) {
+    const points = meanSeries(panel.y, axisMatch(panel.group, group.value), from, to);
+    if (points.length > 1) {
+      series.push({ label: group.label, short: panel.y, color: group.color, points });
+    }
+  }
+  const africa = meanSeries(panel.y, () => true, from, to);
+  if (africa.length > 1) {
+    series.push({ label: "Moyenne Afrique", short: panel.y, color: "#94a3b8", dashed: true, points: africa });
+  }
+  return series;
+}
+
+function radarDatasets(panel: PanelModel, axes: string[]): any[] {
+  const datasets: any[] = [];
+  if (panel.group === "pole") {
+    for (const pole of POLES) {
+      const data = axes.map((short) => {
+        if (poleOf(short) !== pole) return null;
+        const mean = normalizedMean(short, "pole", null);
+        return mean == null ? null : round1(mean);
+      });
+      if (data.every((value) => value == null)) continue;
+      const color = POLE_COLORS[pole] ?? COLORS[0];
+      datasets.push({
+        label: POLE_META[pole].label,
+        data,
+        borderColor: color,
+        backgroundColor: withAlpha(color, 0.14),
+        borderWidth: 2,
+        pointRadius: 2.5,
+        pointHoverRadius: 4,
+        pointBackgroundColor: color,
+        pointBorderColor: color,
+        fill: true,
+        spanGaps: false,
+      });
+    }
+    return datasets;
+  }
+
+  for (const group of groupDefs(panel.group)) {
+    const data = axes.map((short) => {
+      const mean = normalizedMean(short, panel.group, group.value);
+      return mean == null ? null : round1(mean);
+    });
+    if (data.every((value) => value == null)) continue;
+    datasets.push({
+      label: group.label,
+      data,
+      borderColor: group.color,
+      backgroundColor: withAlpha(group.color, 0.14),
+      borderWidth: 2,
+      pointRadius: 2.5,
+      pointHoverRadius: 4,
+      pointBackgroundColor: group.color,
+      pointBorderColor: group.color,
+      fill: true,
+      spanGaps: false,
+    });
+  }
+  return datasets;
+}
+
+interface PanelInsight {
+  n: number;
+  r: number | null;
+  extra: string;
+}
+
+function panelInsight(panel: PanelModel): PanelInsight {
+  if (panel.chart === "scatter" || panel.chart === "bubble") {
+    const rows = scatterRows(panel);
+    const r =
+      rows.length >= 3
+        ? linearRegression(rows.map((row) => row.x), rows.map((row) => row.y)).r
+        : null;
+    return { n: rows.length, r, extra: String(filters.year) };
+  }
+  if (panel.chart === "line") {
+    return { n: crossSection(panel.y).length, r: null, extra: `${FIRST_YEAR}–${endYear()}` };
+  }
+  if (panel.chart === "bar") {
+    return { n: barCells(panel).length, r: null, extra: `${filters.year} · top ${BAR_LIMIT}` };
+  }
+  const axes = radarAxes(panel);
+  const union = new Set<string>();
+  axes.forEach((short) => crossSection(short).forEach((cell) => union.add(cell.iso3)));
+  return { n: union.size, r: null, extra: `${axes.length} axes · ${filters.year}` };
+}
+
+// ── Options Chart.js communes ───────────────────────────────────────────────
 
 function legendOptions(display = true) {
   return {
@@ -361,8 +654,8 @@ function legendOptions(display = true) {
       boxWidth: 8,
       boxHeight: 8,
       usePointStyle: true,
-      font: { size: 10 },
-      padding: 12,
+      font: { size: 9.5 },
+      padding: 10,
     },
   };
 }
@@ -374,7 +667,7 @@ function tooltipOptions() {
     borderWidth: 1,
     titleColor: "#e9f2ff",
     bodyColor: "#c7d6e6",
-    padding: 10,
+    padding: 9,
     cornerRadius: 8,
     displayColors: true,
   };
@@ -387,13 +680,13 @@ function linearAxis(titleText: string) {
       display: true,
       text: titleText,
       color: textColor(),
-      font: { size: 10.5, weight: 600 as const },
+      font: { size: 10, weight: 600 as const },
       padding: { top: 4 },
     },
     ticks: {
       color: textColor(),
-      font: { size: 10 },
-      maxTicksLimit: 7,
+      font: { size: 9.5 },
+      maxTicksLimit: 6,
       callback: (value: unknown) => compactNumber(Number(value)),
     },
     grid: { color: gridColor() },
@@ -401,107 +694,37 @@ function linearAxis(titleText: string) {
   };
 }
 
-function valueTooltip(short: string, value: unknown): string {
-  return formatValue(Number(value), short);
+function bubbleRadius(size: number | null, maxSize: number): number {
+  if (size == null || !Number.isFinite(size) || size <= 0 || maxSize <= 0) return 4;
+  return 4 + Math.sqrt(size / maxSize) * 14;
 }
 
-function createChart(config: unknown) {
-  destroyChart();
-  const canvas = document.getElementById("studio-chart") as HTMLCanvasElement;
-  chart = new Chart(canvas, config as any);
-}
+// ── Constructeurs de graphiques ─────────────────────────────────────────────
 
-function destroyChart() {
-  if (chart) {
-    chart.destroy();
-    chart = null;
-  }
-}
-
-function showMessage(message: string) {
-  const element = $("studio-chart-message");
-  $("studio-chart-message-text").textContent = message;
-  element.classList.remove("hidden");
-  element.classList.add("flex");
-}
-
-function hideMessage() {
-  const element = $("studio-chart-message");
-  element.classList.add("hidden");
-  element.classList.remove("flex");
-}
-
-function setHeader(title: string, subtitle: string) {
-  $("studio-chart-title").textContent = title;
-  $("studio-chart-subtitle").textContent = subtitle;
-  const canvas = document.getElementById("studio-chart");
-  if (canvas) canvas.setAttribute("aria-label", `Graphique d'analyse : ${title}. ${subtitle}`);
-}
-
-function setNote(html: string) {
-  $("studio-chart-note").innerHTML = html;
-}
-
-function showEmpty(message: string, note: string) {
-  destroyChart();
-  showMessage(message);
-  setNote(note);
-}
-
-// ── Scatter / bubble ─────────────────────────────────────────────────────────
-
-function renderScatter() {
-  const isBubble = state.chart === "bubble";
-  const xCells = crossSection(state.x);
-  const yMap = new Map(crossSection(state.y).map((cell) => [cell.iso3, cell]));
-  const sizeMap =
-    isBubble && state.size !== "none"
-      ? new Map(crossSection(state.size).map((cell) => [cell.iso3, cell]))
-      : null;
-
-  const rows = xCells
-    .filter((cell) => yMap.has(cell.iso3))
-    .map((cell) => {
-      const yCell = yMap.get(cell.iso3)!;
-      const sizeCell = sizeMap?.get(cell.iso3);
-      return {
-        ...cell,
-        y: yCell.value,
-        yImputed: yCell.isImputed,
-        size: sizeCell?.value ?? null,
-      };
-    });
-
-  const xMeta = indicator(state.x);
-  const yMeta = indicator(state.y);
-  setHeader(
-    `${xMeta.name} × ${yMeta.name}`,
-    `${groupDimensionName()} · ${state.year} · ${rows.length} pays${isBubble ? " · bulles" : ""}`
-  );
-
+function buildScatter(panel: PanelModel): BuildResult {
+  const isBubble = panel.chart === "bubble";
+  const rows = scatterRows(panel);
   if (rows.length < 3) {
-    showEmpty(
-      "Pas assez de pays communs aux deux variables (minimum 3). Élargissez les filtres ou activez les valeurs imputées.",
-      "La sélection courante ne fournit pas deux mesures pour au moins trois pays à cette année."
-    );
-    return;
+    return {
+      message:
+        "Pas assez de pays communs aux deux variables (minimum 3). Élargissez les filtres ou activez les valeurs imputées.",
+    };
   }
 
   const maxSize = Math.max(...rows.map((row) => row.size ?? 0), 0);
   const datasets: any[] = [];
-
-  groupDefs().forEach((group) => {
-    const points = rows.filter((row) => groupOfCell(row) === group.value);
-    if (!points.length) return;
+  for (const group of groupDefs(panel.group)) {
+    const points = rows.filter((row) => groupKeyOfCell(panel, row) === group.value);
+    if (!points.length) continue;
     const color = group.color;
     const data = points.map((row) => ({
-      x: row.value,
+      x: row.x,
       y: row.y,
       ...(isBubble ? { r: bubbleRadius(row.size, maxSize) } : {}),
       name: row.name,
       iso3: row.iso3,
       size: row.size,
-      observed: !row.isImputed && !row.yImputed,
+      observed: !row.xImputed && !row.yImputed,
     }));
     datasets.push({
       label: group.label,
@@ -511,16 +734,21 @@ function renderScatter() {
       borderWidth: 1,
       ...(isBubble
         ? { hoverBorderWidth: 2 }
-        : { pointRadius: 5, pointHoverRadius: 7, pointBorderColor: color, pointBackgroundColor: withAlpha(color, 0.68) }),
+        : {
+            pointRadius: 4.5,
+            pointHoverRadius: 6.5,
+            pointBorderColor: color,
+            pointBackgroundColor: withAlpha(color, 0.68),
+          }),
     });
-  });
+  }
 
   const regression = linearRegression(
-    rows.map((row) => row.value),
+    rows.map((row) => row.x),
     rows.map((row) => row.y)
   );
-  const minX = Math.min(...rows.map((row) => row.value));
-  const maxX = Math.max(...rows.map((row) => row.value));
+  const minX = Math.min(...rows.map((row) => row.x));
+  const maxX = Math.max(...rows.map((row) => row.x));
   if (maxX > minX) {
     datasets.push({
       type: "line",
@@ -539,225 +767,41 @@ function renderScatter() {
     });
   }
 
-  const observed = rows.filter((row) => !row.isImputed && !row.yImputed).length;
-  const imputed = rows.length - observed;
-  const sizeNote =
-    isBubble && state.size !== "none"
-      ? ` Rayon des bulles proportionnel à √${esc(indicator(state.size).name)}.`
-      : "";
+  const xMeta = indicator(panel.x);
+  const yMeta = indicator(panel.y);
+  const sizeName = isBubble && panel.size !== "none" ? indicator(panel.size).name : null;
 
-  createChart({
-    type: isBubble ? "bubble" : "scatter",
-    data: { datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      layout: { padding: { top: 6, right: 10, bottom: 0, left: 0 } },
-      interaction: { mode: "nearest", intersect: true },
-      scales: {
-        x: linearAxis(axisTitle(state.x)),
-        y: linearAxis(axisTitle(state.y)),
-      },
-      plugins: {
-        legend: legendOptions(),
-        tooltip: {
-          ...tooltipOptions(),
-          callbacks: {
-            title: (items: any[]) => items[0]?.raw?.name ?? "",
-            label: (context: any) => {
-              const raw = context.raw ?? {};
-              const lines = [
-                `${xMeta.name} : ${valueTooltip(state.x, raw.x)}`,
-                `${yMeta.name} : ${valueTooltip(state.y, raw.y)}`,
-              ];
-              if (isBubble && state.size !== "none" && raw.size != null) {
-                lines.push(`${indicator(state.size).name} : ${valueTooltip(state.size, raw.size)}`);
-              }
-              return lines;
-            },
-          },
-        },
-      },
-    },
-  });
-
-  const imputedNote = imputed > 0 ? `${observed} observés, ${imputed} imputés (ML)` : `${observed} observés`;
-  setNote(
-    `Chaque point = un pays (n = ${rows.length} ; ${imputedNote}). Corrélation de Pearson ` +
-      `<span class="font-semibold text-cyan">r = ${regression.r.toFixed(2)}</span> (${describeCorrelation(regression.r)}), ` +
-      `R² = ${(regression.r * regression.r).toFixed(2)}.${sizeNote} ` +
-      `Groupe : ${groupDimensionName()}. Droite pointillée = régression linéaire OLS.` +
-      (state.includeImputed ? "" : " Valeurs imputées exclues.")
-  );
-}
-
-function bubbleRadius(size: number | null, maxSize: number): number {
-  if (size == null || !Number.isFinite(size) || size <= 0 || maxSize <= 0 || size === 0) return 4;
-  return 4 + Math.sqrt(size / maxSize) * 15;
-}
-
-// ── Line ─────────────────────────────────────────────────────────────────────
-
-function renderLine() {
-  const from = FIRST_YEAR;
-  const to = Math.max(state.year, FIRST_YEAR + 1);
-  const yMeta = indicator(state.y);
-  const datasets: any[] = [];
-  const poleMode = state.group === "pole";
-
-  if (poleMode) {
-    const xMeta = indicator(state.x);
-    const xColor = POLE_COLORS[poleOf(state.x)] ?? COLORS[0];
-    const yColor = POLE_COLORS[poleOf(state.y)] ?? COLORS[1];
-    const xSeries = meanSeries(state.x, () => true, from, state.year, true);
-    const ySeries = state.x === state.y ? [] : meanSeries(state.y, () => true, from, state.year, true);
-    if (xSeries.length < 2 && ySeries.length < 2) {
-      setHeader(`Indices — ${xMeta.name} × ${yMeta.name}`, `${from}–${state.year} · base 100`);
-      showEmpty("Pas assez de données pour tracer une évolution sur cette période.", "Élargissez la période ou activez les valeurs imputées.");
-      return;
-    }
-    datasets.push({
-      label: `${xMeta.name} (indice)`,
-      data: xSeries.map((point) => ({ x: point.x, y: point.y })),
-      borderColor: xColor,
-      backgroundColor: withAlpha(xColor, 0.12),
-      borderWidth: 2,
-      pointRadius: 0,
-      pointHoverRadius: 4,
-      fill: false,
-      tension: 0.28,
-      spanGaps: true,
-    });
-    if (ySeries.length) {
-      datasets.push({
-        label: `${yMeta.name} (indice)`,
-        data: ySeries.map((point) => ({ x: point.x, y: point.y })),
-        borderColor: yColor,
-        backgroundColor: withAlpha(yColor, 0.12),
-        borderWidth: 2,
-        pointRadius: 0,
-        pointHoverRadius: 4,
-        fill: false,
-        tension: 0.28,
-        spanGaps: true,
-      });
-    }
-    createChart({
-      type: "line",
-      data: { datasets },
-      options: lineOptions("Indice base 100 (première année)", to),
-    });
-    setHeader(
-      `Indices base 100 — ${xMeta.name} × ${yMeta.name}`,
-      `Moyennes Afrique · ${from}–${state.year} · groupes = pôles`
-    );
-    setNote(
-      `Chaque série est la moyenne africaine de l'indicateur, indexée à 100 sur la première année disponible : ` +
-        `les deux variables sont ainsi comparables malgré des unités différentes. ` +
-        `Filtres région / revenu appliqués.${state.includeImputed ? "" : " Valeurs imputées exclues."}`
-    );
-    return;
-  }
-
-  const defs = groupDefs();
-  const matchFor = (value: string) => (profile: CountryProfile) =>
-    state.group === "region" ? profile.region === value : profile.income_level === value;
-
-  defs.forEach((group) => {
-    const series = meanSeries(state.y, matchFor(group.value), from, state.year);
-    if (series.length < 2) return;
-    datasets.push({
-      label: group.label,
-      data: series.map((point) => ({ x: point.x, y: point.y })),
-      borderColor: group.color,
-      backgroundColor: withAlpha(group.color, 0.1),
-      borderWidth: 2,
-      pointRadius: 0,
-      pointHoverRadius: 4,
-      fill: false,
-      tension: 0.28,
-      spanGaps: true,
-    });
-  });
-
-  const africa = meanSeries(state.y, () => true, from, state.year);
-  if (africa.length > 1) {
-    datasets.push({
-      label: "Moyenne Afrique",
-      data: africa.map((point) => ({ x: point.x, y: point.y })),
-      borderColor: "#94a3b8",
-      backgroundColor: "transparent",
-      borderWidth: 1.5,
-      borderDash: [5, 4],
-      pointRadius: 0,
-      pointHoverRadius: 4,
-      fill: false,
-      tension: 0.28,
-      spanGaps: true,
-    });
-  }
-
-  if (datasets.length === 0) {
-    setHeader(`Évolution — ${yMeta.name}`, `${from}–${state.year}`);
-    showEmpty("Pas assez de données pour tracer une évolution sur cette période.", "Élargissez la période ou activez les valeurs imputées.");
-    return;
-  }
-
-  createChart({
-    type: "line",
-    data: { datasets },
-    options: lineOptions(axisTitle(state.y), to),
-  });
-
-  setHeader(
-    `Évolution — ${yMeta.name}`,
-    `Moyennes par ${groupDimensionName()} · ${from}–${state.year}`
-  );
-  setNote(
-    `Chaque ligne est la moyenne annuelle des pays de la sélection (filtres région / revenu appliqués). ` +
-      `La ligne pointillée grise représente la moyenne Afrique toutes régions confondues. ` +
-      `Variable X non utilisée pour ce graphique.${state.includeImputed ? "" : " Valeurs imputées exclues."}`
-  );
-}
-
-function lineOptions(yTitle: string, maxYear: number) {
   return {
-    responsive: true,
-    maintainAspectRatio: false,
-    layout: { padding: { top: 8, right: 10, bottom: 0, left: 0 } },
-    interaction: { mode: "nearest", intersect: false },
-    scales: {
-      x: {
-        type: "linear" as const,
-        min: FIRST_YEAR,
-        max: maxYear,
-        title: {
-          display: true,
-          text: "Année",
-          color: textColor(),
-          font: { size: 10.5, weight: 600 as const },
+    config: {
+      type: isBubble ? "bubble" : "scatter",
+      data: { datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 4, right: 8, bottom: 0, left: 0 } },
+        interaction: { mode: "nearest", intersect: true },
+        scales: {
+          x: linearAxis(axisTitle(panel.x)),
+          y: linearAxis(axisTitle(panel.y)),
         },
-        ticks: {
-          color: textColor(),
-          font: { size: 10 },
-          stepSize: 5,
-          callback: (value: unknown) => String(Math.round(Number(value))),
-        },
-        grid: { color: gridColor() },
-        border: { display: false },
-      },
-      y: linearAxis(yTitle),
-    },
-    plugins: {
-      legend: legendOptions(),
-      tooltip: {
-        ...tooltipOptions(),
-        callbacks: {
-          label: (context: any) => {
-            const label = context.dataset?.label ?? "";
-            const value = Number(context.parsed?.y);
-            if (state.group === "pole") return `${label} : ${value.toFixed(1)}`;
-            return `${label} : ${valueTooltip(state.y, value)}`;
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              title: (items: any[]) => items[0]?.raw?.name ?? "",
+              label: (context: any) => {
+                const raw = context.raw ?? {};
+                const lines = [
+                  `${xMeta.name} : ${formatValue(Number(raw.x), panel.x)}`,
+                  `${yMeta.name} : ${formatValue(Number(raw.y), panel.y)}`,
+                ];
+                if (sizeName && raw.size != null) {
+                  lines.push(`${sizeName} : ${formatValue(Number(raw.size), panel.size)}`);
+                }
+                return lines;
+              },
+            },
           },
         },
       },
@@ -765,24 +809,88 @@ function lineOptions(yTitle: string, maxYear: number) {
   };
 }
 
-// ── Bar ──────────────────────────────────────────────────────────────────────
-
-function renderBar() {
-  const cells = [...crossSection(state.y)].sort((a, b) => b.value - a.value);
-  const top = cells.slice(0, 15);
-  const yMeta = indicator(state.y);
-
-  setHeader(`Classement — ${yMeta.name}`, `Top ${top.length} · ${state.year} · ${cells.length} pays`);
-  if (top.length === 0) {
-    showEmpty("Aucun pays ne dispose de cette variable pour cette année.", "Changez d'année, de variable ou activez les valeurs imputées.");
-    return;
+function buildLine(panel: PanelModel): BuildResult {
+  const series = lineSeries(panel);
+  if (!series.length) {
+    return { message: "Pas assez de données pour tracer une évolution sur cette période." };
   }
+  const to = endYear();
+  const yTitle = panel.group === "pole" ? "Indice base 100 (première année)" : axisTitle(panel.y);
 
-  const labels = top.map((cell) => cell.name);
+  return {
+    config: {
+      type: "line",
+      data: {
+        datasets: series.map((item) => ({
+          label: item.label,
+          data: item.points.map((point) => ({ x: point.x, y: point.y })),
+          borderColor: item.color,
+          backgroundColor: withAlpha(item.color, 0.08),
+          borderWidth: item.dashed ? 1.5 : 2,
+          borderDash: item.dashed ? [5, 4] : undefined,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          fill: false,
+          tension: 0.28,
+          spanGaps: true,
+        })),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 6, right: 8, bottom: 0, left: 0 } },
+        interaction: { mode: "nearest", intersect: false },
+        scales: {
+          x: {
+            type: "linear",
+            min: FIRST_YEAR,
+            max: to,
+            title: {
+              display: true,
+              text: "Année",
+              color: textColor(),
+              font: { size: 10, weight: 600 },
+            },
+            ticks: {
+              color: textColor(),
+              font: { size: 9.5 },
+              stepSize: 5,
+              callback: (value: unknown) => String(Math.round(Number(value))),
+            },
+            grid: { color: gridColor() },
+            border: { display: false },
+          },
+          y: linearAxis(yTitle),
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              label: (context: any) => {
+                const label = context.dataset?.label ?? "";
+                const value = Number(context.parsed?.y);
+                if (panel.group === "pole") return `${label} : ${value.toFixed(1)}`;
+                return `${label} : ${formatValue(value, panel.y)}`;
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildBar(panel: PanelModel): BuildResult {
+  const cells = barCells(panel);
+  if (!cells.length) {
+    return { message: "Aucun pays ne dispose de cette variable pour cette année. Changez d'année ou de variable." };
+  }
+  const top = cells.slice(0, BAR_LIMIT);
   const datasets: any[] = [];
-  groupDefs().forEach((group) => {
-    const data = top.map((cell) => (groupOfCell(cell) === group.value ? cell.value : null));
-    if (!data.some((value) => value != null)) return;
+  for (const group of groupDefs(panel.group)) {
+    const data = top.map((cell) => (groupKeyOfCell(panel, cell) === group.value ? cell.value : null));
+    if (!data.some((value) => value != null)) continue;
     datasets.push({
       label: group.label,
       data,
@@ -791,105 +899,66 @@ function renderBar() {
       borderWidth: 1,
       borderRadius: 4,
       borderSkipped: false,
-      maxBarThickness: 16,
+      maxBarThickness: 15,
+      // One non-null value per country: keep every bar aligned on the same
+      // slot instead of staggering it across empty group slots.
+      grouped: false,
     });
-  });
+  }
 
-  createChart({
-    type: "bar",
-    data: { labels, datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      indexAxis: "y" as const,
-      layout: { padding: { top: 4, right: 10, bottom: 0, left: 0 } },
-      interaction: { mode: "nearest", intersect: true },
-      scales: {
-        x: linearAxis(axisTitle(state.y)),
-        y: {
-          ticks: { color: textColor(), font: { size: 10.5 }, autoSkip: false },
-          grid: { display: false },
-          border: { display: false },
+  return {
+    config: {
+      type: "bar",
+      data: { labels: top.map((cell) => cell.name), datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: "y",
+        layout: { padding: { top: 2, right: 8, bottom: 0, left: 0 } },
+        interaction: { mode: "nearest", intersect: true },
+        scales: {
+          x: linearAxis(axisTitle(panel.y)),
+          y: {
+            ticks: { color: textColor(), font: { size: 9.5 }, autoSkip: false },
+            grid: { display: false },
+            border: { display: false },
+          },
         },
-      },
-      plugins: {
-        legend: legendOptions(),
-        tooltip: {
-          ...tooltipOptions(),
-          callbacks: {
-            title: (items: any[]) => items[0]?.label ?? "",
-            label: (context: any) =>
-              `${context.dataset?.label ?? ""} : ${valueTooltip(state.y, context.parsed?.x)}`,
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              title: (items: any[]) => items[0]?.label ?? "",
+              label: (context: any) =>
+                `${context.dataset?.label ?? ""} : ${formatValue(Number(context.parsed?.x), panel.y)}`,
+            },
           },
         },
       },
     },
-  });
-
-  setNote(
-    `Barres = les ${top.length} pays les mieux classés sur ${esc(yMeta.name)} en ${state.year}, ` +
-      `colorés par ${groupDimensionName()}. Variable X non utilisée pour ce graphique. ` +
-      `${cells.length} pays disposent d'une valeur ; ${cells.filter((cell) => !cell.isImputed).length} observées.` +
-      (state.includeImputed ? "" : " Valeurs imputées exclues.")
-  );
+  };
 }
 
-// ── Radar ────────────────────────────────────────────────────────────────────
-
-function renderRadar() {
-  const axes = radarAxisKeys();
-  setHeader("Profils normalisés (0–100)", `${axes.length} variables · ${groupDimensionName()} · ${state.year}`);
-
+function buildRadar(panel: PanelModel): BuildResult {
+  const axes = radarAxes(panel);
   if (axes.length < 3) {
-    showEmpty(
-      "Le radar nécessite au moins 3 variables. Ajoutez des indicateurs à la matrice de corrélation.",
-      "Les variables X et Y sont incluses automatiquement ; complétez avec la sélection de la matrice."
-    );
-    return;
+    return { message: "Le radar nécessite au moins 3 variables disponibles dans le jeu de données." };
   }
-
-  const labels = axes.map((short) => shortLabel(short));
-  const defs: GroupDef[] =
-    state.group === "pole"
-      ? POLES.map((pole) => ({ value: pole, label: POLE_META[pole].label, color: POLE_COLORS[pole] ?? COLORS[0] }))
-      : groupDefs();
-
-  const datasets: any[] = [];
-  defs.forEach((group) => {
-    const data = axes.map((short) => {
-      if (state.group === "pole" && poleOf(short) !== group.value) return null;
-      const mean = normalizedMean(short, state.group === "pole" ? null : group.value);
-      return mean == null ? null : Math.round(mean * 10) / 10;
-    });
-    if (data.every((value) => value == null)) return;
-    datasets.push({
-      label: group.label,
-      data,
-      borderColor: group.color,
-      backgroundColor: withAlpha(group.color, 0.16),
-      borderWidth: 2,
-      pointRadius: 2.5,
-      pointHoverRadius: 4,
-      pointBackgroundColor: group.color,
-      pointBorderColor: group.color,
-      fill: true,
-      spanGaps: false,
-    });
-  });
-
-  if (datasets.length === 0) {
-    showEmpty("Aucune donnée normalisable pour cette sélection.", "Vérifiez l'année, les filtres et les valeurs imputées.");
-    return;
+  const datasets = radarDatasets(panel, axes);
+  if (!datasets.length) {
+    return { message: "Aucune donnée normalisable pour cette sélection." };
   }
 
   const options: any = radarOpts();
   options.scales.r.min = 0;
   options.scales.r.max = 100;
+  options.scales.r.ticks = { display: false, backdropColor: "transparent" };
   options.scales.r.pointLabels = {
     ...(options.scales.r.pointLabels || {}),
-    font: { size: 9.5, weight: 600 },
+    font: { size: 9, weight: 600 },
   };
-  options.layout = { padding: { top: 6, bottom: 6, left: 22, right: 22 } };
+  options.layout = { padding: { top: 4, bottom: 4, left: 24, right: 24 } };
   options.plugins = {
     ...(options.plugins || {}),
     legend: legendOptions(),
@@ -904,210 +973,376 @@ function renderRadar() {
     },
   };
 
-  createChart({ type: "radar", data: { labels, datasets }, options });
-
-  const poleNote =
-    state.group === "pole"
-      ? "En mode pôle, chaque polygone ne couvre que les variables de son propre pôle (les autres axes sont laissés vides)."
-      : `Chaque polygone est la moyenne normalisée des pays du groupe (${groupDimensionName()}).`;
-  setNote(
-    `Normalisation min-max 0–100 par variable sur les 54 pays (année ${state.year}), pour comparer des indicateurs d'unités différentes. ` +
-      `${poleNote} Axes : ${axes.map((short) => esc(shortLabel(short))).join(" · ")}.` +
-      (state.includeImputed ? "" : " Valeurs imputées exclues.")
-  );
+  return {
+    config: {
+      type: "radar",
+      data: { labels: axes.map((short) => shortLabel(short)), datasets },
+      options,
+    },
+  };
 }
 
-// ── Insights, palmarès and matrix ────────────────────────────────────────────
-
-function updateInsights() {
-  const xCells = crossSection(state.x);
-  const yCells = crossSection(state.y);
-  const yMap = new Map(yCells.map((cell) => [cell.iso3, cell]));
-  const paired = xCells.filter((cell) => yMap.has(cell.iso3));
-  const pairedY = paired.map((cell) => yMap.get(cell.iso3)!.value);
-  const r = paired.length >= 3 ? pearson(paired.map((cell) => cell.value), pairedY) : null;
-
-  let n = paired.length;
-  let nDetail = "couples X × Y";
-  if (state.chart === "line") {
-    n = yCells.length;
-    nDetail = "pays à l'année de fin";
-  } else if (state.chart === "bar") {
-    n = yCells.length;
-    nDetail = "pays classés (top 15 affichés)";
-  } else if (state.chart === "radar") {
-    n = new Set([...xCells.map((cell) => cell.iso3), ...yCells.map((cell) => cell.iso3)]).size;
-    nDetail = "pays avec au moins une variable";
+function buildPanelConfig(panel: PanelModel): BuildResult {
+  if (!indicatorByShort.has(panel.x) || !indicatorByShort.has(panel.y)) {
+    return { message: "Sélectionnez deux variables valides dans le panneau de configuration." };
   }
-  $("kpi-n").textContent = String(n);
-  $("kpi-n-detail").textContent = nDetail;
-
-  const rElement = $("kpi-r");
-  const r2Element = $("kpi-r2");
-  const rDetail = $("kpi-r-detail");
-  rElement.classList.remove("text-cyan", "text-error", "text-muted");
-  if (r == null || !Number.isFinite(r)) {
-    rElement.textContent = "—";
-    rElement.classList.add("text-muted");
-    r2Element.textContent = "—";
-    rDetail.textContent = "données insuffisantes";
-  } else {
-    rElement.textContent = `${r >= 0 ? "+" : ""}${r.toFixed(2)}`;
-    rElement.classList.add(r >= 0 ? "text-cyan" : "text-error");
-    r2Element.textContent = (r * r).toFixed(2);
-    rDetail.textContent = `${paired.length} couples · ${describeCorrelation(r)}`;
+  try {
+    if (panel.chart === "scatter" || panel.chart === "bubble") return buildScatter(panel);
+    if (panel.chart === "line") return buildLine(panel);
+    if (panel.chart === "bar") return buildBar(panel);
+    return buildRadar(panel);
+  } catch (error) {
+    console.error("[studio] construction du graphique", error);
+    return { message: "Impossible de tracer ce graphique avec la sélection courante." };
   }
-
-  const observedX = xCells.filter((cell) => !cell.isImputed).length;
-  const observedY = yCells.filter((cell) => !cell.isImputed).length;
-  const totalValues = xCells.length + yCells.length;
-  $("kpi-coverage").textContent = ratio(observedX + observedY, totalValues);
-  $("kpi-coverage-detail").textContent = `X ${ratio(observedX, xCells.length)} · Y ${ratio(observedY, yCells.length)}`;
 }
 
-function renderPalmares() {
-  fillPalmares(state.x, "x");
-  fillPalmares(state.y, "y");
+// ── Rendu de la grille de panneaux ──────────────────────────────────────────
+
+const ICONS = {
+  config:
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h4M12 7h8M4 17h8M16 17h4"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg>',
+  duplicate:
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+  up: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg>',
+  down: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10l6 6 6-6"/></svg>',
+  width:
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="1.6"/><path d="M12 5v14"/></svg>',
+  trash:
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/></svg>',
+  csv: '<svg width="12" height="12"><use href="#ic-filetype-csv"/></svg>',
+};
+
+function iconButton(
+  action: string,
+  label: string,
+  icon: string,
+  options: { disabled?: boolean; extra?: string } = {}
+): string {
+  return `<button type="button" data-action="${action}" title="${esc(label)}" aria-label="${esc(label)}"${
+    options.disabled ? " disabled" : ""
+  } class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-cyan disabled:cursor-not-allowed disabled:opacity-25">${icon}</button>`;
 }
 
-function fillPalmares(short: string, slot: "x" | "y") {
-  const cells = [...crossSection(short)].sort((a, b) => b.value - a.value);
-  $("palmares-" + slot + "-name").textContent = indicator(short).name;
-  renderList($("top-" + slot + "-list"), cells.slice(0, 3), short);
-  renderList($("flop-" + slot + "-list"), cells.slice(-3).reverse(), short);
+function insightHtml(panel: PanelModel): string {
+  const insight = panelInsight(panel);
+  const parts = [`<span class="inline-flex items-baseline gap-1"><b class="num text-[11px] font-bold text-ink">${insight.n}</b>pays</span>`];
+  if (insight.r != null) {
+    const tone = insight.r >= 0 ? "text-cyan" : "text-error";
+    parts.push(
+      `<span class="inline-flex items-baseline gap-1" title="${esc(describeCorrelation(insight.r))}">r = <b class="num ${tone}">${insight.r >= 0 ? "+" : ""}${insight.r.toFixed(2)}</b></span>`
+    );
+  }
+  parts.push(`<span class="num text-muted/80">${esc(insight.extra)}</span>`);
+  return parts.join('<span class="text-muted/30">·</span>');
 }
 
-function renderList(container: HTMLElement, cells: Cell[], short: string) {
-  if (!cells.length) {
-    container.innerHTML = `<p class="px-1 text-[10px] text-muted">Aucune donnée.</p>`;
+function panelCardHtml(panel: PanelModel, index: number, total: number): string {
+  const isActive = panel.id === activePanelId;
+  const widthClass = panel.width === 2 ? "lg:col-span-2" : "";
+  const activeClass = isActive ? "border-cyan/60 ring-1 ring-cyan/20" : "border-border hover:border-border/90";
+  const heightClass = panel.width === 2 ? "h-[290px] sm:h-[330px]" : "h-[250px] sm:h-[285px]";
+  const title = displayTitle(panel);
+  const subtitle = panelSubtitle(panel);
+
+  return `<article data-panel-id="${panel.id}" data-panel-chart="${panel.chart}" class="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-surface/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors ${widthClass} ${activeClass}">
+    <header class="flex items-start gap-2 border-b border-border/70 px-3 py-2.5">
+      <button type="button" data-action="activate" class="flex min-w-0 flex-1 items-start gap-2 text-left" title="Activer ce panneau pour l'export">
+        <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${CHART_DOTS[panel.chart]} shadow-[0_0_8px_rgba(34,211,238,0.65)]"></span>
+        <span class="min-w-0">
+          <span class="flex min-w-0 items-center gap-1.5">
+            <span class="truncate font-display text-[12.5px] font-bold tracking-tight text-ink">${esc(title)}</span>
+            <span class="shrink-0 rounded border border-border bg-surface-2/60 px-1 py-[1px] font-mono text-[7.5px] font-bold uppercase tracking-wide text-muted">${CHART_LABELS[panel.chart]}</span>
+          </span>
+          <span class="mt-0.5 block truncate text-[9.5px] font-medium text-muted">${esc(subtitle)}</span>
+        </span>
+      </button>
+      <div class="flex shrink-0 items-center gap-0.5">
+        ${iconButton("config", "Configurer le panneau", ICONS.config)}
+        ${iconButton("duplicate", "Dupliquer", ICONS.duplicate)}
+        ${iconButton("up", "Monter", ICONS.up, { disabled: index === 0 })}
+        ${iconButton("down", "Descendre", ICONS.down, { disabled: index === total - 1 })}
+        <button type="button" data-action="width" title="${panel.width === 1 ? "Élargir sur 2 colonnes" : "Réduire à 1 colonne"}" aria-label="${panel.width === 1 ? "Élargir sur 2 colonnes" : "Réduire à 1 colonne"}" class="flex h-6 shrink-0 items-center justify-center gap-0.5 rounded-md px-1 text-muted transition-colors hover:bg-surface-2 hover:text-cyan">${ICONS.width}<span class="font-mono text-[8px] font-bold">${panel.width}c</span></button>
+        ${iconButton("remove", "Supprimer le panneau", ICONS.trash)}
+      </div>
+    </header>
+    <div class="relative min-w-0 ${heightClass} px-1.5 pb-1 pt-2">
+      <canvas role="img" aria-label="${esc(title)} — ${esc(subtitle)}"></canvas>
+      <div data-panel-message class="absolute inset-2 hidden flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/70 bg-surface/85 px-4 text-center text-[10.5px] leading-snug text-muted"></div>
+    </div>
+    <footer class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/70 px-3 py-1.5">
+      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] font-medium text-muted">${insightHtml(panel)}</div>
+      <button type="button" data-action="csv" title="Exporter les données de ce panneau en CSV" class="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[9px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.csv}CSV</button>
+    </footer>
+  </article>`;
+}
+
+function renderPanelChart(panel: PanelModel): void {
+  const card = document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`);
+  if (!card) return;
+  const canvas = card.querySelector<HTMLCanvasElement>("canvas");
+  const message = card.querySelector<HTMLElement>("[data-panel-message]");
+  if (!canvas) return;
+
+  const result = buildPanelConfig(panel);
+  if (!result.config) {
+    if (message) {
+      message.textContent = result.message ?? "Graphique indisponible.";
+      message.classList.remove("hidden");
+      message.classList.add("flex");
+    }
     return;
   }
-  container.innerHTML = cells
-    .map(
-      (cell, index) => `<div class="flex min-w-0 items-center gap-1.5 rounded-lg border border-border/60 bg-surface-2/40 px-2 py-1.5">
-        <span class="w-3 shrink-0 font-mono text-[9px] font-bold text-muted num">${index + 1}</span>
-        <span class="min-w-0 flex-1 truncate text-[10.5px] font-semibold text-ink" title="${esc(cell.name)}">${esc(cell.name)}</span>
-        ${cell.isImputed ? `<span class="shrink-0 text-[7.5px] font-bold uppercase tracking-wide text-warning/80">ML</span>` : ""}
-        <span class="shrink-0 font-mono text-[9.5px] font-bold text-cyan num">${formatValue(cell.value, short)}</span>
-      </div>`
-    )
-    .join("");
-}
-
-// ── Correlation matrix ───────────────────────────────────────────────────────
-
-function corrColor(value: number): string {
-  if (!Number.isFinite(value)) return "#101e2e";
-  const clamped = Math.max(-1, Math.min(1, value));
-  const base = [10, 20, 33];
-  const target = clamped >= 0 ? [245, 184, 75] : [34, 211, 238];
-  const weight = Math.pow(Math.abs(clamped), 0.9);
-  const rgb = base.map((channel, index) => Math.round(channel + (target[index] - channel) * weight));
-  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
-}
-
-function corrTextColor(value: number): string {
-  return Math.abs(value) >= 0.55 ? "#04121a" : "#cfe0f4";
-}
-
-function renderMatrixChips() {
-  $("matrix-chips").innerHTML = state.matrix
-    .map(
-      (short) => `<span class="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-surface-2 py-1 pl-2 pr-1 text-[10px] font-semibold text-ink" title="${esc(indicator(short).name)}">
-        <span class="max-w-[130px] truncate">${esc(shortLabel(short))}</span>
-        <button type="button" data-matrix-remove="${short}" aria-label="Retirer ${esc(indicator(short).name)}" class="flex h-4 w-4 shrink-0 items-center justify-center rounded text-muted transition-colors hover:bg-surface-2 hover:text-error">
-          <svg width="9" height="9"><use href="#ic-close"/></svg>
-        </button>
-      </span>`
-    )
-    .join("");
-}
-
-function renderMatrix() {
-  const keys = state.matrix.filter((short) => indicatorByShort.has(short));
-  const container = $("matrix-table");
-  const best = $("matrix-best");
-
-  if (keys.length < 2) {
-    container.innerHTML = `<p class="px-1 py-4 text-[11px] text-muted">Ajoutez au moins deux indicateurs pour calculer une matrice.</p>`;
-    best.textContent = "—";
-    return;
-  }
-
-  const valuesByKey: Record<string, Record<string, number>> = {};
-  keys.forEach((short) => {
-    valuesByKey[short] = {};
-    crossSection(short).forEach((cell) => {
-      valuesByKey[short][cell.iso3] = cell.value;
-    });
-  });
-  const { matrix, sampleSizes } = correlationMatrix(valuesByKey);
-
-  const header = keys
-    .map(
-      (short) => `<th scope="col" class="p-0 align-bottom">
-        <div class="mx-auto w-[56px] break-words px-1 text-center text-[8.5px] font-semibold leading-tight text-muted" title="${esc(indicator(short).name)}">${esc(shortLabel(short))}</div>
-      </th>`
-    )
-    .join("");
-
-  const body = keys
-    .map((rowShort, rowIndex) => {
-      const cells = keys
-        .map((colShort, colIndex) => {
-          const value = matrix[rowIndex][colIndex];
-          const n = sampleSizes[rowIndex][colIndex];
-          if (rowIndex === colIndex) {
-            return `<td style="background:#16273c;color:#7e95ad" class="rounded-[4px] text-center" title="${esc(shortLabel(rowShort))}"><span class="num block px-1 py-1.5 text-[10px] font-bold">1.00</span></td>`;
-          }
-          const label = Number.isFinite(value) ? value.toFixed(2) : "–";
-          const background = corrColor(value);
-          const foreground = Number.isFinite(value) ? corrTextColor(value) : "#7e95ad";
-          return `<td style="background:${background};color:${foreground}" class="rounded-[4px] text-center" title="${esc(shortLabel(rowShort))} × ${esc(shortLabel(colShort))} — r = ${label} (n = ${n})"><span class="num block px-1 py-1.5 text-[10px] font-bold">${label}</span></td>`;
-        })
-        .join("");
-      return `<tr>
-        <th scope="row" class="whitespace-nowrap py-0 pr-2 text-right align-middle">
-          <span class="inline-block max-w-[150px] truncate align-middle text-[9.5px] font-semibold text-muted" title="${esc(indicator(rowShort).name)}">${esc(shortLabel(rowShort))}</span>
-        </th>
-        ${cells}
-      </tr>`;
-    })
-    .join("");
-
-  container.innerHTML = `<table class="mx-auto border-separate" style="border-spacing:3px">
-    <thead><tr><th class="p-0"></th>${header}</tr></thead>
-    <tbody>${body}</tbody>
-  </table>`;
-
-  let strongest = { i: -1, j: -1, value: 0 };
-  for (let i = 0; i < keys.length; i++) {
-    for (let j = 0; j < keys.length; j++) {
-      if (i === j) continue;
-      const value = matrix[i][j];
-      if (Number.isFinite(value) && Math.abs(value) > Math.abs(strongest.value)) strongest = { i, j, value };
+  message?.classList.add("hidden");
+  message?.classList.remove("flex");
+  try {
+    const chart = new Chart(canvas, result.config);
+    charts.set(panel.id, chart);
+  } catch (error) {
+    console.error("[studio] Chart.js", error);
+    if (message) {
+      message.textContent = "Impossible d'afficher ce graphique.";
+      message.classList.remove("hidden");
+      message.classList.add("flex");
     }
   }
+}
 
-  if (strongest.i >= 0) {
-    const sample = sampleSizes[strongest.i][strongest.j];
-    best.innerHTML =
-      `Corrélation la plus forte : <span class="font-semibold text-cyan">${esc(shortLabel(keys[strongest.i]))} ↔ ${esc(shortLabel(keys[strongest.j]))}</span> ` +
-      `(r = ${strongest.value.toFixed(2)}, n = ${sample}) · ${keys.length} indicateurs · ${state.year} · ` +
-      (state.includeImputed ? "observées + imputées" : "observées uniquement");
+function updateStatus(): void {
+  const status = byId("studio-status");
+  const active = activePanel();
+  if (!panels.length) {
+    status.textContent = "Aucun graphique — ajoutez-en un ou choisissez un preset.";
+  } else if (active) {
+    status.textContent = `${panels.length} graphique${panels.length > 1 ? "s" : ""} · actif : ${displayTitle(active)}`;
   } else {
-    best.textContent = "Pas assez de valeurs communes pour calculer les corrélations.";
+    status.textContent = `${panels.length} graphique${panels.length > 1 ? "s" : ""}`;
   }
 }
 
-// ── Export ───────────────────────────────────────────────────────────────────
+function syncExportButtons(): void {
+  const hasActive = !!activePanel();
+  const hasCharts = charts.size > 0;
+  byId<HTMLButtonElement>("btn-export-png").disabled = !hasActive;
+  byId<HTMLButtonElement>("btn-export-csv").disabled = !hasActive;
+  byId<HTMLButtonElement>("btn-export-all").disabled = !hasCharts;
+}
 
-function exportPNG() {
-  if (!chart) return;
+function renderGrid(): void {
+  for (const chart of charts.values()) chart.destroy();
+  charts.clear();
+
+  const grid = byId("studio-grid");
+  const empty = byId("studio-empty");
+
+  if (!panels.length) {
+    grid.innerHTML = "";
+    empty.style.display = "flex";
+    updateStatus();
+    syncExportButtons();
+    return;
+  }
+
+  empty.style.display = "none";
+  if (!panelById(activePanelId)) activePanelId = panels[0]?.id ?? null;
+
+  grid.innerHTML = panels.map((panel, index) => panelCardHtml(panel, index, panels.length)).join("");
+  panels.forEach(renderPanelChart);
+  updateStatus();
+  syncExportButtons();
+}
+
+function setActivePanel(id: string | null): void {
+  activePanelId = id;
+  document.querySelectorAll<HTMLElement>("[data-panel-id]").forEach((card) => {
+    const on = card.dataset.panelId === id;
+    card.classList.toggle("border-cyan/60", on);
+    card.classList.toggle("ring-1", on);
+    card.classList.toggle("ring-cyan/20", on);
+    card.classList.toggle("border-border", !on);
+    card.classList.toggle("hover:border-border/90", !on);
+  });
+  updateStatus();
+  syncExportButtons();
+}
+
+// ── Actions structurelles ───────────────────────────────────────────────────
+
+function addPanel(seed: Partial<PanelModel> = {}, options: { silent?: boolean } = {}): void {
+  const panel = makePanel(seed);
+  panels.push(panel);
+  activePanelId = panel.id;
+  renderGrid();
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  if (!options.silent) showToast("Panneau ajouté.");
+}
+
+function duplicatePanel(id: string): void {
+  const index = panels.findIndex((panel) => panel.id === id);
+  if (index < 0) return;
+  const source = panels[index];
+  const copy = makePanel({
+    title: source.title,
+    chart: source.chart,
+    x: source.x,
+    y: source.y,
+    size: source.size,
+    group: source.group,
+    width: source.width,
+  });
+  panels.splice(index + 1, 0, copy);
+  activePanelId = copy.id;
+  renderGrid();
+  showToast("Panneau dupliqué.");
+}
+
+function movePanel(id: string, direction: -1 | 1): void {
+  const index = panels.findIndex((panel) => panel.id === id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= panels.length) return;
+  const [panel] = panels.splice(index, 1);
+  panels.splice(target, 0, panel);
+  renderGrid();
+}
+
+function togglePanelWidth(id: string): void {
+  const panel = panelById(id);
+  if (!panel) return;
+  panel.width = panel.width === 1 ? 2 : 1;
+  renderGrid();
+}
+
+function removePanel(id: string): void {
+  const index = panels.findIndex((panel) => panel.id === id);
+  if (index < 0) return;
+  const chart = charts.get(id);
+  chart?.destroy();
+  charts.delete(id);
+  panels.splice(index, 1);
+  if (activePanelId === id) {
+    activePanelId = panels[index]?.id ?? panels[index - 1]?.id ?? null;
+  }
+  renderGrid();
+  showToast("Panneau supprimé.");
+}
+
+// ── Drawer de configuration ─────────────────────────────────────────────────
+
+let drawerBound = false;
+
+function cfgTitle(): HTMLInputElement {
+  return byId<HTMLInputElement>("cfg-title");
+}
+function cfgX(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-x");
+}
+function cfgY(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-y");
+}
+function cfgSize(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-size");
+}
+function cfgGroup(): HTMLSelectElement {
+  return byId<HTMLSelectElement>("cfg-group");
+}
+
+function paintDraftTypes(): void {
+  document.querySelectorAll<HTMLElement>("[data-cfg-type]").forEach((button) => {
+    button.dataset.active = String(button.dataset.cfgType === draftType);
+  });
+}
+
+function syncDrawerHints(): void {
+  const selectX = cfgX();
+  const selectSize = cfgSize();
+  const hintX = byId("hint-x");
+  const hintSize = byId("hint-size");
+  const note = byId("cfg-note");
+
+  selectX.disabled = draftType === "bar";
+  hintX.textContent =
+    draftType === "bar"
+      ? "non utilisée"
+      : draftType === "line"
+        ? "mode pôle"
+        : draftType === "radar"
+          ? "axe radar"
+          : "axe horizontal";
+
+  selectSize.disabled = draftType !== "bubble";
+  hintSize.textContent = draftType === "bubble" ? "rayon des bulles" : "non utilisée";
+
+  note.textContent = CHART_NOTES[draftType];
+}
+
+function updateAutoTitlePlaceholder(): void {
+  cfgTitle().placeholder = autoTitle(draftType, cfgX().value, cfgY().value);
+}
+
+function openDrawer(panel: PanelModel): void {
+  editingId = panel.id;
+  draftType = panel.chart;
+  cfgTitle().value = panel.title ?? "";
+  cfgX().value = panel.x;
+  cfgY().value = panel.y;
+  cfgSize().value = panel.size;
+  cfgGroup().value = panel.group;
+  paintDraftTypes();
+  syncDrawerHints();
+  updateAutoTitlePlaceholder();
+  byId("panel-drawer").classList.remove("hidden");
+  requestAnimationFrame(() => cfgTitle().focus());
+}
+
+function closeDrawer(): void {
+  byId("panel-drawer").classList.add("hidden");
+  editingId = null;
+}
+
+function applyDrawer(): void {
+  const panel = panelById(editingId);
+  if (!panel) {
+    closeDrawer();
+    return;
+  }
+  panel.chart = draftType;
+  panel.title = cfgTitle().value.trim() || null;
+  panel.x = cfgX().value;
+  panel.y = cfgY().value;
+  panel.size = cfgSize().value;
+  panel.group = cfgGroup().value as GroupKind;
+  closeDrawer();
+  renderGrid();
+  showToast("Panneau mis à jour.");
+}
+
+// ── Export PNG / CSV ────────────────────────────────────────────────────────
+
+function triggerDownload(url: string, filename: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function downloadCanvas(canvas: HTMLCanvasElement, filename: string): void {
+  triggerDownload(canvas.toDataURL("image/png"), filename);
+}
+
+function exportPanelPNG(id: string): void {
+  const panel = panelById(id);
+  const chart = charts.get(id);
+  if (!panel || !chart) {
+    showToast("Aucun graphique à exporter.");
+    return;
+  }
   const source = chart.canvas;
-  if (!source) return;
   const dpr = source.clientWidth > 0 ? source.width / source.clientWidth : 1;
-  const headerHeight = Math.round(62 * dpr);
+  const headerHeight = Math.round(56 * dpr);
   const output = document.createElement("canvas");
   output.width = source.width;
   output.height = source.height + headerHeight;
@@ -1121,123 +1356,157 @@ function exportPNG() {
   context.fillStyle = "#22d3ee";
   context.fillRect(0, headerHeight - Math.max(1, Math.round(2 * dpr)), output.width, Math.max(1, Math.round(2 * dpr)));
 
-  const title = $("studio-chart-title").textContent || "Analysis Studio";
-  const subtitle = $("studio-chart-subtitle").textContent || "";
   context.textBaseline = "middle";
   context.fillStyle = "#e9f2ff";
-  context.font = `700 ${Math.round(17 * dpr)}px Sora, Manrope, system-ui, sans-serif`;
-  context.fillText(title, Math.round(22 * dpr), Math.round(24 * dpr));
+  context.font = `700 ${Math.round(16 * dpr)}px Sora, Manrope, system-ui, sans-serif`;
+  context.fillText(displayTitle(panel), Math.round(18 * dpr), Math.round(22 * dpr));
   context.fillStyle = "#89a0b9";
-  context.font = `500 ${Math.round(10.5 * dpr)}px Manrope, system-ui, sans-serif`;
-  context.fillText(subtitle, Math.round(22 * dpr), Math.round(45 * dpr));
+  context.font = `500 ${Math.round(10 * dpr)}px Manrope, system-ui, sans-serif`;
+  context.fillText(panelSubtitle(panel), Math.round(18 * dpr), Math.round(41 * dpr));
   context.fillStyle = "#22d3ee";
-  context.font = `700 ${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
+  context.font = `700 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
   context.textAlign = "right";
-  context.fillText("OPENDATAVIZ · ANALYSIS STUDIO", output.width - Math.round(22 * dpr), Math.round(24 * dpr));
+  context.fillText("OPENDATAVIZ · STUDIO", output.width - Math.round(18 * dpr), Math.round(22 * dpr));
 
   context.drawImage(source, 0, headerHeight);
-
-  const url = output.toDataURL("image/png");
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `opendataviz-analysis-${state.chart}-${state.year}.png`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  downloadCanvas(output, `opendataviz-studio-${slug(displayTitle(panel))}-${filters.year}.png`);
+  showToast("PNG du panneau actif exporté.");
 }
 
-function exportCSV() {
-  const base = `opendataviz-analysis-${state.chart}-${state.year}`;
+function exportAllPNG(): void {
+  const entries = panels
+    .map((panel) => ({ panel, chart: charts.get(panel.id) }))
+    .filter((entry): entry is { panel: PanelModel; chart: Chart } => !!entry.chart);
+  if (!entries.length) {
+    showToast("Aucun graphique à exporter.");
+    return;
+  }
 
-  if (state.chart === "scatter" || state.chart === "bubble") {
-    const xMap = new Map(crossSection(state.x).map((cell) => [cell.iso3, cell]));
-    const yMap = new Map(crossSection(state.y).map((cell) => [cell.iso3, cell]));
-    const sizeMap =
-      state.chart === "bubble" && state.size !== "none"
-        ? new Map(crossSection(state.size).map((cell) => [cell.iso3, cell]))
-        : null;
+  const firstCanvas = entries[0].chart.canvas;
+  const dpr = firstCanvas.clientWidth > 0 ? firstCanvas.width / firstCanvas.clientWidth : 1;
+  const pad = Math.round(18 * dpr);
+  const gap = Math.round(14 * dpr);
+  const headerHeight = Math.round(42 * dpr);
+  const footerHeight = Math.round(26 * dpr);
+  const width = Math.max(...entries.map((entry) => entry.chart.canvas.width)) + pad * 2;
+  const height =
+    pad * 2 +
+    entries.reduce((sum, entry) => sum + headerHeight + entry.chart.canvas.height + gap, 0) +
+    footerHeight;
+
+  const output = document.createElement("canvas");
+  output.width = width;
+  output.height = height;
+  const context = output.getContext("2d");
+  if (!context) return;
+
+  context.fillStyle = "#050a12";
+  context.fillRect(0, 0, width, height);
+
+  let y = pad;
+  entries.forEach((entry, index) => {
+    context.fillStyle = "#0a1421";
+    context.fillRect(pad, y, width - pad * 2, headerHeight);
+    context.fillStyle = "#22d3ee";
+    context.fillRect(pad, y, Math.round(3 * dpr), headerHeight);
+    context.textBaseline = "middle";
+    context.textAlign = "left";
+    context.fillStyle = "#e9f2ff";
+    context.font = `700 ${Math.round(13 * dpr)}px Sora, Manrope, system-ui, sans-serif`;
+    context.fillText(displayTitle(entry.panel), pad + Math.round(14 * dpr), y + headerHeight / 2, width - pad * 2 - Math.round(90 * dpr));
+    context.fillStyle = "#89a0b9";
+    context.font = `600 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
+    context.textAlign = "right";
+    context.fillText(String(index + 1).padStart(2, "0"), width - pad - Math.round(12 * dpr), y + headerHeight / 2);
+    context.drawImage(entry.chart.canvas, pad, y + headerHeight);
+    y += headerHeight + entry.chart.canvas.height + gap;
+  });
+
+  context.textAlign = "left";
+  context.fillStyle = "#89a0b9";
+  context.font = `500 ${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
+  context.fillText(
+    `OPENDATAVIZ · STUDIO D'ANALYSE — ${filters.year} — ${entries.length} panneaux`,
+    pad,
+    height - pad
+  );
+
+  downloadCanvas(output, `opendataviz-studio-complet-${filters.year}.png`);
+  showToast("Export PNG du studio généré.");
+}
+
+function exportPanelCSV(id: string): void {
+  const panel = panelById(id);
+  if (!panel) return;
+  const base = `opendataviz-studio-${slug(displayTitle(panel))}-${filters.year}`;
+
+  if (panel.chart === "scatter" || panel.chart === "bubble") {
+    const rows = scatterRows(panel);
+    const useSize = panel.chart === "bubble" && panel.size !== "none";
     const headers = [
       "iso3",
       "country",
       "region",
       "income",
       "year",
-      `x_${state.x}`,
+      `x_${panel.x}`,
       "x_is_imputed",
-      `y_${state.y}`,
+      `y_${panel.y}`,
       "y_is_imputed",
-      "size_indicator",
-      "size_value",
-      "size_is_imputed",
+      ...(useSize ? ["size_indicator", "size_value", "size_is_imputed"] : []),
     ];
-    const rows = [...xMap.values()]
-      .filter((cell) => yMap.has(cell.iso3))
-      .map((cell) => {
-        const yCell = yMap.get(cell.iso3)!;
-        const sizeCell = sizeMap?.get(cell.iso3);
-        return [
-          cell.iso3,
-          cell.name,
-          cell.region,
-          cell.income,
-          state.year,
-          cell.value,
-          cell.isImputed ? "true" : "false",
-          yCell.value,
-          yCell.isImputed ? "true" : "false",
-          sizeMap ? state.size : "",
-          sizeCell?.value ?? null,
-          sizeCell ? (sizeCell.isImputed ? "true" : "false") : "",
-        ];
-      });
-    downloadCSV(`${base}.csv`, headers, rows);
+    const data = rows.map((row) => [
+      row.iso3,
+      row.name,
+      row.region,
+      row.income,
+      filters.year,
+      row.x,
+      row.xImputed ? "true" : "false",
+      row.y,
+      row.yImputed ? "true" : "false",
+      ...(useSize ? [panel.size, row.size, row.sizeImputed ? "true" : "false"] : []),
+    ]);
+    downloadCSV(`${base}.csv`, headers, data);
+    showToast("CSV du panneau actif exporté.");
     return;
   }
 
-  if (state.chart === "line") {
-    const headers = ["year", "group", "indicator", "mean_value", "n_countries"];
+  if (panel.chart === "line") {
+    const headers = ["year", "group", "indicator", "indicator_label", "mean_value", "n_countries"];
     const rows: (string | number | null)[][] = [];
-    if (state.group === "pole") {
-      meanSeries(state.x, () => true, FIRST_YEAR, state.year, true).forEach((point) =>
-        rows.push([point.x, poleLabel(state.x), state.x, round2(point.y), point.n])
-      );
-      meanSeries(state.y, () => true, FIRST_YEAR, state.year, true).forEach((point) =>
-        rows.push([point.x, poleLabel(state.y), state.y, round2(point.y), point.n])
-      );
-      rows.sort((a, b) => Number(a[0]) - Number(b[0]) || String(a[1]).localeCompare(String(b[1])));
-    } else {
-      groupDefs().forEach((group) => {
-        const match = (profile: CountryProfile) =>
-          state.group === "region" ? profile.region === group.value : profile.income_level === group.value;
-        meanSeries(state.y, match, FIRST_YEAR, state.year).forEach((point) =>
-          rows.push([point.x, group.label, state.y, round2(point.y), point.n])
-        );
-      });
+    for (const series of lineSeries(panel)) {
+      for (const point of series.points) {
+        rows.push([point.x, series.label, series.short, indicator(series.short).name, round2(point.y), point.n]);
+      }
     }
+    rows.sort((a, b) => Number(a[0]) - Number(b[0]) || String(a[1]).localeCompare(String(b[1])));
     downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
     return;
   }
 
-  if (state.chart === "bar") {
-    const cells = [...crossSection(state.y)].sort((a, b) => b.value - a.value);
-    const headers = ["rank", "iso3", "country", "region", "income", "year", `y_${state.y}`, "y_is_imputed"];
+  if (panel.chart === "bar") {
+    const cells = barCells(panel);
+    const headers = ["rank", "iso3", "country", "region", "income", "year", `y_${panel.y}`, "y_is_imputed"];
     const rows = cells.map((cell, index) => [
       index + 1,
       cell.iso3,
       cell.name,
       cell.region,
       cell.income,
-      state.year,
+      filters.year,
       cell.value,
       cell.isImputed ? "true" : "false",
     ]);
     downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
     return;
   }
 
-  const axes = radarAxisKeys();
-  const headers = ["iso3", "country", "region", "income", "year", ...axes];
+  const axes = radarAxes(panel);
   const axisMaps = axes.map((short) => new Map(crossSection(short).map((cell) => [cell.iso3, cell.value])));
+  const headers = ["iso3", "country", "region", "income", "year", ...axes];
   const rows = profiles
     .filter(([, profile]) => inScope(profile))
     .map(([iso3, profile]) => [
@@ -1245,211 +1514,206 @@ function exportCSV() {
       profile.name,
       profile.region,
       profile.income_level,
-      state.year,
+      filters.year,
       ...axisMaps.map((map) => map.get(iso3) ?? null),
     ]);
   downloadCSV(`${base}.csv`, headers, rows);
+  showToast("CSV du panneau actif exporté.");
 }
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
+// ── Filtres globaux ─────────────────────────────────────────────────────────
+
+function syncFilterControls(): void {
+  byId<HTMLSelectElement>("flt-year").value = String(filters.year);
+  byId<HTMLSelectElement>("flt-region").value = filters.region;
+  byId<HTMLSelectElement>("flt-income").value = filters.income;
+  byId<HTMLInputElement>("flt-imputed").checked = filters.includeImputed;
 }
 
-// ── UI wiring ────────────────────────────────────────────────────────────────
+function resetStudio(): void {
+  panels = defaultPanels();
+  activePanelId = panels[0]?.id ?? null;
+  filters.year = 2024;
+  filters.region = "all";
+  filters.income = "all";
+  filters.includeImputed = true;
+  syncFilterControls();
+  renderGrid();
+  showToast("Studio réinitialisé.");
+}
 
-function paintChartTypes() {
-  document.querySelectorAll<HTMLButtonElement>("#studio-chart-types [data-chart]").forEach((button) => {
-    button.dataset.active = String(button.dataset.chart === state.chart);
+// ── Toast ───────────────────────────────────────────────────────────────────
+
+function showToast(message: string): void {
+  const toast = byId("studio-toast");
+  toast.textContent = message;
+  toast.classList.remove("hidden");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add("hidden"), 2200);
+}
+
+// ── Événements ──────────────────────────────────────────────────────────────
+
+function bindGrid(): void {
+  byId("studio-grid").addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const card = target.closest<HTMLElement>("[data-panel-id]");
+    if (card?.dataset.panelId) setActivePanel(card.dataset.panelId);
+
+    const actionButton = target.closest<HTMLElement>("[data-action]");
+    if (!actionButton || !card?.dataset.panelId) return;
+    const id = card.dataset.panelId;
+    event.stopPropagation();
+    switch (actionButton.dataset.action) {
+      case "config": {
+        const panel = panelById(id);
+        if (panel) openDrawer(panel);
+        break;
+      }
+      case "duplicate":
+        duplicatePanel(id);
+        break;
+      case "up":
+        movePanel(id, -1);
+        break;
+      case "down":
+        movePanel(id, 1);
+        break;
+      case "width":
+        togglePanelWidth(id);
+        break;
+      case "remove":
+        removePanel(id);
+        break;
+      case "csv":
+        exportPanelCSV(id);
+        break;
+      case "activate":
+        setActivePanel(id);
+        break;
+      default:
+        break;
+    }
   });
 }
 
-function paintPresets() {
-  document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) => {
-    const active =
-      button.dataset.x === state.x &&
-      button.dataset.y === state.y &&
-      button.dataset.chart === state.chart &&
-      (button.dataset.size ?? "population") === state.size;
-    button.dataset.active = String(active);
+function bindToolbar(): void {
+  byId<HTMLSelectElement>("flt-year").addEventListener("change", (event) => {
+    filters.year = Number((event.target as HTMLSelectElement).value) || 2024;
+    renderGrid();
+  });
+  byId<HTMLSelectElement>("flt-region").addEventListener("change", (event) => {
+    filters.region = (event.target as HTMLSelectElement).value;
+    renderGrid();
+  });
+  byId<HTMLSelectElement>("flt-income").addEventListener("change", (event) => {
+    filters.income = (event.target as HTMLSelectElement).value;
+    renderGrid();
+  });
+  byId<HTMLInputElement>("flt-imputed").addEventListener("change", (event) => {
+    filters.includeImputed = (event.target as HTMLInputElement).checked;
+    renderGrid();
+  });
+
+  byId("btn-add-panel").addEventListener("click", () => addPanel());
+  byId("btn-export-png").addEventListener("click", () => {
+    if (activePanelId) exportPanelPNG(activePanelId);
+  });
+  byId("btn-export-csv").addEventListener("click", () => {
+    if (activePanelId) exportPanelCSV(activePanelId);
+  });
+  byId("btn-export-all").addEventListener("click", exportAllPNG);
+  byId("btn-reset").addEventListener("click", resetStudio);
+
+  byId("studio").addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const preset = target.closest<HTMLElement>("[data-preset]");
+    if (preset) {
+      byId<HTMLDetailsElement>("preset-menu").open = false;
+      addPanel({
+        chart: (preset.dataset.chart as ChartKind) || "scatter",
+        x: preset.dataset.x || DEFAULT_X,
+        y: preset.dataset.y || DEFAULT_Y,
+        size: preset.dataset.size || DEFAULT_SIZE,
+      });
+      return;
+    }
+    if (target.closest("[data-empty-add]")) addPanel();
   });
 }
 
-function syncControls() {
-  selectEl("ctl-x").value = state.x;
-  selectEl("ctl-y").value = state.y;
-  selectEl("ctl-size").value = state.size;
-  selectEl("ctl-group").value = state.group;
-  selectEl("ctl-year").value = String(state.year);
-  selectEl("ctl-region").value = state.region;
-  selectEl("ctl-income").value = state.income;
-  (document.getElementById("ctl-imputed") as HTMLInputElement).checked = state.includeImputed;
-}
+function bindDrawer(): void {
+  if (drawerBound) return;
+  drawerBound = true;
 
-function syncHints() {
-  const xUnused = state.chart === "bar" || (state.chart === "line" && state.group !== "pole");
-  $("field-x").classList.toggle("opacity-50", xUnused);
-  $("hint-x").textContent = xUnused
-    ? "non utilisée ici"
-    : state.chart === "radar"
-      ? "axe du radar"
-      : "axe horizontal";
-  const sizeIdle = state.chart !== "bubble";
-  $("field-size").classList.toggle("opacity-50", sizeIdle);
-}
-
-function applyPreset(button: HTMLButtonElement) {
-  state.x = button.dataset.x || state.x;
-  state.y = button.dataset.y || state.y;
-  state.size = button.dataset.size || state.size;
-  state.chart = (button.dataset.chart as ChartKind) || state.chart;
-  syncControls();
-  paintChartTypes();
-  paintPresets();
-  syncHints();
-  renderAll();
-}
-
-function renderAll() {
-  renderChart();
-  updateInsights();
-  renderPalmares();
-  renderMatrix();
-}
-
-function renderChart() {
-  hideMessage();
-  destroyChart();
-  if (!indicatorByShort.has(state.x) || !indicatorByShort.has(state.y)) {
-    showMessage("Sélectionnez deux variables valides.");
-    return;
-  }
-  try {
-    if (state.chart === "scatter" || state.chart === "bubble") renderScatter();
-    else if (state.chart === "line") renderLine();
-    else if (state.chart === "bar") renderBar();
-    else renderRadar();
-  } catch (error) {
-    console.error("[analysis-studio]", error);
-    showEmpty(
-      "Impossible de tracer ce graphique avec la sélection courante.",
-      "Essayez une autre combinaison de variables ou de filtres."
-    );
-  }
-}
-
-function bind() {
-  document.querySelectorAll<HTMLButtonElement>("#studio-chart-types [data-chart]").forEach((button) => {
+  document.querySelectorAll<HTMLElement>("[data-cfg-type]").forEach((button) => {
     button.addEventListener("click", () => {
-      state.chart = button.dataset.chart as ChartKind;
-      paintChartTypes();
-      paintPresets();
-      syncHints();
-      renderAll();
+      draftType = (button.dataset.cfgType as ChartKind) || "scatter";
+      paintDraftTypes();
+      syncDrawerHints();
+      updateAutoTitlePlaceholder();
     });
   });
 
-  document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((button) => {
-    button.addEventListener("click", () => applyPreset(button));
+  [cfgX(), cfgY()].forEach((select) =>
+    select.addEventListener("change", () => updateAutoTitlePlaceholder())
+  );
+
+  document.querySelectorAll<HTMLElement>("[data-close-drawer]").forEach((button) =>
+    button.addEventListener("click", closeDrawer)
+  );
+  byId("drawer-backdrop").addEventListener("click", closeDrawer);
+
+  byId("panel-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyDrawer();
   });
 
-  selectEl("ctl-x").addEventListener("change", (event) => {
-    state.x = (event.target as HTMLSelectElement).value;
-    paintPresets();
-    renderAll();
-  });
-  selectEl("ctl-y").addEventListener("change", (event) => {
-    state.y = (event.target as HTMLSelectElement).value;
-    paintPresets();
-    renderAll();
-  });
-  selectEl("ctl-size").addEventListener("change", (event) => {
-    state.size = (event.target as HTMLSelectElement).value;
-    paintPresets();
-    renderAll();
-  });
-  selectEl("ctl-group").addEventListener("change", (event) => {
-    state.group = (event.target as HTMLSelectElement).value as GroupKind;
-    paintPresets();
-    syncHints();
-    renderAll();
-  });
-  selectEl("ctl-year").addEventListener("change", (event) => {
-    state.year = Number((event.target as HTMLSelectElement).value) || 2024;
-    renderAll();
-  });
-  selectEl("ctl-region").addEventListener("change", (event) => {
-    state.region = (event.target as HTMLSelectElement).value;
-    renderAll();
-  });
-  selectEl("ctl-income").addEventListener("change", (event) => {
-    state.income = (event.target as HTMLSelectElement).value;
-    renderAll();
-  });
-  (document.getElementById("ctl-imputed") as HTMLInputElement).addEventListener("change", (event) => {
-    state.includeImputed = (event.target as HTMLInputElement).checked;
-    renderAll();
+  byId("cfg-delete").addEventListener("click", () => {
+    const id = editingId;
+    closeDrawer();
+    if (id) removePanel(id);
   });
 
-  document.getElementById("btn-export-png")?.addEventListener("click", exportPNG);
-  document.getElementById("btn-export-csv")?.addEventListener("click", exportCSV);
-
-  selectEl("matrix-add").addEventListener("change", (event) => {
-    const select = event.target as HTMLSelectElement;
-    const short = select.value;
-    select.value = "";
-    if (!short) return;
-    if (state.matrix.includes(short)) return;
-    if (state.matrix.length >= MATRIX_MAX) {
-      $("matrix-best").innerHTML = `<span class="text-warning">Maximum ${MATRIX_MAX} indicateurs — retirez-en un avant d'en ajouter un autre.</span>`;
-      return;
-    }
-    state.matrix.push(short);
-    renderMatrixChips();
-    renderMatrix();
-    renderChart();
-  });
-
-  $("matrix-chips").addEventListener("click", (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-matrix-remove]");
-    if (!target) return;
-    const short = target.dataset.matrixRemove;
-    if (!short || state.matrix.length <= 2) return;
-    state.matrix = state.matrix.filter((key) => key !== short);
-    renderMatrixChips();
-    renderMatrix();
-    renderChart();
-  });
-
-  document.getElementById("matrix-reset")?.addEventListener("click", () => {
-    state.matrix = [...DEFAULT_MATRIX];
-    renderMatrixChips();
-    renderMatrix();
-    renderChart();
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !byId("panel-drawer").classList.contains("hidden")) closeDrawer();
   });
 }
 
-async function main() {
-  DATA = await loadDashboardData();
-  profiles = Object.entries(DATA.profiles);
+// ── Bootstrap ───────────────────────────────────────────────────────────────
 
-  for (const [pole, list] of Object.entries(DATA.indicators)) {
+async function main(): Promise<void> {
+  panels = defaultPanels();
+  activePanelId = panels[0]?.id ?? null;
+
+  bindGrid();
+  bindToolbar();
+  bindDrawer();
+  syncFilterControls();
+  renderGrid();
+
+  const data: DashboardData = await loadDashboardData();
+  profiles = Object.entries(data.profiles);
+
+  for (const [pole, list] of Object.entries(data.indicators)) {
     for (const meta of list) {
       indicatorByShort.set(meta.short_name, meta);
       poleByIndicator.set(meta.short_name, pole as Pole);
     }
   }
 
-  bind();
-  syncControls();
-  paintChartTypes();
-  paintPresets();
-  syncHints();
-  renderMatrixChips();
-  renderAll();
+  renderGrid();
+  showToast("Studio prêt — cliquez un panneau pour l'activer.");
 }
 
 main().catch((error) => {
-  console.error("[analysis-studio]", error);
-  showMessage("Impossible de charger les données (/data/*.json). Vérifiez que le pipeline a généré les fichiers publics.");
-  setNote("Les fichiers de données n'ont pas pu être chargés : vérifiez le dossier public/data.");
+  console.error("[studio]", error);
+  const status = document.getElementById("studio-status");
+  if (status) status.textContent = "Impossible de charger /data/*.json — vérifiez les fichiers publics.";
+  const grid = document.getElementById("studio-grid");
+  if (grid) {
+    grid.innerHTML = `<div class="rounded-2xl border border-dashed border-error/40 bg-error/[0.04] px-5 py-10 text-center text-[11px] leading-relaxed text-muted">
+      Les données n'ont pas pu être chargées. Vérifiez que le pipeline a généré <span class="font-mono text-ink">public/data/</span> (pays, indicateurs, séries).
+    </div>`;
+  }
 });

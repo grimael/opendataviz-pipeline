@@ -8,9 +8,9 @@ import { API_BASE_URL } from "../lib/config";
 import type { IndicatorMeta, Pole } from "../lib/types";
 
 /* ------------------------------------------------------------------ *
- * Build-time payload: indicators, coverage and coverage stats.
- * Everything is derived from the JSON files already shipped in
- * public/data — no value is invented on this page.
+ * Build-time payload: every indicator of the catalogue, its pole and
+ * its observed coverage. Everything is derived from the JSON files
+ * already shipped in public/data — no value is invented on this page.
  * ------------------------------------------------------------------ */
 
 interface TrendPointLike {
@@ -36,11 +36,22 @@ interface QualityLike {
   };
 }
 
+interface CoverageStat {
+  countries: Set<string>;
+  firstYear: number | null;
+  lastYear: number | null;
+  observed: number;
+  imputed: number;
+}
+
 interface CatalogueEntry extends IndicatorMeta {
   pole: Pole;
   poleLabel: string;
   countries: number;
+  firstYear: number | null;
   lastYear: number | null;
+  observed: number;
+  imputed: number;
 }
 
 const dataDir = path.join(process.cwd(), "public", "data");
@@ -74,16 +85,25 @@ const POLE_DOT: Record<Pole, string> = {
 };
 
 // One flat catalogue in pole order, with observed coverage per indicator.
-const coverage = new Map<string, { countries: Set<string>; lastYear: number | null }>();
+const coverage = new Map<string, CoverageStat>();
 const catalogue: CatalogueEntry[] = POLES.flatMap((pole) =>
   (indicatorsByPole[pole] ?? []).map((indicator) => {
-    coverage.set(indicator.short_name, { countries: new Set<string>(), lastYear: null });
+    coverage.set(indicator.short_name, {
+      countries: new Set<string>(),
+      firstYear: null,
+      lastYear: null,
+      observed: 0,
+      imputed: 0,
+    });
     return {
       ...indicator,
       pole,
       poleLabel: POLE_META[pole].label,
       countries: 0,
+      firstYear: null,
       lastYear: null,
+      observed: 0,
+      imputed: 0,
     };
   })
 );
@@ -95,15 +115,22 @@ for (const profile of Object.values(profiles)) {
     for (const point of points) {
       if (point.value == null) continue;
       stat.countries.add(profile.name);
+      if (stat.firstYear == null || point.year < stat.firstYear) stat.firstYear = point.year;
       if (stat.lastYear == null || point.year > stat.lastYear) stat.lastYear = point.year;
+      if (point.is_imputed) stat.imputed += 1;
+      else stat.observed += 1;
     }
   }
 }
 
 for (const entry of catalogue) {
   const stat = coverage.get(entry.short_name);
-  entry.countries = stat?.countries.size ?? 0;
-  entry.lastYear = stat?.lastYear ?? null;
+  if (!stat) continue;
+  entry.countries = stat.countries.size;
+  entry.firstYear = stat.firstYear;
+  entry.lastYear = stat.lastYear;
+  entry.observed = stat.observed;
+  entry.imputed = stat.imputed;
 }
 
 const SOURCES = [
@@ -111,13 +138,12 @@ const SOURCES = [
   { name: "IMF WEO", href: "https://www.imf.org/en/Publications/WEO", dot: "bg-cyan" },
 ] as const;
 
-const FORMATS = [
-  { id: "csv", label: "CSV", hint: "Texte délimité, universel", icon: "ic-filetype-csv" },
+// Grouped export formats supported by the /export/bundle endpoint.
+const BUNDLE_FORMATS = [
+  { id: "csv", label: "CSV", hint: "Texte délimité", icon: "ic-filetype-csv" },
   { id: "xlsx", label: "Excel", hint: "Classeur .xlsx", icon: "ic-filetype-xlsx" },
-  { id: "dta", label: "Stata", hint: "Fichier .dta", icon: "ic-filetype-dta" },
-  { id: "sav", label: "SPSS", hint: "Fichier .sav", icon: "ic-filetype-sav" },
-  { id: "parquet", label: "Parquet", hint: "Colonnes typées (Python)", icon: "ic-grid" },
-];
+  { id: "parquet", label: "Parquet", hint: "Colonnes typées", icon: "ic-grid" },
+] as const;
 
 const indicatorCount = catalogue.length;
 const countryCount = Object.keys(profiles).length;
@@ -137,150 +163,234 @@ const cataloguePayload = catalogue.map((entry) => ({
   pole: entry.pole,
   poleLabel: entry.poleLabel,
   countries: entry.countries,
+  firstYear: entry.firstYear,
   lastYear: entry.lastYear,
+  observed: entry.observed,
+  imputed: entry.imputed,
 }));
+
 ---
+
+{/* Sticky positioning breaks under the app shell's horizontal overflow
+    clipping; `overflow-x: clip` keeps the page overflow-safe while letting
+    the selection toolbar stick to the viewport. This stylesheet is only
+    emitted for this page. */}
+<style is:global>
+  html,
+  body,
+  main {
+    overflow-x: clip;
+  }
+</style>
 
 <Layout
   title="OpenDataViz — Bibliothèque de données"
-  description="Bibliothèque de données OpenDataViz : 60 indicateurs, 54 pays africains, 79 704 observations issues de la World Bank WDI et de l'IMF WEO. Recherche, aperçu et téléchargement en CSV, Excel, Stata, SPSS et Parquet."
+  description="Bibliothèque multi-indicateurs OpenDataViz : composez une sélection, affichez la fiche et la moyenne Afrique, puis exportez plusieurs indicateurs en un seul fichier CSV, Excel ou Parquet."
   active="data"
   eyebrow="Données"
   pageTitle="Données"
 >
-  <!-- ============ HERO ============ -->
-  <section class="relative overflow-hidden rounded-3xl border border-border bg-surface p-5 sm:p-8">
-    <div class="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-cyan/10 blur-3xl"></div>
-    <div class="pointer-events-none absolute -left-20 -bottom-24 h-64 w-64 rounded-full bg-gold/[0.06] blur-3xl"></div>
+  <div id="data-library" class="flex flex-col gap-4 sm:gap-5">
+    <!-- ============ COMPACT HERO ============ -->
+    <section class="relative overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-6">
+      <div class="pointer-events-none absolute -right-24 -top-28 h-64 w-64 rounded-full bg-cyan/10 blur-3xl"></div>
+      <div class="pointer-events-none absolute -left-20 -bottom-24 h-56 w-56 rounded-full bg-gold/[0.06] blur-3xl"></div>
 
-    <div class="relative flex flex-col gap-6">
-      <div class="flex flex-wrap items-center gap-2">
-        <span class="inline-flex items-center gap-1.5 rounded-full bg-cyan/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-cyan">
-          <span class="h-1.5 w-1.5 rounded-full bg-cyan animate-pulse"></span> Bibliothèque de données
-        </span>
-        {lastUpdated && (
-          <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-2.5 py-1 text-[10.5px] font-semibold text-muted">
-            <svg width="11" height="11"><use href="#ic-calendar"/></svg>
-            Mise à jour {lastUpdated}
-          </span>
-        )}
-      </div>
-
-      <div class="max-w-3xl">
-        <h2 class="font-display text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight">
-          Toutes les données africaines, <span class="text-gradient">prêtes à télécharger.</span>
-        </h2>
-        <p class="mt-3 text-sm leading-relaxed text-muted">
-          Parcourez les {indicatorCount} indicateurs OpenDataViz pour les {countryCount} pays africains, de {yearRange ?? "la période de référence"}.
-          Chaque série est explorable, comparée et exportable dans le format de votre outil — et chaque valeur reste traçable :
-          observée, imputée par Machine Learning ou projetée.
-        </p>
-        <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11.5px]">
-          {SOURCES.map((source) => (
-            <a
-              href={source.href}
-              target="_blank"
-              rel="noopener"
-              class="inline-flex items-center gap-1.5 font-semibold text-ink transition-colors hover:text-cyan-soft"
-            >
-              <span class:list={["h-1.5 w-1.5 rounded-full", source.dot]}></span>
-              {source.name}
-              <svg width="11" height="11" class="text-muted"><use href="#ic-arrow-right"/></svg>
-            </a>
-          ))}
-          <span class="text-muted/80">API publique d'export · CSV, Excel, Stata, SPSS, Parquet</span>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <div class="rounded-2xl border border-border bg-surface-2/60 p-3.5">
-          <div class="font-display text-xl font-extrabold leading-none tabular-nums sm:text-2xl">{fmtInt(indicatorCount)}</div>
-          <div class="mt-1.5 text-[11px] text-muted">indicateurs · 4 pôles</div>
-        </div>
-        <div class="rounded-2xl border border-border bg-surface-2/60 p-3.5">
-          <div class="font-display text-xl font-extrabold leading-none tabular-nums sm:text-2xl">{fmtInt(countryCount)}</div>
-          <div class="mt-1.5 text-[11px] text-muted">pays africains couverts</div>
-        </div>
-        <div class="rounded-2xl border border-border bg-surface-2/60 p-3.5">
-          <div class="font-display text-xl font-extrabold leading-none tabular-nums sm:text-2xl">{observationCount != null ? fmtInt(observationCount) : "—"}</div>
-          <div class="mt-1.5 text-[11px] leading-snug text-muted">
-            observations
-            {observedCount != null && imputedCount != null && (
-              <span class="mt-0.5 block text-[10px] text-muted/80">{fmtInt(observedCount)} observées · {fmtInt(imputedCount)} imputées</span>
+      <div class="relative flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+        <div class="min-w-0 max-w-2xl">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-cyan/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-cyan">
+              <span class="h-1.5 w-1.5 rounded-full bg-cyan animate-pulse"></span> Bibliothèque multi-indicateurs
+            </span>
+            {lastUpdated && (
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-2.5 py-1 text-[10.5px] font-semibold text-muted">
+                <svg width="11" height="11"><use href="#ic-calendar"/></svg>
+                Mise à jour {lastUpdated}
+              </span>
             )}
           </div>
+
+          <h2 class="mt-3 font-display text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">
+            Toutes les données africaines, <span class="text-gradient">prêtes à télécharger.</span>
+          </h2>
+          <p class="mt-2 max-w-xl text-[12.5px] leading-relaxed text-muted sm:text-sm">
+            Composez votre sélection parmi les {indicatorCount} indicateurs OpenDataViz, pour les {countryCount} pays africains,
+            de {yearRange ?? "la période de référence"}. Un seul indicateur affiche sa fiche et la moyenne Afrique ;
+            plusieurs s'exportent ensemble en un seul fichier CSV, Excel ou Parquet.
+          </p>
+
+          <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px]">
+            {SOURCES.map((source) => (
+              <a
+                href={source.href}
+                target="_blank"
+                rel="noopener"
+                class="inline-flex items-center gap-1.5 font-semibold text-ink transition-colors hover:text-cyan-soft"
+              >
+                <span class:list={["h-1.5 w-1.5 rounded-full", source.dot]}></span>
+                {source.name}
+                <svg width="11" height="11" class="text-muted"><use href="#ic-arrow-right"/></svg>
+              </a>
+            ))}
+            <span class="text-muted/80">API publique · export groupé</span>
+          </div>
         </div>
-        <div class="rounded-2xl border border-border bg-surface-2/60 p-3.5">
-          <div class="font-display text-xl font-extrabold leading-none tabular-nums sm:text-2xl">{SOURCES.length}</div>
-          <div class="mt-1.5 text-[11px] leading-snug text-muted">
-            sources officielles
-            <span class="mt-0.5 block text-[10px] text-muted/80">WDI · WEO</span>
+
+        <div class="grid w-full grid-cols-2 gap-2 sm:grid-cols-4 xl:w-[440px]">
+          <div class="rounded-xl border border-border bg-surface-2/60 p-3">
+            <div class="font-display text-lg font-extrabold leading-none tabular-nums sm:text-xl">{fmtInt(indicatorCount)}</div>
+            <div class="mt-1.5 text-[10.5px] leading-snug text-muted">indicateurs · 4 pôles</div>
+          </div>
+          <div class="rounded-xl border border-border bg-surface-2/60 p-3">
+            <div class="font-display text-lg font-extrabold leading-none tabular-nums sm:text-xl">{fmtInt(countryCount)}</div>
+            <div class="mt-1.5 text-[10.5px] leading-snug text-muted">pays africains couverts</div>
+          </div>
+          <div class="rounded-xl border border-border bg-surface-2/60 p-3">
+            <div class="font-display text-lg font-extrabold leading-none tabular-nums sm:text-xl">{observationCount != null ? fmtInt(observationCount) : "—"}</div>
+            <div class="mt-1.5 text-[10.5px] leading-snug text-muted">
+              observations
+              {observedCount != null && imputedCount != null && (
+                <span class="mt-0.5 block text-[9.5px] text-muted/80">{fmtInt(observedCount)} observées · {fmtInt(imputedCount)} imputées</span>
+              )}
+            </div>
+          </div>
+          <div class="rounded-xl border border-border bg-surface-2/60 p-3">
+            <div class="font-display text-lg font-extrabold leading-none tabular-nums sm:text-xl">{SOURCES.length}</div>
+            <div class="mt-1.5 text-[10.5px] leading-snug text-muted">sources officielles</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ STICKY SELECTION TOOLBAR ============ -->
+    <div class="sticky top-[68px] z-20">
+      <div class="rounded-2xl border border-border bg-surface/95 p-3 shadow-[0_18px_50px_rgba(0,0,0,0.38)] backdrop-blur-xl sm:p-4">
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col gap-3 xl:flex-row xl:items-center">
+            <label class="relative block min-w-0 flex-1" for="catalogue-search">
+              <span class="sr-only">Rechercher un indicateur dans le catalogue</span>
+              <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" width="15" height="15"><use href="#ic-search"/></svg>
+              <input
+                id="catalogue-search"
+                type="search"
+                autocomplete="off"
+                placeholder="Rechercher un indicateur, un code, une unité…"
+                class="w-full rounded-xl border border-border bg-surface-2/60 py-2.5 pl-9 pr-3 text-[12.5px] text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-cyan/60 focus:bg-surface-2"
+              />
+            </label>
+
+            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer le catalogue par pôle">
+              <button
+                type="button"
+                data-pole-filter="all"
+                data-active="true"
+                class="pole-filter group inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-[11.5px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink data-[active=true]:border-cyan data-[active=true]:bg-cyan data-[active=true]:text-[#04121a]"
+              >
+                Tous
+              </button>
+              {POLES.map((pole) => (
+                <button
+                  type="button"
+                  data-pole-filter={pole}
+                  data-active="false"
+                  class="pole-filter group inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-[11.5px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink data-[active=true]:border-cyan data-[active=true]:bg-cyan data-[active=true]:text-[#04121a]"
+                >
+                  <span class:list={["h-1.5 w-1.5 rounded-full transition-colors group-data-[active=true]:bg-[#04121a]", POLE_DOT[pole]]}></span>
+                  {POLE_META[pole].label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2.5 border-t border-border/70 pt-3 lg:flex-row lg:items-center lg:justify-between">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 rounded-full border border-cyan/30 bg-cyan/10 px-3 py-1.5 text-[11.5px] font-bold text-cyan">
+                <span id="selection-count" class="font-mono text-[12.5px] tabular-nums" aria-live="polite">0</span>
+                sélectionnés
+              </span>
+              <button
+                id="select-all"
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 text-[11px] font-bold text-ink transition-colors hover:border-cyan/50 hover:bg-surface-2/80 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <svg width="13" height="13" class="text-cyan"><use href="#ic-check"/></svg>
+                Tout sélectionner
+              </button>
+              <button
+                id="clear-selection"
+                type="button"
+                disabled
+                class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-[11px] font-bold text-muted transition-colors hover:border-error/40 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <svg width="12" height="12"><use href="#ic-close"/></svg>
+                Vider
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-0.5 rounded-xl border border-border bg-surface-2/60 p-0.5" role="group" aria-label="Périmètre d'export groupé">
+                <button
+                  type="button"
+                  data-scope="all"
+                  data-active="true"
+                  class="rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-muted transition-colors hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm"
+                >
+                  Complet
+                </button>
+                <button
+                  type="button"
+                  data-scope="observed"
+                  data-active="false"
+                  class="rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-muted transition-colors hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm"
+                >
+                  Observé
+                </button>
+              </div>
+
+              <div class="flex items-center gap-1.5" role="group" aria-label="Exporter la sélection">
+                {BUNDLE_FORMATS.map((format) => (
+                  <a
+                    data-bundle-format={format.id}
+                    href="#"
+                    aria-disabled="true"
+                    tabindex="-1"
+                    title={`Exporter la sélection en ${format.label}`}
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-cyan/40 bg-cyan/10 px-2.5 py-2 text-[11px] font-bold text-cyan transition-colors hover:bg-cyan/20 aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:bg-surface-2/60 aria-disabled:text-muted/60"
+                  >
+                    <svg width="15" height="15"><use href={`#${format.icon}`}/></svg>
+                    {format.label}
+                  </a>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </section>
 
-  <!-- ============ CATALOGUE ============ -->
-  <section id="catalogue" class="scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-surface">
-    <div class="flex flex-col gap-3 border-b border-border p-4 sm:p-5">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+    <!-- ============ CATALOGUE ============ -->
+    <section id="catalogue" class="scroll-mt-[200px] flex flex-col gap-3">
+      <div class="flex flex-wrap items-end justify-between gap-3 px-0.5">
         <div>
           <h2 class="font-display text-base font-bold">Catalogue des indicateurs</h2>
           <p class="mt-0.5 text-[11.5px] text-muted">
             <span id="catalogue-count" class="font-semibold text-ink">{fmtInt(catalogue.length)}</span>
-            indicateurs · sélectionnez une carte pour prévisualiser et télécharger.
+            indicateurs · sélection multiple, export groupé · cliquez sur une carte pour l'ajouter ou la retirer.
           </p>
         </div>
         <button
           id="catalogue-export"
           type="button"
-          class="inline-flex items-center gap-2 rounded-xl border border-border bg-surface-2 px-3.5 py-2 text-[11.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:bg-surface-2/80"
+          title="Télécharger la liste complète des indicateurs (CSV)"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-2 px-3 py-2 text-[11px] font-bold text-ink transition-colors hover:border-cyan/50"
         >
-          <svg width="13" height="13" class="text-cyan"><use href="#ic-download"/></svg>
+          <svg width="14" height="14" class="text-cyan"><use href="#ic-download"/></svg>
           Exporter le catalogue
           <span class="rounded-full bg-cyan/10 px-1.5 py-0.5 font-mono text-[9.5px] text-cyan">{catalogue.length}</span>
         </button>
       </div>
 
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <div class="relative min-w-0 flex-1">
-          <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" width="15" height="15"><use href="#ic-search"/></svg>
-          <input
-            id="catalogue-search"
-            type="search"
-            autocomplete="off"
-            placeholder="Rechercher un indicateur, un code, une unité…"
-            aria-label="Rechercher dans le catalogue d'indicateurs"
-            class="w-full rounded-xl border border-border bg-surface-2/60 py-2.5 pl-9 pr-3 text-[12.5px] text-ink outline-none transition-colors placeholder:text-muted/70 focus:border-cyan/60 focus:bg-surface-2"
-          />
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrer le catalogue par pôle">
-          <button
-            type="button"
-            data-pole-filter="all"
-            data-active="true"
-            class="pole-filter group inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-[11.5px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink data-[active=true]:border-cyan data-[active=true]:bg-cyan data-[active=true]:text-[#04121a]"
-          >
-            Tous
-          </button>
-          {POLES.map((pole) => (
-            <button
-              type="button"
-              data-pole-filter={pole}
-              data-active="false"
-              class="pole-filter group inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-[11.5px] font-semibold text-muted transition-colors hover:bg-surface-2 hover:text-ink data-[active=true]:border-cyan data-[active=true]:bg-cyan data-[active=true]:text-[#04121a]"
-            >
-              <span class:list={["h-1.5 w-1.5 rounded-full transition-colors group-data-[active=true]:bg-[#04121a]", POLE_DOT[pole]]}></span>
-              {POLE_META[pole].label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-
-    <div class="p-4 sm:p-5">
-      <div id="catalogue-grid" class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      <div id="catalogue-grid" class="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
         {catalogue.map((entry) => (
           <button
             type="button"
@@ -290,162 +400,140 @@ const cataloguePayload = catalogue.map((entry) => ({
             data-selected="false"
             aria-pressed="false"
             title={entry.name}
-            class="catalogue-card group flex flex-col gap-3 rounded-2xl border border-border bg-surface-2/50 p-3.5 text-left transition-all duration-200 hover:border-cyan/40 hover:bg-surface-2 data-[selected=true]:border-cyan data-[selected=true]:bg-cyan/[0.06] data-[selected=true]:ring-1 data-[selected=true]:ring-cyan/40"
+            class="catalogue-card group relative flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-surface-2/40 p-4 text-left transition-all duration-200 hover:border-cyan/40 hover:bg-surface-2 data-[selected=true]:border-cyan data-[selected=true]:bg-cyan/[0.08] data-[selected=true]:ring-2 data-[selected=true]:ring-cyan/40 data-[selected=true]:shadow-[0_14px_44px_-28px_rgba(34,211,238,0.95)]"
           >
-            <div class="flex items-start justify-between gap-2">
+            <span class="flex items-start justify-between gap-2">
               <span class:list={["inline-flex items-center rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em]", POLE_BADGE[entry.pole]]}>{entry.poleLabel}</span>
-              <span class="shrink-0 rounded-md border border-border bg-surface px-1.5 py-0.5 font-mono text-[9.5px] text-muted">{entry.unit}</span>
-            </div>
-            <div class="min-w-0">
-              <h3 class="font-display text-[13px] font-semibold leading-snug text-ink transition-colors group-hover:text-cyan-soft">{entry.name}</h3>
-              <p class="mt-1 truncate font-mono text-[10px] text-muted">{entry.code}</p>
-            </div>
-            <div class="mt-auto flex items-center gap-1.5 border-t border-border/70 pt-2.5 text-[10px] text-muted">
-              <svg width="11" height="11" class="shrink-0"><use href="#ic-users"/></svg>
-              <span class="tabular-nums">{entry.countries} pays</span>
+              <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 border-border bg-surface text-transparent transition-all duration-200 group-data-[selected=true]:border-cyan group-data-[selected=true]:bg-cyan group-data-[selected=true]:text-[#04121a]">
+                <svg width="13" height="13"><use href="#ic-check"/></svg>
+              </span>
+            </span>
+
+            <span class="min-w-0">
+              <span class="block break-words font-display text-[13.5px] font-semibold leading-snug text-ink transition-colors group-hover:text-cyan-soft group-data-[selected=true]:text-cyan-soft">{entry.name}</span>
+              <span class="mt-1 block truncate font-mono text-[10px] text-muted">{entry.code}</span>
+            </span>
+
+            <span class="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/70 pt-2.5 text-[10px] text-muted">
+              <span class="inline-flex items-center gap-1">
+                <svg width="11" height="11" class="shrink-0"><use href="#ic-users"/></svg>
+                <span class="tabular-nums">{entry.countries} pays</span>
+              </span>
               <span class="text-border">·</span>
-              <svg width="11" height="11" class="shrink-0"><use href="#ic-calendar"/></svg>
-              <span class="tabular-nums">{entry.lastYear ?? "—"}</span>
-            </div>
+              <span class="inline-flex items-center gap-1">
+                <svg width="11" height="11" class="shrink-0"><use href="#ic-calendar"/></svg>
+                <span class="tabular-nums">{entry.firstYear ?? "—"}–{entry.lastYear ?? "—"}</span>
+              </span>
+              <span class="ml-auto max-w-[45%] truncate rounded-md border border-border bg-surface px-1.5 py-0.5 font-mono text-[9.5px]">{entry.unit}</span>
+            </span>
           </button>
         ))}
       </div>
+
       <div id="catalogue-empty" class="hidden rounded-xl border border-dashed border-border bg-surface-2/40 px-4 py-10 text-center">
         <p class="text-sm font-semibold text-ink">Aucun indicateur ne correspond à cette recherche.</p>
         <p class="mt-1 text-[11.5px] text-muted">Essayez un autre mot-clé ou réinitialisez le filtre de pôle.</p>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- ============ SELECTED INDICATOR ============ -->
-  <section id="indicator-detail" aria-busy="true" class="scroll-mt-24 flex flex-col gap-4">
-    <div class="relative overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
-      <div class="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-cyan/[0.07] blur-3xl"></div>
-      <div class="relative flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="detail-pole" class="inline-flex items-center rounded-full bg-cyan/10 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] text-cyan">Pôle</span>
-            <span id="detail-unit" class="inline-flex items-center rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted">unité —</span>
-          </div>
-          <h2 id="detail-name" class="mt-2 font-display text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">Chargement…</h2>
-          <p id="detail-code" class="mt-1 font-mono text-[11.5px] text-muted">—</p>
-        </div>
-        <div id="detail-meta" class="flex flex-wrap gap-2 text-[10.5px]"></div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-      <BentoCard title="Moyenne Afrique par année" subtitle="Moyenne simple sur les pays couverts — valeurs observées et imputées comprises.">
-        <div class="relative h-56 sm:h-64">
-          <canvas id="detail-chart" role="img" aria-label="Évolution de la moyenne Afrique pour l'indicateur sélectionné"></canvas>
-        </div>
-        <p id="chart-note" class="mt-3 border-t border-border pt-3 text-[10.5px] leading-relaxed text-muted">—</p>
-      </BentoCard>
-
-      <BentoCard title="Télécharger la série" subtitle="Export complet servi par l'API OpenDataViz.">
-        <div class="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface-2/50 p-1" role="tablist" aria-label="Périmètre d'export">
-          <button
-            type="button"
-            data-scope="observed"
-            data-active="false"
-            role="tab"
-            aria-selected="false"
-            class="rounded-lg px-2 py-2 text-[11.5px] font-bold text-muted transition-colors hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm"
-          >
-            Observé seul
-          </button>
-          <button
-            type="button"
-            data-scope="all"
-            data-active="true"
-            role="tab"
-            aria-selected="true"
-            class="rounded-lg px-2 py-2 text-[11.5px] font-bold text-muted transition-colors hover:text-ink data-[active=true]:bg-surface data-[active=true]:text-ink data-[active=true]:shadow-sm"
-          >
-            Complet
-          </button>
-        </div>
-        <p id="scope-note" class="mt-2 text-[11px] leading-snug text-muted">Série complète : observé + imputations ML, colonne <code class="rounded bg-surface-2 px-1 py-0.5 text-[10px]">is_imputed</code> incluse.</p>
-
-        <div id="download-grid" class="mt-3 grid grid-cols-2 gap-2"></div>
-
-        <div class="mt-3 rounded-xl border border-border bg-[#0B1220] p-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">Lien API</span>
-            <span class="font-mono text-[9px] font-bold text-success">GET</span>
-          </div>
-          <code id="api-link" class="mt-1.5 block break-all font-mono text-[10.5px] leading-relaxed text-cyan-soft">—</code>
-        </div>
-      </BentoCard>
-    </div>
-
-    <BentoCard title="Aperçu des données" subtitle="300 lignes maximum à l'écran — le fichier téléchargé contient toute la série.">
-      <div id="preview-summary" class="mb-3 flex flex-wrap gap-2 text-[10.5px]"></div>
-      <div class="max-h-[26rem] overflow-auto rounded-xl border border-border">
-        <table class="w-full text-sm">
-          <thead class="sticky top-0 z-10 bg-surface-2">
-            <tr class="text-left text-[10.5px] font-bold uppercase tracking-wide text-muted">
-              <th scope="col" class="px-3 py-2.5">Pays</th>
-              <th scope="col" class="px-3 py-2.5">Année</th>
-              <th scope="col" class="px-3 py-2.5 text-right">Valeur</th>
-              <th scope="col" class="px-3 py-2.5">Nature</th>
-            </tr>
-          </thead>
-          <tbody id="preview-body">
-            <tr><td colspan="4" class="px-3 py-8 text-center text-xs text-muted">Chargement des données…</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p id="preview-note" class="mt-2 text-[10.5px] text-muted"></p>
-    </BentoCard>
-  </section>
-
-  <!-- ============ SOURCES ============ -->
-  <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-    <BentoCard accent="economy">
-      <div class="flex items-start gap-3">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-economy-soft text-economy">
-          <svg width="21" height="21"><use href="#ic-node"/></svg>
+    <!-- ============ SELECTION DETAIL ============ -->
+    <section id="indicator-detail" aria-busy="true" class="scroll-mt-[200px] flex flex-col gap-4">
+      <div id="detail-empty" class="rounded-2xl border border-dashed border-border bg-surface-2/30 px-5 py-10 text-center">
+        <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-surface-2 text-muted">
+          <svg width="22" height="22"><use href="#ic-grid"/></svg>
         </span>
-        <div class="min-w-0">
-          <h3 class="font-display text-[13.5px] font-bold">World Bank WDI · source primaire</h3>
-          <p class="mt-1.5 text-[12px] leading-relaxed text-muted">
-            Les {indicatorCount} indicateurs proviennent de l'<a href="https://api.worldbank.org/v2" target="_blank" rel="noopener" class="font-medium underline transition-colors hover:text-cyan-deep">API publique World Bank v2</a>
-            (gratuite, sans authentification) pour les {countryCount} pays africains sur {yearRange ?? "la période disponible"}. Les valeurs manquantes sont comblées
-            par imputation ML (KNN) et signalées par <code class="rounded bg-surface-2 px-1 py-0.5 text-[10px]">is_imputed</code>.
-          </p>
-          <a href="https://data.worldbank.org/" target="_blank" rel="noopener" class="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-economy hover:underline">
-            Explorer le portail Open Data <svg width="12" height="12"><use href="#ic-arrow-right"/></svg>
-          </a>
-        </div>
+        <h2 class="mt-3 font-display text-base font-bold">Aucun indicateur sélectionné</h2>
+        <p class="mx-auto mt-1 max-w-lg text-[12px] leading-relaxed text-muted">
+          Cliquez sur une ou plusieurs cartes du catalogue pour construire votre sélection. Avec un seul indicateur,
+          sa fiche et la moyenne Afrique par année s'affichent ici. Avec plusieurs, vous obtenez un résumé de sélection
+          prêt pour l'export groupé — sans tableau de données.
+        </p>
+        <button
+          id="empty-select-all"
+          type="button"
+          class="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-cyan/40 bg-cyan/10 px-3 py-2 text-[11.5px] font-bold text-cyan transition-colors hover:bg-cyan/20"
+        >
+          <svg width="13" height="13"><use href="#ic-check"/></svg>
+          Sélectionner les indicateurs affichés
+        </button>
       </div>
-    </BentoCard>
 
-    <BentoCard accent="infrastructure">
-      <div class="flex items-start gap-3">
-        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-infrastructure-soft text-infrastructure">
-          <svg width="21" height="21"><use href="#ic-trend"/></svg>
-        </span>
-        <div class="min-w-0">
-          <h3 class="font-display text-[13.5px] font-bold">IMF WEO · projections macroéconomiques</h3>
-          <p class="mt-1.5 text-[12px] leading-relaxed text-muted">
-            La seconde source officielle est l'<a href="https://www.imf.org/en/Publications/WEO" target="_blank" rel="noopener" class="font-medium underline transition-colors hover:text-cyan-deep">IMF World Economic Outlook</a>,
-            utilisée pour les projections à cinq ans d'une sélection d'indicateurs macroéconomiques. Les valeurs projetées restent
-            explicitement distinctes des données observées et ne sont jamais présentées comme mesurées.
+      <div id="detail-single" class="hidden flex-col gap-4">
+        <div class="relative overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <div class="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-cyan/[0.07] blur-3xl"></div>
+          <div class="relative flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="detail-pole" class="inline-flex items-center rounded-full bg-cyan/10 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] text-cyan">Pôle</span>
+                <span id="detail-unit" class="inline-flex items-center rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted">unité —</span>
+              </div>
+              <h2 id="detail-name" class="mt-2 break-words font-display text-xl font-extrabold leading-tight tracking-tight sm:text-2xl">—</h2>
+              <p id="detail-code" class="mt-1 font-mono text-[11.5px] text-muted">—</p>
+            </div>
+            <div id="detail-meta" class="flex flex-wrap gap-2 text-[10.5px]"></div>
+          </div>
+        </div>
+
+        <BentoCard title="Moyenne Afrique par année" subtitle="Moyenne simple sur les pays couverts — valeurs observées et imputées comprises.">
+          <div class="relative h-60 sm:h-72">
+            <canvas id="detail-chart" role="img" aria-label="Évolution de la moyenne Afrique pour l'indicateur sélectionné"></canvas>
+          </div>
+          <p id="chart-note" class="mt-3 border-t border-border pt-3 text-[10.5px] leading-relaxed text-muted">Sélectionnez un indicateur pour afficher sa moyenne Afrique.</p>
+        </BentoCard>
+      </div>
+
+      <div id="detail-multi" class="hidden flex-col gap-4">
+        <div class="relative overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
+          <div class="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-gold/[0.08] blur-3xl"></div>
+          <div class="relative flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div class="min-w-0">
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-gold/10 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-gold">
+                <svg width="11" height="11"><use href="#ic-grid"/></svg> Sélection multiple
+              </span>
+              <h2 class="mt-2 font-display text-lg font-extrabold leading-tight tracking-tight sm:text-xl">
+                <span id="multi-count">0</span> indicateurs sélectionnés
+              </h2>
+              <p class="mt-1 max-w-2xl text-[11.5px] leading-relaxed text-muted">
+                Un seul fichier long est généré pour toute la sélection : colonnes
+                <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px]">iso3</code>,
+                <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px]">country</code>,
+                <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px]">year</code>,
+                <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px]">indicator_code</code>,
+                <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px]">value</code>,
+                <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px]">is_imputed</code>…
+              </p>
+            </div>
+            <div id="multi-meta" class="flex flex-wrap gap-2 text-[10.5px]"></div>
+          </div>
+
+          <ul id="multi-list" class="mt-4 flex flex-col gap-1.5"></ul>
+
+          <p class="mt-3 border-t border-border/70 pt-3 text-[10.5px] leading-relaxed text-muted">
+            Les exports groupés CSV, Excel et Parquet sont disponibles dans la barre de sélection ci-dessus, au périmètre
+            Complet ou Observé. Aucun tableau d'aperçu n'est affiché : le fichier téléchargé contient toute la sélection.
           </p>
-          <span class="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-infrastructure">
-            <svg width="12" height="12"><use href="#ic-check"/></svg> 2 sources officielles · traçabilité par valeur
-          </span>
         </div>
       </div>
-    </BentoCard>
+
+      <div id="bundle-api" class="hidden rounded-2xl border border-border bg-[#0B1220] p-3.5 sm:p-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">Lien API · export groupé</span>
+          <span class="rounded-full bg-success-soft px-2 py-0.5 font-mono text-[9px] font-bold text-success">GET</span>
+        </div>
+        <code id="bundle-api-url" class="mt-1.5 block break-all font-mono text-[10.5px] leading-relaxed text-cyan-soft">—</code>
+        <p class="mt-2 text-[10.5px] leading-relaxed text-muted">
+          Paramètres : <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px]">indicators</code> (codes séparés par des virgules),
+          <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px]">format</code> (csv, xlsx, parquet),
+          <code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-[10px]">scope</code> (all, observed).
+        </p>
+      </div>
+    </section>
   </div>
 </Layout>
 
-<script define:vars={{ catalogue: cataloguePayload, apiBaseUrl: API_BASE_URL, formats: FORMATS }}>
+<script define:vars={{ catalogue: cataloguePayload, apiBaseUrl: API_BASE_URL }}>
   window.__CATALOGUE__ = catalogue;
   window.__API_BASE_URL__ = apiBaseUrl;
-  window.__EXPORT_FORMATS__ = formats;
 </script>
 <script>
   import "../lib/data-page";

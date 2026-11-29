@@ -197,3 +197,14 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 - **Copilote** : deux colonnes, prompts classés, réponses avec outils, citations cliquables, suggestions de suivi, panneau de contexte.
 
 Les sources restent **World Bank WDI** et **IMF WEO** à ce stade ; l'architecture d'ingestion est prête pour l'ajout de nouvelles sources.
+
+### Dernière itération design (retours utilisateur)
+
+- **Overview** : suppression des KPI génériques et des donuts ; carte + palmarès, top 10, croissance, espérance de vie, croissance vs inflation, couverture.
+- **Explorer** : tableau supprimé ; modes **Classement / Distribution / Régions / Nuage**, filtres remontés, extrêmes cliquables.
+- **Studio** : refonte en **studio éditable multi-panneaux** : ajouter, configurer, dupliquer, déplacer, redimensionner, supprimer ; drawer de configuration ; filtres globaux visibles ; exports PNG/CSV par panneau.
+- **Données** : **multi-sélection** d'indicateurs, export groupé **CSV / Excel / Parquet** via `/export/bundle`, plus de tableau lourd, fiche détaillée seulement pour une sélection unique.
+- **Copilote** : console plein écran (panneau latéral supprimé), prompts, citations et outils dans les messages.
+- **Nettoyage** : graphiques extrêmes filtrés (2–98e percentile) pour éviter qu'un outlier écrase l'échelle.
+
+**Sources** : toujours World Bank WDI + IMF WEO ; l'architecture d'ingestion est prête pour de nouvelles sources.

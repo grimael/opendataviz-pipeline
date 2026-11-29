@@ -18,6 +18,11 @@ with combined as (
     select *, 4 as source_priority
     from {{ ref('stg_ilostat__observations') }}
 
+    union all
+
+    select *, 5 as source_priority
+    from {{ ref('stg_faostat__observations') }}
+
 ),
 
 deduplicated as (

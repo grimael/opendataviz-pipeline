@@ -18,6 +18,7 @@ RAW_MANIFEST_SCHEMA_VERSION = 1
 IMF_BASE_URL = "https://api.imf.org/external/sdmx/2.1"
 UNICEF_BASE_URL = "https://sdmx.data.unicef.org/ws/public/sdmxapi/rest"
 ILOSTAT_BASE_URL = "https://sdmx.ilo.org/rest"
+FAOSTAT_BASE_URL = "https://fenixservices.fao.org/faostat/api/v1/en"
 
 
 @dataclass(frozen=True)
@@ -245,11 +246,62 @@ ILOSTAT_INDICATORS_BY_CODE = {
     for indicator in ILOSTAT_INDICATORS
 }
 
+FAOSTAT_LICENSE = LicenseConfig(
+    name="Creative Commons Attribution-NonCommercial-ShareAlike 3.0 IGO",
+    url="https://www.fao.org/contact-us/terms/en/",
+)
+
+FAOSTAT = SourceConfig(
+    key="faostat",
+    name="Food and Agriculture Organization",
+    base_url=FAOSTAT_BASE_URL,
+    license=FAOSTAT_LICENSE,
+)
+
+FAOSTAT_DATA = DatasetConfig(
+    key="agri_food",
+    name="FAOSTAT Agriculture and Food Security",
+    source_key=FAOSTAT.key,
+    endpoint_template=(
+        f"{FAOSTAT_BASE_URL}/data/{{indicator}}"
+    ),
+    raw_path=RAW_DATA_DIR / FAOSTAT.key / "agri_food",
+)
+
+FAOSTAT_INDICATORS = (
+    IndicatorConfig(
+        code="FS",
+        name="Prevalence of undernourishment",
+        unit="%",
+    ),
+    IndicatorConfig(
+        code="QCL",
+        name="Crops and livestock production value",
+        unit="USD 1000",
+    ),
+    IndicatorConfig(
+        code="CP",
+        name="Consumer Price Indices (Food CPI)",
+        unit="Index 2015=100",
+    ),
+    IndicatorConfig(
+        code="RL",
+        name="Agricultural land use and forest area",
+        unit="1000 ha",
+    ),
+)
+
+FAOSTAT_INDICATORS_BY_CODE = {
+    indicator.code: indicator
+    for indicator in FAOSTAT_INDICATORS
+}
+
 SOURCES = {
     WORLD_BANK.key: WORLD_BANK,
     IMF.key: IMF,
     UNICEF.key: UNICEF,
     ILOSTAT.key: ILOSTAT,
+    FAOSTAT.key: FAOSTAT,
 }
 
 DATASETS = {
@@ -257,4 +309,5 @@ DATASETS = {
     f"{IMF.key}.{IMF_WEO.key}": IMF_WEO,
     f"{UNICEF.key}.{UNICEF_GLOBAL_DATA.key}": UNICEF_GLOBAL_DATA,
     f"{ILOSTAT.key}.{ILOSTAT_DATA.key}": ILOSTAT_DATA,
+    f"{FAOSTAT.key}.{FAOSTAT_DATA.key}": FAOSTAT_DATA,
 }

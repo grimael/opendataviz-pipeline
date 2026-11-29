@@ -50,6 +50,12 @@ def run_pipeline() -> None:
     # Load
     console.print("\n[bold cyan]Step 3/3:[/] Loading into DuckDB warehouse...")
     load_all(data, country_metadata)
+
+    # Sync secondary sources (IMF, UNICEF, ILOSTAT, FAOSTAT, WHO, ITU, UNESCO, Comtrade, AfDB)
+    console.print("\n[bold cyan]Step 3b:[/] Syncing multi-source connectors into DuckDB...")
+    from .multi_source import sync_multi_sources_to_duckdb
+    multi_count = sync_multi_sources_to_duckdb()
+    console.print(f"[green]Multi-source facts upserted: {multi_count:,}[/]")
     
     elapsed = time.time() - start
     console.print(f"\n[bold green]✅ Pipeline complete in {elapsed:.1f}s[/]")

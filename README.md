@@ -205,6 +205,7 @@ FastAPI, documentée en direct sur `/docs` (Swagger) et `/redoc`. Chaque route l
 | `GET /countries` | Liste les 54 pays avec métadonnées région/revenu |
 | `GET /data/{indicator}` | Série complète observée + imputée pour un indicateur |
 | `GET /projections/{indicator}` | Projections disponibles pour un indicateur ; `reliable_only=true` limite la réponse aux lignes fiables ; chaque point expose `is_plausible` |
+| `GET /v1/countries/{iso3}/intelligence` | Digital twin pays : scores économie/santé/éducation/infrastructures, couverture observée, valeurs clés, rangs régionaux et projections fiables |
 | `GET /export/{indicator}` | Téléchargement d'un indicateur en CSV / Excel / Stata / SPSS / Parquet |
 | `GET /health` | Connectivité de l'entrepôt, comptes de lignes, dernier score qualité et état de configuration du LLM |
 | `POST /agent/chat` | Assistant conversationnel (voir ci-dessous) |

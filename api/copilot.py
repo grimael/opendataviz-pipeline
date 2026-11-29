@@ -8,6 +8,7 @@ layer or the API contract.
 
 from __future__ import annotations
 
+import re
 from typing import Any, TypedDict
 
 import duckdb
@@ -77,12 +78,18 @@ def _country_rows(conn: duckdb.DuckDBPyConnection) -> list[tuple[str, str]]:
 
 def _match_countries(conn: duckdb.DuckDBPyConnection, question: str) -> list[str]:
     lowered = question.lower()
+    remaining = lowered
     matches: list[str] = []
+    # Longest names first, then mask the matched span so "Niger" cannot match
+    # inside "Nigeria" (or "Congo" inside "DR Congo").
     for iso3, name in _country_rows(conn):
-        if name.lower() in lowered and iso3 not in matches:
+        pattern = rf"(?<!\w){re.escape(name.lower())}(?!\w)"
+        if re.search(pattern, remaining):
             matches.append(iso3)
+            remaining = remaining.replace(name.lower(), " ")
     for iso3, _ in _country_rows(conn):
-        if iso3.lower() in lowered and iso3 not in matches:
+        pattern = rf"(?<!\w){re.escape(iso3.lower())}(?!\w)"
+        if re.search(pattern, remaining):
             matches.append(iso3)
     return matches
 

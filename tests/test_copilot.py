@@ -1,5 +1,7 @@
 """Tests for the grounded LangGraph copilot."""
 
+import re
+
 import duckdb
 import pytest
 
@@ -24,6 +26,7 @@ def _seed(db_path) -> None:
     for key, iso3, iso2, name, region in [
         (1, "KEN", "KE", "Kenya", "East Africa"),
         (2, "NGA", "NG", "Nigeria", "West Africa"),
+        (3, "NER", "NE", "Niger", "West Africa"),
     ]:
         conn.execute(
             """
@@ -56,7 +59,7 @@ def _seed(db_path) -> None:
         )
         year_keys[year] = key
 
-    for country_key, country_id in [(1, 1), (2, 2)]:
+    for country_key, country_id in [(1, 1), (2, 2), (3, 3)]:
         for indicator_key, base in [(1, 100e9), (2, 50e6)]:
             for year in (2022, 2023, 2024):
                 conn.execute(
@@ -130,6 +133,16 @@ def test_copilot_compare_answer(copilot_client):
     assert body["intent"] == "compare"
     assert "Kenya" in body["answer"]
     assert "Nigeria" in body["answer"]
+
+
+def test_country_matching_does_not_confuse_niger_and_nigeria(copilot_client):
+    response = copilot_client.post(
+        "/v1/copilot/ask",
+        json={"question": "Compare le Kenya et le Nigeria"},
+    )
+
+    body = response.json()
+    assert re.search(r"\bNiger\b", body["answer"]) is None
 
 
 def test_copilot_help_when_no_country_or_indicator(copilot_client):

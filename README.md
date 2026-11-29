@@ -464,6 +464,19 @@ sous licence
 [Creative Commons Attribution 4.0 International](https://datacatalog.worldbank.org/public-licenses),
 avec les conditions additionnelles publiées par la Banque mondiale.
 
+### Sources secondaires publiées dans le dashboard
+
+| Source | Accès et couverture |
+| --- | --- |
+| UNICEF | [API SDMX](https://data.unicef.org/sdmx-api-documentation/), séries nationales tous sexes. Les valeurs contradictoires pour un même pays et une même année sont écartées. |
+| ILOSTAT | [Téléchargements programmatiques de l’OIT](https://ilostat.ilo.org/data/bulk/), séries annuelles nationales. |
+| FAOSTAT | [Catalogue FAOSTAT](https://www.fao.org/faostat/), archive officielle de sécurité alimentaire. La prévalence de la sous-alimentation est une moyenne triennale affichée à l’année médiane. [Conditions FAO](https://www.fao.org/contact-us/terms/en/). |
+| OMS | [Global Health Observatory](https://www.who.int/data/gho), séries nationales de santé. |
+| UIT | [Base mondiale des ODD](https://unstats.un.org/sdgapi/swagger/), séries dont l’UIT assure le suivi international. |
+| UNESCO | [API de l’Institut de statistique](https://databrowser.uis.unesco.org/resources), séries nationales d’éducation. |
+| UN Comtrade | [API publique](https://comtrade.un.org/en/api-docs), totaux annuels de marchandises sur les trois dernières années civiles terminées. Le solde est calculé lorsque les deux flux existent. |
+| Banque africaine de développement | [Publication IATI de la BAD](https://www.afdb.org/en/topics-and-sectors/topics/quality-assurance-results/afdb-and-iati/iati-data), via [d-portal](https://d-portal.iatistandard.org/about.html). Le catalogue compte les activités déclarées par pays bénéficiaire et année de début. |
+
 ### IMF World Economic Outlook
 
 Le connecteur IMF WEO utilise l’endpoint SDMX-JSON suivant :

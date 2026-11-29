@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import pyarrow as pa
+
 from .load import get_connection
 
 logger = logging.getLogger("opendataviz.multi_source")
@@ -82,6 +84,7 @@ def sync_multi_sources_to_duckdb() -> int:
 
     conn = get_connection()
     try:
+        conn.begin()
         country_map = dict(
             conn.execute("SELECT iso3_code, country_key FROM dim_country").fetchall()
         )
@@ -96,8 +99,12 @@ def sync_multi_sources_to_duckdb() -> int:
         )
 
         # Register new indicators
+        seen_indicators = set()
         for row in rows:
             code = f"{row['source'].upper()}_{row['indicator_code']}"
+            if code in seen_indicators:
+                continue
+            seen_indicators.add(code)
             if code not in existing_indicators:
                 max_ind_key += 1
                 short_name = code.lower()
@@ -110,9 +117,14 @@ def sync_multi_sources_to_duckdb() -> int:
                     [max_ind_key, code, row["indicator_name"], category, row["unit"], short_name],
                 )
                 existing_indicators[code] = max_ind_key
+            else:
+                conn.execute(
+                    "UPDATE dim_indicator SET indicator_name = ?, unit = ? WHERE indicator_code = ?",
+                    [row["indicator_name"], row["unit"], code],
+                )
 
         # Upsert facts
-        upserted = 0
+        facts = {}
         for row in rows:
             c_key = country_map.get(row["country_iso3"])
             code = f"{row['source'].upper()}_{row['indicator_code']}"
@@ -130,17 +142,26 @@ def sync_multi_sources_to_duckdb() -> int:
                 )
                 existing_dates.add(year)
 
-            conn.execute(
-                """
+            facts[c_key, i_key, year] = {
+                "country_key": c_key,
+                "indicator_key": i_key,
+                "date_key": year,
+                "value": float(val),
+                "is_imputed": bool(row.get("is_forecast", False)),
+                "imputation_method": row["source"],
+            }
+
+        if facts:
+            conn.register("staged_secondary_facts", pa.Table.from_pylist(list(facts.values())))
+            conn.execute("""
                 INSERT OR REPLACE INTO fact_indicators
                 (country_key, indicator_key, date_key, value, yoy_change, is_imputed, imputation_method)
-                VALUES (?, ?, ?, ?, NULL, ?, ?)
-                """,
-                [c_key, i_key, year, float(val), bool(row.get("is_forecast", False)), row["source"]],
-            )
-            upserted += 1
+                SELECT country_key, indicator_key, date_key, value, NULL, is_imputed, imputation_method
+                FROM staged_secondary_facts
+            """)
 
-        logger.info("Multi-source sync complete: %d facts upserted into DuckDB.", upserted)
-        return upserted
+        conn.commit()
+        logger.info("Multi-source sync complete: %d facts upserted into DuckDB.", len(facts))
+        return len(facts)
     finally:
         conn.close()

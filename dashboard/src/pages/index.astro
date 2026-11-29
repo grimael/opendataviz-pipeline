@@ -3,11 +3,19 @@ import Layout from "../layouts/Layout.astro";
 import BentoCard from "../components/BentoCard.astro";
 import KpiTile from "../components/KpiTile.astro";
 import CountrySearch from "../components/CountrySearch.astro";
+import indicatorsByPole from "../../public/data/indicators.json";
+import profiles from "../../public/data/country_profiles.json";
+import { catalogueSources, configuredSources } from "../lib/catalogue";
+
+const indicators = Object.values(indicatorsByPole).flat();
+const countryCount = Object.keys(profiles).length;
+const sourceCount = catalogueSources(indicators).length;
+const overview = `${countryCount} pays, ${indicators.length} indicateurs, ${sourceCount} ${sourceCount === 1 ? "source officielle" : "sources officielles"}.`;
 ---
 
 <Layout
   title="OpenDataViz — Observatoire Économique Africain"
-  description="Tableau de bord interactif : 60 indicateurs économiques, santé, éducation et infrastructure pour 54 pays africains."
+  description={overview}
   active="home"
   eyebrow="Tableau de bord"
   pageTitle="Overview"
@@ -30,7 +38,7 @@ import CountrySearch from "../components/CountrySearch.astro";
           <span class="text-gradient">en clair.</span>
         </h2>
         <p class="text-[13px] sm:text-sm text-muted leading-relaxed max-w-xl mt-4 break-words">
-          54 pays, 60 indicateurs, deux sources officielles. Des données observées, imputées et projetées — avec la provenance, la couverture et l'incertitude affichées.
+          {overview} Des données observées, imputées et projetées — avec la provenance, la couverture et l'incertitude affichées.
         </p>
         <div class="mt-6 max-w-xl">
           <CountrySearch />
@@ -45,15 +53,15 @@ import CountrySearch from "../components/CountrySearch.astro";
       <div class="min-w-0 lg:col-span-5 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5 sm:gap-3">
         <div class="min-w-0 rounded-2xl border border-border bg-canvas/50 px-4 py-3.5 flex lg:items-center justify-between gap-2">
           <div class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">Pays couverts</div>
-          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink">54</div>
+          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink">{countryCount}</div>
         </div>
         <div class="min-w-0 rounded-2xl border border-border bg-canvas/50 px-4 py-3.5 flex lg:items-center justify-between gap-2">
-          <div class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">Indicateurs</div>
-          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink">60</div>
+          <a href="/data/#catalogue" class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted hover:text-cyan">Indicateurs</a>
+          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink">{indicators.length}</div>
         </div>
         <div class="min-w-0 rounded-2xl border border-border bg-canvas/50 px-4 py-3.5 flex lg:items-center justify-between gap-2">
-          <div class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted">Sources officielles</div>
-          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink">02</div>
+          <a href="/data/#sources" class="text-[9.5px] font-bold uppercase tracking-[0.14em] text-muted hover:text-cyan">Sources avec données</a>
+          <div class="font-display text-2xl sm:text-3xl font-extrabold num text-ink" aria-label={`${sourceCount} sources avec données sur ${configuredSources.length} intégrées`}>{sourceCount}/{configuredSources.length}</div>
         </div>
       </div>
     </div>

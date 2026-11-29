@@ -224,6 +224,13 @@ def ilostat_observations_resource(
 
     for code in resolved_codes:
         meta = ILOSTAT_INDICATORS_BY_CODE[code]
+        if fetch_fn is _fetch_sdmx_json:
+            from ingest.sources.public_data import ilostat_rows
+
+            rows = ilostat_rows(meta)
+            if rows:
+                yield rows
+            continue
         endpoint = f"{ILOSTAT.base_url}/data/ILO,DF_{code},1.0/.A"
         try:
             payload = fetch_fn(endpoint, {})

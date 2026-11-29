@@ -12,6 +12,7 @@ from ingest.config import (
 from ingest.sources.afdb import parse_afdb_data, resolve_indicator_codes as resolve_afdb
 from ingest.sources.comtrade import parse_comtrade_data, resolve_indicator_codes as resolve_comtrade
 from ingest.sources.itu import parse_itu_data, resolve_indicator_codes as resolve_itu
+from ingest.sources.public_data import afdb_rows
 from ingest.sources.unesco import resolve_indicator_codes as resolve_unesco
 from ingest.sources.who import parse_who_data, resolve_indicator_codes as resolve_who
 
@@ -78,3 +79,24 @@ def test_afdb_parsing():
     assert rows[0]["country_iso3"] == "MAR"
     assert rows[0]["value"] == 85.3
     assert rows[0]["source"] == "afdb"
+
+
+def test_comtrade_uses_numeric_reporter_code_and_preserves_zero():
+    payload = {"data": [{"reporterISO": None, "reporterCode": 288, "period": "2023", "primaryValue": 0}]}
+    rows = parse_comtrade_data(payload, "TOTAL_EXPORT", "Exports", "USD")
+    assert [(row["country_iso3"], row["value"]) for row in rows] == [("GHA", 0)]
+
+
+def test_afdb_counts_distinct_reported_activities():
+    def fetch(url, params):
+        assert url.endswith("/q")
+        assert params["reporting_ref"] == "XM-DAC-46002"
+        return {"rows": [
+            {"aid": "a", "country_code": "GH", "day_start": 0},
+            {"aid": "a", "country_code": "GH", "day_start": 0},
+            {"aid": "b", "country_code": "GH", "day_start": 1},
+            {"aid": "c", "country_code": "US", "day_start": 1},
+        ]}
+
+    rows = afdb_rows(AFDB_INDICATORS_BY_CODE["IATI_ACTIVITY_STARTS"], fetch)
+    assert [(row["country_iso3"], row["year"], row["value"]) for row in rows] == [("GHA", 1970, 2)]

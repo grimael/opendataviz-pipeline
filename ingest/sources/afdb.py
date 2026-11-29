@@ -1,4 +1,4 @@
-"""AfDB (African Development Bank) Open Data connector."""
+"""African Development Bank activity data published through IATI."""
 
 from __future__ import annotations
 
@@ -166,6 +166,12 @@ def afdb_observations_resource(
 
     for code in resolved_codes:
         meta = AFDB_INDICATORS_BY_CODE[code]
+        if fetch_fn is _fetch_afdb_json:
+            if code == "IATI_ACTIVITY_STARTS":
+                from ingest.sources.public_data import afdb_rows
+
+                yield afdb_rows(meta, fetch_fn)
+            continue
         endpoint = f"{AFDB.base_url}/data/AFDB/{code}"
         try:
             payload = fetch_fn(endpoint, {})

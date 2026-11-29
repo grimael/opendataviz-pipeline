@@ -570,10 +570,9 @@ def run_unicef_ingestion(
     indicator_codes = resolve_unicef_indicator_codes(indicators)
     raw_rows: list[dict[str, Any]] = []
 
-    for rows in unicef_observations_resource(indicator_codes=indicator_codes):
-        for r in rows:
-            if start_year <= r["year"] <= end_year:
-                raw_rows.append(r)
+    for row in unicef_observations_resource(indicator_codes=indicator_codes):
+        if start_year <= row["year"] <= end_year:
+            raw_rows.append(row)
 
     raw_rows.sort(
         key=lambda row: (
@@ -652,10 +651,9 @@ def run_ilostat_ingestion(
     indicator_codes = resolve_ilostat_indicator_codes(indicators)
     raw_rows: list[dict[str, Any]] = []
 
-    for rows in ilostat_observations_resource(indicator_codes=indicator_codes):
-        for r in rows:
-            if start_year <= r["year"] <= end_year:
-                raw_rows.append(r)
+    for row in ilostat_observations_resource(indicator_codes=indicator_codes):
+        if start_year <= row["year"] <= end_year:
+            raw_rows.append(row)
 
     raw_rows.sort(
         key=lambda row: (
@@ -734,10 +732,9 @@ def run_faostat_ingestion(
     indicator_codes = resolve_faostat_indicator_codes(indicators)
     raw_rows: list[dict[str, Any]] = []
 
-    for rows in faostat_observations_resource(indicator_codes=indicator_codes):
-        for r in rows:
-            if start_year <= r["year"] <= end_year:
-                raw_rows.append(r)
+    for row in faostat_observations_resource(indicator_codes=indicator_codes):
+        if start_year <= row["year"] <= end_year:
+            raw_rows.append(row)
 
     raw_rows.sort(
         key=lambda row: (
@@ -791,7 +788,7 @@ def _build_generic_pipeline(source_key: str) -> dlt.Pipeline:
 def run_generic_source_ingestion(
     source_cfg: SourceConfig,
     dataset_cfg: DatasetConfig,
-    resource_fn: Callable[..., Iterator[list[dict[str, Any]]]],
+    resource_fn: Callable[..., Iterator[dict[str, Any]]],
     resolve_codes_fn: Callable[[Sequence[str] | None], Sequence[str]],
     parquet_schema: pa.Schema,
     columns: dict[str, Any],
@@ -818,10 +815,9 @@ def run_generic_source_ingestion(
     indicator_codes = resolve_codes_fn(indicators)
     raw_rows: list[dict[str, Any]] = []
 
-    for rows in resource_fn(indicator_codes=indicator_codes):
-        for r in rows:
-            if start_year <= r["year"] <= end_year:
-                raw_rows.append(r)
+    for row in resource_fn(indicator_codes=indicator_codes):
+        if start_year <= row["year"] <= end_year:
+            raw_rows.append(row)
 
     raw_rows.sort(key=lambda r: (r["indicator_code"], r["country_iso3"], r["year"]))
 

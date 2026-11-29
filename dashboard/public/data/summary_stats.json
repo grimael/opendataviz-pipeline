@@ -7,7 +7,11 @@
     "min": 824992558.05,
     "max": 401144998373.59,
     "median": 19818246368.26,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 52,
+    "imputed_count": 2,
+    "observed_pct_latest": 96.3,
+    "imputed_pct_latest": 3.7
   },
   "gdp_growth": {
     "name": "GDP Growth (annual %)",
@@ -17,7 +21,11 @@
     "min": -13.96,
     "max": 8.32,
     "median": 4.11,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 52,
+    "imputed_count": 2,
+    "observed_pct_latest": 96.3,
+    "imputed_pct_latest": 3.7
   },
   "gdp_per_capita_ppp": {
     "name": "GDP per Capita, PPP (current international $)",
@@ -27,7 +35,11 @@
     "min": 1193.04,
     "max": 33339.49,
     "median": 4506.47,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 52,
+    "imputed_count": 2,
+    "observed_pct_latest": 96.3,
+    "imputed_pct_latest": 3.7
   },
   "population": {
     "name": "Population",
@@ -37,7 +49,11 @@
     "min": 121354.0,
     "max": 232679478.0,
     "median": 14608754.5,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "inflation": {
     "name": "Inflation (CPI, annual %)",
@@ -47,7 +63,11 @@
     "min": 0.31,
     "max": 347.15,
     "median": 4.51,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 48,
+    "imputed_count": 6,
+    "observed_pct_latest": 88.9,
+    "imputed_pct_latest": 11.1
   },
   "unemployment": {
     "name": "Unemployment (% of labor force)",
@@ -57,7 +77,11 @@
     "min": 0.38,
     "max": 34.64,
     "median": 6.1,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 51,
+    "imputed_count": 3,
+    "observed_pct_latest": 94.4,
+    "imputed_pct_latest": 5.6
   },
   "fdi_inflows": {
     "name": "FDI Inflows (% of GDP)",
@@ -67,7 +91,11 @@
     "min": -1.08,
     "max": 15.42,
     "median": 2.01,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 52,
+    "imputed_count": 2,
+    "observed_pct_latest": 96.3,
+    "imputed_pct_latest": 3.7
   },
   "gini_index": {
     "name": "GINI Index",
@@ -77,7 +105,11 @@
     "min": 30.3,
     "max": 58.13,
     "median": 41.38,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 1,
+    "imputed_count": 53,
+    "observed_pct_latest": 1.9,
+    "imputed_pct_latest": 98.1
   },
   "exports_gdp": {
     "name": "Exports of Goods and Services (% of GDP)",
@@ -87,7 +119,11 @@
     "min": 0.72,
     "max": 126.42,
     "median": 26.55,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 48,
+    "imputed_count": 6,
+    "observed_pct_latest": 88.9,
+    "imputed_pct_latest": 11.1
   },
   "imports_gdp": {
     "name": "Imports of Goods and Services (% of GDP)",
@@ -97,7 +133,11 @@
     "min": 1.27,
     "max": 114.82,
     "median": 31.68,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 48,
+    "imputed_count": 6,
+    "observed_pct_latest": 88.9,
+    "imputed_pct_latest": 11.1
   },
   "external_debt": {
     "name": "External Debt Stocks (% of GNI)",
@@ -107,7 +147,11 @@
     "min": 2.61,
     "max": 344.96,
     "median": 42.6,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 49,
+    "imputed_count": 5,
+    "observed_pct_latest": 90.7,
+    "imputed_pct_latest": 9.3
   },
   "gross_savings": {
     "name": "Gross Savings (% of GDP)",
@@ -117,7 +161,11 @@
     "min": 1.66,
     "max": 43.36,
     "median": 17.5,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 39,
+    "imputed_count": 15,
+    "observed_pct_latest": 72.2,
+    "imputed_pct_latest": 27.8
   },
   "capital_formation": {
     "name": "Gross Fixed Capital Formation (% of GDP)",
@@ -127,7 +175,11 @@
     "min": 2.89,
     "max": 41.15,
     "median": 20.73,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 45,
+    "imputed_count": 9,
+    "observed_pct_latest": 83.3,
+    "imputed_pct_latest": 16.7
   },
   "exchange_rate": {
     "name": "Official Exchange Rate (LCU per US$)",
@@ -137,7 +189,11 @@
     "min": 3.11,
     "max": 4525.42,
     "median": 325.8,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 47,
+    "imputed_count": 7,
+    "observed_pct_latest": 87.0,
+    "imputed_pct_latest": 13.0
   },
   "government_debt": {
     "name": "Central Government Debt, Total (% of GDP)",
@@ -147,7 +203,11 @@
     "min": 10.12,
     "max": 82.76,
     "median": 43.56,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 5,
+    "imputed_count": 49,
+    "observed_pct_latest": 9.3,
+    "imputed_pct_latest": 90.7
   },
   "life_expectancy": {
     "name": "Life Expectancy at Birth",
@@ -157,7 +217,11 @@
     "min": 54.63,
     "max": 76.71,
     "median": 65.85,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "health_expenditure_gdp": {
     "name": "Current Health Expenditure (% of GDP)",
@@ -167,7 +231,11 @@
     "min": 2.43,
     "max": 13.43,
     "median": 4.75,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "physicians_density": {
     "name": "Physicians (per 1,000 people)",
@@ -177,7 +245,11 @@
     "min": 0.04,
     "max": 2.07,
     "median": 0.18,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "infant_mortality": {
     "name": "Infant Mortality Rate (per 1,000 live births)",
@@ -187,7 +259,11 @@
     "min": 7.9,
     "max": 71.9,
     "median": 35.45,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "hiv_prevalence": {
     "name": "HIV Prevalence (% ages 15-49)",
@@ -197,7 +273,11 @@
     "min": 0.1,
     "max": 23.4,
     "median": 1.25,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 50,
+    "imputed_count": 4,
+    "observed_pct_latest": 92.6,
+    "imputed_pct_latest": 7.4
   },
   "immunization_dpt": {
     "name": "Immunization, DPT (% of children ages 12-23 months)",
@@ -207,7 +287,11 @@
     "min": 39.0,
     "max": 98.0,
     "median": 83.5,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "hospital_beds": {
     "name": "Hospital Beds (per 1,000 people)",
@@ -217,7 +301,11 @@
     "min": 0.26,
     "max": 3.62,
     "median": 0.97,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "health_expenditure_capita": {
     "name": "Health Expenditure per Capita (current US$)",
@@ -227,7 +315,11 @@
     "min": 17.62,
     "max": 582.14,
     "median": 67.36,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "under5_mortality": {
     "name": "Under-5 Mortality Rate (per 1,000 live births)",
@@ -237,7 +329,11 @@
     "min": 9.8,
     "max": 115.6,
     "median": 48.55,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "maternal_mortality": {
     "name": "Maternal Mortality Ratio (per 100,000 live births)",
@@ -247,7 +343,11 @@
     "min": 38.7,
     "max": 1030.73,
     "median": 251.14,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "fertility_rate": {
     "name": "Fertility Rate, Total (births per woman)",
@@ -257,7 +357,11 @@
     "min": 1.44,
     "max": 6.03,
     "median": 3.84,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "immunization_measles": {
     "name": "Immunization, Measles (% of children ages 12-23 months)",
@@ -267,7 +371,11 @@
     "min": 41.0,
     "max": 98.0,
     "median": 82.5,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "tuberculosis_incidence": {
     "name": "Incidence of Tuberculosis (per 100,000 people)",
@@ -277,7 +385,11 @@
     "min": 10.0,
     "max": 548.0,
     "median": 139.5,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "child_stunting": {
     "name": "Prevalence of Stunting, Children Under 5 (%)",
@@ -287,7 +399,11 @@
     "min": 8.67,
     "max": 52.8,
     "median": 25.69,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 4,
+    "imputed_count": 50,
+    "observed_pct_latest": 7.4,
+    "imputed_pct_latest": 92.6
   },
   "undernourishment": {
     "name": "Prevalence of Undernourishment (% of population)",
@@ -297,7 +413,11 @@
     "min": 2.5,
     "max": 56.5,
     "median": 18.55,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 49,
+    "imputed_count": 5,
+    "observed_pct_latest": 90.7,
+    "imputed_pct_latest": 9.3
   },
   "literacy_rate": {
     "name": "Literacy Rate (adult %)",
@@ -307,127 +427,179 @@
     "min": 26.83,
     "max": 92.92,
     "median": 70.96,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 7,
+    "imputed_count": 47,
+    "observed_pct_latest": 13.0,
+    "imputed_pct_latest": 87.0
   },
   "primary_enrollment": {
     "name": "School Enrollment, Primary (% gross)",
     "category": "Education",
     "unit": "%",
-    "avg": 107.01,
+    "avg": 107.02,
     "min": 64.65,
     "max": 162.12,
     "median": 106.26,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 27,
+    "imputed_count": 27,
+    "observed_pct_latest": 50.0,
+    "imputed_pct_latest": 50.0
   },
   "secondary_enrollment": {
     "name": "School Enrollment, Secondary (% gross)",
     "category": "Education",
     "unit": "%",
-    "avg": 55.57,
+    "avg": 55.64,
     "min": 19.87,
     "max": 122.12,
     "median": 50.62,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 14,
+    "imputed_count": 40,
+    "observed_pct_latest": 25.9,
+    "imputed_pct_latest": 74.1
   },
   "education_expenditure_gdp": {
     "name": "Government Expenditure on Education (% of GDP)",
     "category": "Education",
     "unit": "%",
-    "avg": 4.53,
+    "avg": 4.57,
     "min": 2.3,
     "max": 9.08,
-    "median": 4.29,
-    "countries": 54
+    "median": 4.32,
+    "countries": 54,
+    "observed_count": 12,
+    "imputed_count": 42,
+    "observed_pct_latest": 22.2,
+    "imputed_pct_latest": 77.8
   },
   "pupil_teacher_ratio": {
     "name": "Pupil-Teacher Ratio, Primary",
     "category": "Education",
     "unit": "ratio",
-    "avg": 37.72,
+    "avg": 37.42,
     "min": 17.03,
     "max": 71.21,
-    "median": 37.35,
-    "countries": 54
+    "median": 37.24,
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "education_expenditure_per_student": {
     "name": "Expenditure per Student, Primary (% of GDP per capita)",
     "category": "Education",
     "unit": "%",
-    "avg": 12.54,
+    "avg": 12.69,
     "min": 6.46,
     "max": 21.53,
-    "median": 11.57,
-    "countries": 54
+    "median": 11.63,
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "tertiary_enrollment": {
     "name": "School Enrollment, Tertiary (% gross)",
     "category": "Education",
     "unit": "%",
-    "avg": 14.69,
+    "avg": 14.72,
     "min": 0.93,
     "max": 54.43,
     "median": 12.2,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 17,
+    "imputed_count": 37,
+    "observed_pct_latest": 31.5,
+    "imputed_pct_latest": 68.5
   },
   "primary_completion": {
     "name": "Primary Completion Rate (%)",
     "category": "Education",
     "unit": "%",
-    "avg": 75.83,
+    "avg": 76.01,
     "min": 40.76,
     "max": 106.37,
-    "median": 76.02,
-    "countries": 54
+    "median": 77.38,
+    "countries": 54,
+    "observed_count": 22,
+    "imputed_count": 32,
+    "observed_pct_latest": 40.7,
+    "imputed_pct_latest": 59.3
   },
   "lower_secondary_completion": {
     "name": "Lower Secondary Completion Rate (%)",
     "category": "Education",
     "unit": "%",
-    "avg": 50.41,
+    "avg": 50.39,
     "min": 11.89,
     "max": 93.19,
     "median": 46.31,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 19,
+    "imputed_count": 35,
+    "observed_pct_latest": 35.2,
+    "imputed_pct_latest": 64.8
   },
   "youth_literacy_rate": {
     "name": "Youth Literacy Rate (% ages 15-24)",
     "category": "Education",
     "unit": "%",
-    "avg": 80.08,
-    "min": 44.11,
+    "avg": 80.33,
+    "min": 44.5,
     "max": 99.38,
     "median": 81.21,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 7,
+    "imputed_count": 47,
+    "observed_pct_latest": 13.0,
+    "imputed_pct_latest": 87.0
   },
   "primary_enrollment_net": {
     "name": "School Enrollment, Primary (% net)",
     "category": "Education",
     "unit": "%",
-    "avg": 86.24,
-    "min": 54.45,
+    "avg": 86.4,
+    "min": 54.41,
     "max": 97.59,
-    "median": 89.53,
-    "countries": 54
+    "median": 89.6,
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "gender_parity_index": {
     "name": "Gender Parity Index, Primary and Secondary Enrollment",
     "category": "Education",
     "unit": "index",
-    "avg": 0.95,
-    "min": 0.78,
+    "avg": 0.96,
+    "min": 0.8,
     "max": 1.06,
     "median": 0.99,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "preprimary_enrollment": {
     "name": "School Enrollment, Pre-Primary (% gross)",
     "category": "Education",
     "unit": "%",
-    "avg": 32.94,
-    "min": 3.78,
+    "avg": 32.81,
+    "min": 3.77,
     "max": 117.16,
-    "median": 24.17,
-    "countries": 54
+    "median": 24.18,
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "compulsory_education_years": {
     "name": "Compulsory Education, Duration (years)",
@@ -437,17 +609,25 @@
     "min": 5.0,
     "max": 12.0,
     "median": 9.0,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 50,
+    "imputed_count": 4,
+    "observed_pct_latest": 92.6,
+    "imputed_pct_latest": 7.4
   },
   "secondary_progression": {
     "name": "Progression to Secondary School (%)",
     "category": "Education",
     "unit": "%",
-    "avg": 83.32,
-    "min": 58.01,
+    "avg": 83.6,
+    "min": 58.49,
     "max": 98.86,
-    "median": 85.46,
-    "countries": 54
+    "median": 86.21,
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "internet_users": {
     "name": "Internet Users (% of population)",
@@ -457,7 +637,11 @@
     "min": 0.87,
     "max": 91.2,
     "median": 40.09,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 51,
+    "imputed_count": 3,
+    "observed_pct_latest": 94.4,
+    "imputed_pct_latest": 5.6
   },
   "electricity_access": {
     "name": "Access to Electricity (%)",
@@ -467,7 +651,11 @@
     "min": 5.4,
     "max": 100.0,
     "median": 60.85,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "basic_water_access": {
     "name": "Basic Drinking Water Services (% of population)",
@@ -477,7 +665,11 @@
     "min": 35.68,
     "max": 99.93,
     "median": 76.27,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 51,
+    "imputed_count": 3,
+    "observed_pct_latest": 94.4,
+    "imputed_pct_latest": 5.6
   },
   "basic_sanitation_access": {
     "name": "Basic Sanitation Services (% of population)",
@@ -487,17 +679,25 @@
     "min": 10.36,
     "max": 99.7,
     "median": 45.85,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 49,
+    "imputed_count": 5,
+    "observed_pct_latest": 90.7,
+    "imputed_pct_latest": 9.3
   },
   "fixed_telephone": {
     "name": "Fixed Telephone Subscriptions (per 100 people)",
     "category": "Infrastructure",
     "unit": "per 100",
     "avg": 3.07,
-    "min": null,
+    "min": 0.0,
     "max": 36.88,
     "median": 0.67,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 37,
+    "imputed_count": 17,
+    "observed_pct_latest": 68.5,
+    "imputed_pct_latest": 31.5
   },
   "paved_roads": {
     "name": "Paved Roads (% of total roads)",
@@ -507,7 +707,11 @@
     "min": 8.01,
     "max": 96.98,
     "median": 21.52,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "electricity_consumption": {
     "name": "Electric Power Consumption (kWh per capita)",
@@ -517,7 +721,11 @@
     "min": 12.71,
     "max": 5155.92,
     "median": 355.64,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 37,
+    "imputed_count": 17,
+    "observed_pct_latest": 68.5,
+    "imputed_pct_latest": 31.5
   },
   "mobile_subscriptions": {
     "name": "Mobile Cellular Subscriptions (per 100 people)",
@@ -527,17 +735,25 @@
     "min": 19.59,
     "max": 183.88,
     "median": 94.89,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 39,
+    "imputed_count": 15,
+    "observed_pct_latest": 72.2,
+    "imputed_pct_latest": 27.8
   },
   "broadband_subscriptions": {
     "name": "Fixed Broadband Subscriptions (per 100 people)",
     "category": "Infrastructure",
     "unit": "per 100",
     "avg": 3.56,
-    "min": null,
+    "min": 0.0,
     "max": 31.6,
     "median": 0.6,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 37,
+    "imputed_count": 17,
+    "observed_pct_latest": 68.5,
+    "imputed_pct_latest": 31.5
   },
   "electricity_access_rural": {
     "name": "Access to Electricity, Rural (%)",
@@ -547,7 +763,11 @@
     "min": 0.7,
     "max": 100.0,
     "median": 42.95,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 52,
+    "imputed_count": 2,
+    "observed_pct_latest": 96.3,
+    "imputed_pct_latest": 3.7
   },
   "electricity_access_urban": {
     "name": "Access to Electricity, Urban (%)",
@@ -557,7 +777,11 @@
     "min": 22.8,
     "max": 100.0,
     "median": 86.7,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "renewable_energy": {
     "name": "Renewable Energy Consumption (% of total final energy)",
@@ -567,7 +791,11 @@
     "min": 1.48,
     "max": 96.36,
     "median": 59.09,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "motor_vehicles": {
     "name": "Motor Vehicles (per 1,000 people)",
@@ -577,7 +805,11 @@
     "min": 4.58,
     "max": 188.03,
     "median": 21.75,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "air_passengers": {
     "name": "Air Transport, Passengers Carried",
@@ -587,7 +819,11 @@
     "min": 3224.85,
     "max": 13940718.77,
     "median": 687771.71,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 0,
+    "imputed_count": 54,
+    "observed_pct_latest": 0.0,
+    "imputed_pct_latest": 100.0
   },
   "safe_water_access": {
     "name": "Safely Managed Drinking Water Services (% of population)",
@@ -597,7 +833,403 @@
     "min": 5.76,
     "max": 79.98,
     "median": 32.06,
-    "countries": 54
+    "countries": 54,
+    "observed_count": 29,
+    "imputed_count": 25,
+    "observed_pct_latest": 53.7,
+    "imputed_pct_latest": 46.3
+  },
+  "imf_ngdp_rpch": {
+    "name": "Real GDP growth",
+    "category": "Economy",
+    "unit": "%",
+    "avg": 4.35,
+    "min": -1.67,
+    "max": 10.49,
+    "median": 4.44,
+    "countries": 54,
+    "observed_count": 2,
+    "imputed_count": 52,
+    "observed_pct_latest": 3.7,
+    "imputed_pct_latest": 96.3
+  },
+  "imf_ngdpd": {
+    "name": "Gross domestic product, current prices",
+    "category": "Economy",
+    "unit": "USD billions",
+    "avg": 67921240925.93,
+    "min": 1122644000.0,
+    "max": 489083482000.0,
+    "median": 24068144000.0,
+    "countries": 54,
+    "observed_count": 2,
+    "imputed_count": 52,
+    "observed_pct_latest": 3.7,
+    "imputed_pct_latest": 96.3
+  },
+  "imf_ngdpdpc": {
+    "name": "Gross domestic product per capita, current prices",
+    "category": "Economy",
+    "unit": "USD",
+    "avg": 3423.9,
+    "min": 510.37,
+    "max": 19157.38,
+    "median": 1870.21,
+    "countries": 54,
+    "observed_count": 2,
+    "imputed_count": 52,
+    "observed_pct_latest": 3.7,
+    "imputed_pct_latest": 96.3
+  },
+  "imf_pcpipch": {
+    "name": "Inflation, average consumer prices",
+    "category": "Economy",
+    "unit": "%",
+    "avg": 6.7,
+    "min": -1.89,
+    "max": 41.3,
+    "median": 4.51,
+    "countries": 54,
+    "observed_count": 2,
+    "imputed_count": 52,
+    "observed_pct_latest": 3.7,
+    "imputed_pct_latest": 96.3
+  },
+  "imf_lur": {
+    "name": "Unemployment rate",
+    "category": "Economy",
+    "unit": "%",
+    "avg": 17.45,
+    "min": 2.59,
+    "max": 59.55,
+    "median": 12.2,
+    "countries": 11,
+    "observed_count": 5,
+    "imputed_count": 6,
+    "observed_pct_latest": 45.5,
+    "imputed_pct_latest": 54.5
+  },
+  "imf_ggxwdg_ngdp": {
+    "name": "General government gross debt",
+    "category": "Economy",
+    "unit": "% GDP",
+    "avg": 67.91,
+    "min": 23.68,
+    "max": 334.41,
+    "median": 52.75,
+    "countries": 53,
+    "observed_count": 2,
+    "imputed_count": 51,
+    "observed_pct_latest": 3.8,
+    "imputed_pct_latest": 96.2
+  },
+  "imf_bca_ngdpd": {
+    "name": "Current account balance",
+    "category": "Economy",
+    "unit": "% GDP",
+    "avg": -4.13,
+    "min": -41.0,
+    "max": 12.99,
+    "median": -3.31,
+    "countries": 54,
+    "observed_count": 2,
+    "imputed_count": 52,
+    "observed_pct_latest": 3.7,
+    "imputed_pct_latest": 96.3
+  },
+  "who_whosis_000001": {
+    "name": "Life expectancy at birth",
+    "category": "Health",
+    "unit": "years",
+    "avg": 66.01,
+    "min": 52.7,
+    "max": 77.8,
+    "median": 65.3,
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "who_malaria_est_deaths": {
+    "name": "Estimated malaria deaths",
+    "category": "Health",
+    "unit": "deaths",
+    "avg": 11882.38,
+    "min": 0.0,
+    "max": 184933.0,
+    "median": 4312.5,
+    "countries": 50,
+    "observed_count": 50,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "who_hiv_0000000001": {
+    "name": "Estimated number of people living with HIV",
+    "category": "Health",
+    "unit": "people",
+    "avg": 510437.25,
+    "min": 500.0,
+    "max": 7600000.0,
+    "median": 96000.0,
+    "countries": 51,
+    "observed_count": 51,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "unicef_cme_mry0t4": {
+    "name": "Under-five mortality rate",
+    "category": "Health",
+    "unit": "deaths per 1,000 live births",
+    "avg": 52.88,
+    "min": 9.76,
+    "max": 115.65,
+    "median": 48.54,
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "unicef_cme_mry0": {
+    "name": "Infant mortality rate",
+    "category": "Health",
+    "unit": "deaths per 1,000 live births",
+    "avg": 37.83,
+    "min": 7.89,
+    "max": 71.87,
+    "median": 35.48,
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "unicef_ws_ppl_w-sm": {
+    "name": "Proportion of population using safely managed drinking water services",
+    "category": "Health",
+    "unit": "%",
+    "avg": 35.98,
+    "min": 6.22,
+    "max": 79.98,
+    "median": 30.61,
+    "countries": 30,
+    "observed_count": 30,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "ilostat_une_deap_sex_age_rt": {
+    "name": "Unemployment rate by sex and age",
+    "category": "Economy",
+    "unit": "%",
+    "avg": 9.28,
+    "min": 0.4,
+    "max": 37.17,
+    "median": 6.22,
+    "countries": 52,
+    "observed_count": 52,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "ilostat_emp_temp_sex_age_ste_nb": {
+    "name": "Informal employment rate",
+    "category": "Economy",
+    "unit": "%",
+    "avg": 81.86,
+    "min": 8.91,
+    "max": 98.47,
+    "median": 89.65,
+    "countries": 46,
+    "observed_count": 46,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "ilostat_eap_dwap_sex_age_rt": {
+    "name": "Labour force participation rate",
+    "category": "Economy",
+    "unit": "%",
+    "avg": 60.8,
+    "min": 31.47,
+    "max": 83.66,
+    "median": 61.97,
+    "countries": 53,
+    "observed_count": 53,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "ilostat_yth_neet_sex_rt": {
+    "name": "Youth not in education, employment or training (NEET)",
+    "category": "Economy",
+    "unit": "%",
+    "avg": 26.92,
+    "min": 11.17,
+    "max": 50.95,
+    "median": 24.9,
+    "countries": 51,
+    "observed_count": 51,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "faostat_fs": {
+    "name": "Prevalence of undernourishment (three-year average)",
+    "category": "Health",
+    "unit": "%",
+    "avg": 18.44,
+    "min": 2.6,
+    "max": 56.5,
+    "median": 17.85,
+    "countries": 50,
+    "observed_count": 50,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "itu_int_users": {
+    "name": "Internet users (% of population)",
+    "category": "Infrastructure",
+    "unit": "%",
+    "avg": 43.01,
+    "min": 6.7,
+    "max": 91.2,
+    "median": 40.1,
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "unesco_lr_ag15t24": {
+    "name": "Youth literacy rate (15-24 years)",
+    "category": "Education",
+    "unit": "%",
+    "avg": 81.32,
+    "min": 36.7,
+    "max": 99.17,
+    "median": 82.54,
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "unesco_ner_1": {
+    "name": "Net enrolment rate, primary education",
+    "category": "Education",
+    "unit": "%",
+    "avg": 82.55,
+    "min": 34.4,
+    "max": 99.79,
+    "median": 86.48,
+    "countries": 50,
+    "observed_count": 50,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "comtrade_total_export": {
+    "name": "Total Merchandise Exports",
+    "category": "Economy",
+    "unit": "USD",
+    "avg": 14977907322.2,
+    "min": 31419948.43,
+    "max": 115829015975.86,
+    "median": 4784715682.32,
+    "countries": 45,
+    "observed_count": 45,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "comtrade_total_import": {
+    "name": "Total Merchandise Imports",
+    "category": "Economy",
+    "unit": "USD",
+    "avg": 16187148036.74,
+    "min": 205746126.85,
+    "max": 112014966318.66,
+    "median": 6937144330.82,
+    "countries": 45,
+    "observed_count": 45,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "comtrade_trade_balance": {
+    "name": "Trade Balance",
+    "category": "Economy",
+    "unit": "USD",
+    "avg": -1209240714.54,
+    "min": -49612464257.26,
+    "max": 26518817551.73,
+    "median": -980937543.59,
+    "countries": 45,
+    "observed_count": 45,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "afdb_iati_activity_starts": {
+    "name": "AfDB-reported IATI activities started",
+    "category": "Infrastructure",
+    "unit": "activities",
+    "avg": 2.39,
+    "min": 1.0,
+    "max": 6.0,
+    "median": 2.0,
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "unicef_nt_snt_st_mod": {
+    "name": "Stunting prevalence, moderate and severe",
+    "category": "Health",
+    "unit": "%",
+    "avg": 26.38,
+    "min": 6.0,
+    "max": 52.8,
+    "median": 25.69,
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "who_ghed_che_gdp_sha2011": {
+    "name": "Current health expenditure",
+    "category": "Health",
+    "unit": "% GDP",
+    "avg": 5.51,
+    "min": 2.28,
+    "max": 13.01,
+    "median": 4.52,
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
+  },
+  "itu_bbd_sub": {
+    "name": "Fixed-broadband subscriptions",
+    "category": "Infrastructure",
+    "unit": "per 100 inhab",
+    "avg": 3.19,
+    "min": 0.0,
+    "max": 31.6,
+    "median": 0.69,
+    "countries": 54,
+    "observed_count": 54,
+    "imputed_count": 0,
+    "observed_pct_latest": 100.0,
+    "imputed_pct_latest": 0.0
   },
   "_africa_totals": {
     "total_gdp": 2908005020411.0,

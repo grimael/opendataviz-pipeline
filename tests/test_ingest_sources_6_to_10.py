@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 from ingest.config import (
     AFDB_INDICATORS_BY_CODE,
     COMTRADE_INDICATORS_BY_CODE,
@@ -14,7 +12,7 @@ from ingest.config import (
 from ingest.sources.afdb import parse_afdb_data, resolve_indicator_codes as resolve_afdb
 from ingest.sources.comtrade import parse_comtrade_data, resolve_indicator_codes as resolve_comtrade
 from ingest.sources.itu import parse_itu_data, resolve_indicator_codes as resolve_itu
-from ingest.sources.unesco import parse_unesco_sdmx, resolve_indicator_codes as resolve_unesco
+from ingest.sources.unesco import resolve_indicator_codes as resolve_unesco
 from ingest.sources.who import parse_who_data, resolve_indicator_codes as resolve_who
 
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from datetime import UTC, datetime
 from typing import Any
 
 import dlt
@@ -12,7 +11,6 @@ import httpx
 
 from ingest.config import (
     FAOSTAT,
-    FAOSTAT_DATA,
     FAOSTAT_INDICATORS_BY_CODE,
 )
 from pipeline.config import AFRICAN_COUNTRIES

@@ -11,7 +11,6 @@ import httpx
 
 from ingest.config import (
     AFDB,
-    AFDB_DATA,
     AFDB_INDICATORS_BY_CODE,
 )
 from pipeline.config import AFRICAN_COUNTRIES

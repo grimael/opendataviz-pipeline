@@ -9,25 +9,23 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
 
 ---
 
-## Aperçu
+## Aperçu de la Plateforme
 
-| Vue d'ensemble | Page pôle (Économie) |
+| Vue d'ensemble (Globe 3D & Cartographie) | API REST & Banque de Données (Passerelle 3D) |
 |---|---|
-| ![Accueil OpenDataViz avec les compteurs du catalogue](docs/screenshots/overview.png) | ![Analyse pays avec les filtres de l’indicateur et de la période](docs/screenshots/pole-economy.png) |
+| ![Accueil OpenDataViz avec globe 3D interactif et cartographie continentale](docs/screenshots/overview.png) | ![Centre Unifié API REST et Banque de Données multi-formats](docs/screenshots/data.png) |
 
-| Onglet Données | Statistiques Avancées |
+| Studio d'Analyse (Tenseur Multidimensionnel 3D) | Gouvernance & Méthodologie (Pipeline 3D) |
 |---|---|
-| ![Catalogue de données avec aperçu et export](docs/screenshots/data.png) | ![Atelier de statistiques avancées : distribution, corrélation, comparaison](docs/screenshots/statistiques.png) |
+| ![Atelier d'exploration multidimensionnelle avec matrice 3D](docs/screenshots/statistiques.png) | ![Architecture de données et pipeline de confiance de bout en bout](docs/screenshots/api-docs.png) |
 
-**Assistant IA en action** — chaque réponse est ancrée dans une requête réelle, jamais inventée :
+**Copilote IA Conversationnel Plein Écran** — Ancré sur l'entrepôt DuckDB avec Orbe holographique 3D réactif :
 
-![Copilote et ses exemples de questions](docs/screenshots/assistant.png)
+![Copilote IA OpenDataViz avec interface plein écran et orbe 3D](docs/screenshots/assistant.png)
 
-**API REST avec documentation interactive (Swagger)** — tous les endpoints testables directement depuis le navigateur :
-
-![Documentation Swagger de l'API OpenDataViz listant tous les endpoints](docs/screenshots/api-docs.png)
-
-<img src="docs/screenshots/mobile-navigation.png" alt="Menu de navigation ouvert sur un écran mobile" width="320">
+| Navigation Mobile Responsive | Fiche & Analyse par Pôle |
+|---|---|
+| <img src="docs/screenshots/mobile-navigation.png" alt="Navigation mobile fluide et responsive avec stickers 3D" width="340"> | ![Analyse détaillée par pôle thématique](docs/screenshots/pole-economy.png) |
 
 ---
 

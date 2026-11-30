@@ -220,3 +220,14 @@ button, a.inline-flex, select {
 button:active, a.inline-flex:active {
   transform: scale(0.97) translateY(1px);
 }
+
+/* Mobile Ergonomics & Clean Density */
+@media (max-width: 640px) {
+  .bento-card-3d, .kpi-tile {
+    padding: 0.875rem !important;
+    border-radius: 0.875rem !important;
+  }
+  h2, h3 {
+    letter-spacing: -0.01em;
+  }
+}

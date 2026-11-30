@@ -9,6 +9,7 @@ import { API_BASE_URL } from "./config";
 import type { DashboardData } from "./types";
 import { POLE_META } from "./types";
 import { configuredSources, indicatorSource } from "./catalogue";
+import { mountCountry3DMap } from "./countryFlag3d";
 
 declare global {
   interface Window {
@@ -156,11 +157,28 @@ const CHART_INDICATORS = [
 const HEADLINE_INDICATORS = [
   "gdp",
   "gdp_growth",
+  "gdp_per_capita_ppp",
+  "population",
   "life_expectancy",
-  "literacy_rate",
+  "electricity_access",
   "internet_users",
-  "government_debt",
+  "basic_water_access",
 ];
+
+const LOWER_IS_BETTER = new Set([
+  "inflation",
+  "unemployment",
+  "infant_mortality",
+  "under5_mortality",
+  "maternal_mortality",
+  "tuberculosis_incidence",
+  "hiv_prevalence",
+  "undernourishment",
+  "government_debt",
+  "child_stunting",
+  "external_debt",
+  "pupil_teacher_ratio",
+]);
 
 const ACCENT_CLASSES: Record<string, string> = {
   economy: "bg-economy-soft text-economy",
@@ -261,39 +279,45 @@ function computeScores() {
 }
 
 function renderScores() {
-  const container = document.getElementById("country-scores");
-  if (!container) return;
+  const containerEco = document.getElementById("country-scores-eco");
+  const containerSoc = document.getElementById("country-scores-soc");
 
   const cards = API
     ? API.scores.map((score) => ({
+        key: score.key,
         label: score.label,
         accent: KEY_ACCENT[score.key] || "economy",
         score: score.score,
         coverage: score.coverage,
       }))
     : computeScores().map(({ definition, score, coverage }) => ({
+        key: definition.key,
         label: definition.label,
         accent: definition.accent,
         score,
         coverage,
       }));
 
-  container.innerHTML = cards
-    .map(({ label, accent, score, coverage }) => {
-      const accentText = ACCENT_TEXT[accent] || "text-muted";
-      const value = score === null ? "—" : `${Math.round(score)}`;
-      const band = score === null ? "N/A" : scoreBand(score);
-      const partial = coverage < 0.5 ? " · partiel" : "";
-      return `<div class="min-w-0 rounded-xl border border-border/70 bg-canvas/40 p-3">
-        <div class="text-[9px] font-bold uppercase tracking-[0.12em] ${accentText} truncate">${label}</div>
-        <div class="flex items-baseline gap-1 mt-2">
-          <span class="font-display text-[26px] font-extrabold num leading-none">${value}</span>
-          <span class="text-[9px] text-muted">/100</span>
-        </div>
-        <div class="mt-1.5 text-[9.5px] text-muted truncate">Note ${band} · ${Math.round(coverage * 100)} % obs.${partial}</div>
-      </div>`;
-    })
-    .join("");
+  const renderCardHtml = (c: typeof cards[0]) => {
+    const accentText = ACCENT_TEXT[c.accent] || "text-muted";
+    const value = c.score === null ? "—" : `${Math.round(c.score)}`;
+    const band = c.score === null ? "N/A" : scoreBand(c.score);
+    const partial = c.coverage < 0.5 ? " · partiel" : "";
+    return `<div class="min-w-0 rounded-xl border border-border/70 bg-canvas/40 p-2.5">
+      <div class="text-[8.5px] font-bold uppercase tracking-[0.1em] ${accentText} truncate">${c.label}</div>
+      <div class="flex items-baseline gap-1 mt-1">
+        <span class="font-display text-[20px] font-extrabold num leading-none">${value}</span>
+        <span class="text-[8px] text-muted">/100</span>
+      </div>
+      <div class="mt-1 text-[8.5px] text-muted truncate">Note ${band} · ${Math.round(c.coverage * 100)} % obs.${partial}</div>
+    </div>`;
+  };
+
+  const ecoCards = cards.filter((c) => c.key === "economic" || c.key === "infrastructure");
+  const socCards = cards.filter((c) => c.key === "social" || c.key === "education");
+
+  if (containerEco) containerEco.innerHTML = ecoCards.map(renderCardHtml).join("");
+  if (containerSoc) containerSoc.innerHTML = socCards.map(renderCardHtml).join("");
 
   if (API) {
     setText(
@@ -316,29 +340,67 @@ function renderScores() {
 }
 
 function renderRadar() {
-  const canvas = document.getElementById("chart-country-radar") as HTMLCanvasElement | null;
-  if (!canvas) return;
-  const scores = API
-    ? API.scores.map((s) => ({ label: s.label, score: s.score }))
-    : computeScores().map((s) => ({ label: s.definition.label, score: s.score }));
-  const ctx = canvas.getContext("2d")!;
-  new Chart(ctx, {
-    type: "radar",
-    data: {
-      labels: scores.map((s) => s.label),
-      datasets: [{
-        label: "Score /100",
-        data: scores.map((s) => Math.round(s.score ?? 0)),
-        borderColor: COLORS[0],
-        backgroundColor: COLORS[0] + "22",
-        pointBackgroundColor: COLORS[0],
-        pointBorderColor: "#04121a",
-        borderWidth: 1.5,
-        pointRadius: 2.5,
-      }],
-    },
-    options: { ...radarOpts(), layout: { padding: { top: 4, bottom: 4, left: 18, right: 18 } } },
-  });
+  const canvasEco = document.getElementById("chart-country-radar-eco") as HTMLCanvasElement | null;
+  const canvasSoc = document.getElementById("chart-country-radar-soc") as HTMLCanvasElement | null;
+
+  const allScores = API
+    ? API.scores.map((s) => ({ key: s.key, label: s.label, score: s.score }))
+    : computeScores().map((s) => ({ key: s.definition.key, label: s.definition.label, score: s.score }));
+
+  const ecoScores = allScores.filter((s) => s.key === "economic" || s.key === "infrastructure");
+  const socScores = allScores.filter((s) => s.key === "social" || s.key === "education");
+
+  if (canvasEco) {
+    const ctx = canvasEco.getContext("2d")!;
+    new Chart(ctx, {
+      type: "radar",
+      data: {
+        labels: ecoScores.map((s) => s.label),
+        datasets: [{
+          label: "Macro & Infrastructure",
+          data: ecoScores.map((s) => Math.round(s.score ?? 0)),
+          borderColor: "#10b981",
+          backgroundColor: "#10b98122",
+          pointBackgroundColor: "#10b981",
+          pointBorderColor: "#04121a",
+          borderWidth: 2,
+          pointRadius: 3,
+        }],
+      },
+      options: {
+        ...radarOpts(),
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 6, bottom: 6, left: 14, right: 14 } }
+      },
+    });
+  }
+
+  if (canvasSoc) {
+    const ctx = canvasSoc.getContext("2d")!;
+    new Chart(ctx, {
+      type: "radar",
+      data: {
+        labels: socScores.map((s) => s.label),
+        datasets: [{
+          label: "Humain & Santé",
+          data: socScores.map((s) => Math.round(s.score ?? 0)),
+          borderColor: "#ec4899",
+          backgroundColor: "#ec489922",
+          pointBackgroundColor: "#ec4899",
+          pointBorderColor: "#04121a",
+          borderWidth: 2,
+          pointRadius: 3,
+        }],
+      },
+      options: {
+        ...radarOpts(),
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 6, bottom: 6, left: 14, right: 14 } }
+      },
+    });
+  }
 }
 
 function renderSummary() {
@@ -415,15 +477,18 @@ function regionalRankFor(short: string) {
   const profile = profileOf(ISO3);
   const own = latest(ISO3, short);
   const region = profile.region;
+  const isLowerBetter = LOWER_IS_BETTER.has(short);
+
   const peers = Object.entries(DATA.profiles)
     .filter(([, p]) => p.region === region)
     .map(([iso3]) => ({ iso3, value: latest(iso3, short) }))
     .filter((p): p is { iso3: string; value: number } => p.value !== null)
-    .sort((a, b) => b.value - a.value);
+    .sort((a, b) => isLowerBetter ? a.value - b.value : b.value - a.value);
+
   const all = Object.entries(DATA.profiles)
     .map(([iso3]) => ({ iso3, value: latest(iso3, short) }))
     .filter((p): p is { iso3: string; value: number } => p.value !== null)
-    .sort((a, b) => b.value - a.value);
+    .sort((a, b) => isLowerBetter ? a.value - b.value : b.value - a.value);
 
   const regionIndex = peers.findIndex((p) => p.iso3 === ISO3);
   const allIndex = all.findIndex((p) => p.iso3 === ISO3);
@@ -693,9 +758,7 @@ function renderKpis() {
 }
 
 async function renderCountryMap() {
-  const container = document.getElementById("country-map");
-  if (!container) return;
-
+  const container3d = document.getElementById("country-map-3d");
   const profile = DATA.profiles[ISO3];
   if (!profile) return;
 
@@ -704,84 +767,9 @@ async function renderCountryMap() {
     coordsEl.textContent = `${profile.lat.toFixed(2)}°, ${profile.lng.toFixed(2)}°`;
   }
 
-  // Load geojson data for the continent
-  let geo: any = null;
-  try {
-    const res = await fetch("/data/africa.geojson");
-    if (res.ok) geo = await res.json();
-  } catch (e) {
-    console.warn("Unable to fetch africa.geojson", e);
+  if (container3d) {
+    mountCountry3DMap(container3d, ISO3, profile.iso2 || "", profile);
   }
-
-  // Exact same interactive map behavior as Overview map (clean, no external tiles, isolated country)
-  const map = L.map(container, {
-    scrollWheelZoom: false,
-    zoomControl: false,
-    dragging: false,
-    touchZoom: false,
-    doubleClickZoom: false,
-    boxZoom: false,
-    keyboard: false,
-    zoomSnap: 0,
-    zoomAnimation: false,
-    trackResize: false,
-  });
-
-  map.attributionControl.setPrefix(false).addAttribution("Natural Earth · " + profile.name);
-
-  let targetFeature: any = null;
-
-  if (geo && Array.isArray(geo.features)) {
-    targetFeature = geo.features.find(
-      (f: any) => f.properties?.["ISO3166-1-Alpha-3"] === ISO3
-    );
-
-    // Display ONLY the selected country, exactly without any neighbors around
-    if (targetFeature) {
-      const countryLayer = L.geoJSON(targetFeature, {
-        style: {
-          className: "africa-country",
-          fillColor: "#0284c7",
-          fillOpacity: 0.9,
-          color: "#0369a1",
-          weight: 2,
-        },
-      }).addTo(map);
-
-      countryLayer.bindTooltip(
-        `<strong>${profile.name}</strong><br/>Capitale : ${profile.capital_city || "—"}<br/>Région : ${profile.region || "—"}`,
-        { sticky: true }
-      );
-
-      const bounds = countryLayer.getBounds();
-      if (bounds.isValid()) {
-        const fit = () => map.invalidateSize({ pan: false }).fitBounds(bounds, { animate: false, padding: [24, 24] });
-        new ResizeObserver(fit).observe(map.getContainer());
-        fit();
-      }
-    }
-  }
-
-  // If no polygon feature was found (e.g. small island states)
-  if (!targetFeature && profile.lat != null && profile.lng != null) {
-    const marker = L.circleMarker([profile.lat, profile.lng], {
-      radius: 14,
-      fillColor: "#0284c7",
-      color: "#0369a1",
-      weight: 3,
-      fillOpacity: 0.9,
-    }).addTo(map);
-
-    marker.bindTooltip(
-      `<strong>${profile.name}</strong><br/>Capitale : ${profile.capital_city || "—"}<br/>Région : ${profile.region || "—"}`,
-      { sticky: true }
-    );
-    map.setView([profile.lat, profile.lng], 7);
-  }
-
-  setTimeout(() => {
-    map.invalidateSize();
-  }, 100);
 }
 
 async function main() {

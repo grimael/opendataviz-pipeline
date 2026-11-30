@@ -670,6 +670,206 @@ function exportCatalogue(): void {
 }
 
 /* ------------------------------------------------------------------ *
+ * Modal de Prévisualisation des données d'un indicateur en tableau
+ * ------------------------------------------------------------------ */
+
+let activePreviewIndicator: CatalogueEntry | null = null;
+let currentPreviewRows: {
+  country: string;
+  iso3: string;
+  region: string;
+  value: number | null;
+  year: number | null;
+  isImputed: boolean;
+  delta: number | null;
+}[] = [];
+
+function bindPreviewModal(): void {
+  const modal = document.getElementById("data-preview-modal");
+  const closeBtn = document.getElementById("modal-close-btn");
+  const bottomCloseBtn = document.getElementById("modal-bottom-close");
+  const filterInput = document.getElementById("modal-filter-country") as HTMLInputElement | null;
+  const exportBtn = document.getElementById("modal-export-btn");
+
+  const closeModal = () => {
+    modal?.classList.add("hidden");
+  };
+
+  closeBtn?.addEventListener("click", closeModal);
+  bottomCloseBtn?.addEventListener("click", closeModal);
+  modal?.addEventListener("click", (e) => {
+    if (e.target === modal) closeModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal && !modal.classList.contains("hidden")) {
+      closeModal();
+    }
+  });
+
+  filterInput?.addEventListener("input", () => {
+    renderPreviewTable(filterInput.value.trim().toLowerCase());
+  });
+
+  exportBtn?.addEventListener("click", exportPreviewCSV);
+
+  // Delegate click on preview buttons in the grid
+  document.getElementById("catalogue-grid")?.addEventListener("click", (e) => {
+    const target = e.target as HTMLElement;
+    const btn = target.closest("[data-preview-indicator]") as HTMLElement | null;
+    if (btn) {
+      e.stopPropagation();
+      e.preventDefault();
+      const shortName = btn.dataset.previewIndicator;
+      const entry = CATALOGUE.find((c) => c.short_name === shortName);
+      if (entry) openPreviewModal(entry);
+    }
+  });
+}
+
+async function openPreviewModal(entry: CatalogueEntry): Promise<void> {
+  activePreviewIndicator = entry;
+  const modal = document.getElementById("data-preview-modal");
+  if (!modal) return;
+
+  modal.classList.remove("hidden");
+
+  setText("modal-indicator-title", `${entry.name} (${entry.unit || "Valeurs brutes"})`);
+  setText("modal-indicator-code", entry.code);
+  setText("modal-indicator-pole", entry.poleLabel);
+  const poleEl = document.getElementById("modal-indicator-pole");
+  if (poleEl) {
+    poleEl.className = `px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${POLE_BADGE[entry.pole] || "bg-blue-100 text-blue-700"}`;
+  }
+
+  const tbody = document.getElementById("modal-table-body");
+  if (tbody) {
+    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-muted">Chargement des 54 pays africains...</td></tr>`;
+  }
+
+  const data = await ensureData();
+  const rows: typeof currentPreviewRows = [];
+
+  for (const [iso3, profile] of Object.entries(data.profiles)) {
+    const trends = profile.trends?.[entry.short_name] || [];
+    const validPoints = trends.filter((p) => p.value != null);
+    const lastPoint = validPoints[validPoints.length - 1];
+    const prevPoint = validPoints.length > 1 ? validPoints[validPoints.length - 2] : null;
+
+    let delta: number | null = null;
+    if (lastPoint && prevPoint && prevPoint.value !== 0) {
+      delta = ((lastPoint.value - prevPoint.value) / Math.abs(prevPoint.value)) * 100;
+    }
+
+    rows.push({
+      country: profile.name,
+      iso3,
+      region: profile.region || "Afrique",
+      value: lastPoint ? lastPoint.value : null,
+      year: lastPoint ? lastPoint.year : null,
+      isImputed: lastPoint ? Boolean(lastPoint.is_imputed) : false,
+      delta,
+    });
+  }
+
+  // Sort by country name
+  rows.sort((a, b) => a.country.localeCompare(b.country));
+  currentPreviewRows = rows;
+
+  const filterInput = document.getElementById("modal-filter-country") as HTMLInputElement | null;
+  if (filterInput) filterInput.value = "";
+
+  renderPreviewTable();
+}
+
+function renderPreviewTable(filter = ""): void {
+  const tbody = document.getElementById("modal-table-body");
+  if (!tbody || !activePreviewIndicator) return;
+
+  const filtered = currentPreviewRows.filter((r) => {
+    if (!filter) return true;
+    return (
+      r.country.toLowerCase().includes(filter) ||
+      r.iso3.toLowerCase().includes(filter) ||
+      r.region.toLowerCase().includes(filter)
+    );
+  });
+
+  const validValues = filtered.filter((r) => r.value !== null).map((r) => r.value as number);
+  const avg = validValues.length ? validValues.reduce((a, b) => a + b, 0) / validValues.length : null;
+
+  setText(
+    "modal-stats-summary",
+    `${validValues.length} pays avec données · Moyenne : ${avg !== null ? formatValue(avg, activePreviewIndicator.short_name) : "—"}`
+  );
+
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-muted">Aucun pays ne correspond au filtre.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered
+    .map((row) => {
+      const valStr = row.value != null ? formatValue(row.value, activePreviewIndicator!.short_name) : '<span class="text-muted">—</span>';
+      const yearStr = row.year ? String(row.year) : '<span class="text-muted">—</span>';
+      const statusBadge = row.value == null
+        ? '<span class="text-muted">N/A</span>'
+        : row.isImputed
+        ? '<span class="inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20">Imputée (ML)</span>'
+        : '<span class="inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">Observée</span>';
+
+      let deltaStr = '<span class="text-muted">—</span>';
+      if (row.delta != null) {
+        const isPos = row.delta > 0;
+        const color = isPos ? "text-emerald-600" : "text-rose-600";
+        deltaStr = `<span class="${color} font-mono font-bold">${isPos ? "+" : ""}${row.delta.toFixed(1)} %</span>`;
+      }
+
+      return `<tr class="hover:bg-surface-2/40 transition-colors">
+        <td class="py-2.5 px-4">
+          <div class="font-bold text-slate-800">${row.country}</div>
+          <div class="font-mono text-[10px] text-muted">${row.iso3}</div>
+        </td>
+        <td class="py-2.5 px-3 text-muted">${row.region}</td>
+        <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${valStr}</td>
+        <td class="py-2.5 px-3 text-right font-mono text-muted">${yearStr}</td>
+        <td class="py-2.5 px-3 text-right">${statusBadge}</td>
+        <td class="py-2.5 px-4 text-right">${deltaStr}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+function exportPreviewCSV(): void {
+  if (!activePreviewIndicator || !currentPreviewRows.length) return;
+  const headers = ["Pays", "ISO3", "Region", "Indicateur", "Valeur", "Annee", "Statut"];
+  const lines = [
+    headers.join(","),
+    ...currentPreviewRows.map((r) =>
+      [
+        `"${r.country}"`,
+        r.iso3,
+        `"${r.region}"`,
+        `"${activePreviewIndicator!.name}"`,
+        r.value != null ? r.value : "",
+        r.year || "",
+        r.isImputed ? "Imputée" : r.value != null ? "Observée" : "N/A",
+      ].join(",")
+    ),
+  ];
+
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `preview-${activePreviewIndicator.short_name}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+/* ------------------------------------------------------------------ *
  * Helpers
  * ------------------------------------------------------------------ */
 
@@ -677,5 +877,8 @@ function setText(id: string, text: string): void {
   const element = document.getElementById(id);
   if (element) element.textContent = text;
 }
+
+// Initialise catalogue preview modal
+bindPreviewModal();
 
 main();

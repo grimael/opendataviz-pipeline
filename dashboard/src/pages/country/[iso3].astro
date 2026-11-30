@@ -47,32 +47,77 @@ const { profile } = Astro.props as { profile: CountryProfile };
     <KpiTile id="country-kpi-debt" label="Dette publique" icon="ic-grid" accent="economy" />
   </section>
 
-  <section class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4">
-    <BentoCard title="Scores du digital twin" subtitle="Percentiles continentaux, pondérés par la couverture observée">
-      <div id="country-scores" class="grid grid-cols-2 gap-3"></div>
-      <div class="h-52 mt-1"><canvas id="chart-country-radar"></canvas></div>
-      <p id="country-coverage" class="text-[11px] text-muted mt-3"></p>
-    </BentoCard>
-    <div class="lg:col-span-2 self-start rounded-2xl border border-border bg-surface overflow-hidden">
-      <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 border-b border-border/70">
+  <section class="grid min-w-0 grid-cols-1 lg:grid-cols-12 gap-4">
+    <!-- Card 1 : Radar Économie & Infrastructures -->
+    <div class="lg:col-span-3 rounded-2xl border border-border bg-surface p-4 sm:p-5 flex flex-col justify-between shadow-2xs hover:border-cyan/40 transition-all">
+      <div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <h3 class="font-display text-xs sm:text-sm font-bold text-ink">Twin · Macro & Éco</h3>
+          </div>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-surface-2 text-muted">Pilier 1</span>
+        </div>
+        <p class="text-[11px] text-muted mt-1 leading-snug">Performance économique, investissements & réseaux d'infrastructure.</p>
+        <div id="country-scores-eco" class="grid grid-cols-2 gap-2 mt-3"></div>
+      </div>
+      <div class="h-44 sm:h-48 mt-2 relative">
+        <canvas id="chart-country-radar-eco"></canvas>
+      </div>
+    </div>
+
+    <!-- Carte 3D Interactive du Pays avec Drapeau -->
+    <div class="lg:col-span-6 self-stretch rounded-2xl border border-border bg-surface overflow-hidden flex flex-col shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-border/70 bg-surface/50 backdrop-blur-sm">
         <div>
           <div class="flex items-center gap-2">
-            <span class="w-1.5 h-1.5 rounded-full bg-cyan"></span>
-            <h3 class="font-display text-[13.5px] font-semibold">{profile.name} — Cartographie</h3>
+            <span class="w-2 h-2 rounded-full bg-cyan animate-pulse"></span>
+            <h3 class="font-display text-sm font-bold text-ink">{profile.name} — Hologramme 3D National</h3>
           </div>
-          <p class="text-[11px] text-muted mt-0.5">Emprise nationale & limites territoriales</p>
+          <p class="text-[11px] text-muted mt-0.5">Topologie tridimensionnelle & drapeau officiel texturé</p>
         </div>
         <div class="flex items-center gap-2">
-          <span id="country-map-badge" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] font-mono text-muted">
-            {profile.iso3}
+          <span id="country-map-badge" class="inline-flex items-center gap-1.5 rounded-lg border border-cyan/30 bg-cyan/10 px-2.5 py-1 text-[11px] font-mono font-bold text-cyan">
+            {profile.iso3} · {profile.iso2 || ""}
           </span>
           <span id="country-map-coords" class="hidden sm:inline-flex text-[11px] font-mono text-muted"></span>
         </div>
       </div>
-      <div class="relative">
-        <div id="country-map" class="w-full h-[340px] sm:h-[420px] bg-surface-2"></div>
+      <div class="relative flex-1 min-h-[340px] sm:min-h-[420px] bg-gradient-to-b from-surface-2/40 to-surface-2/80 flex items-center justify-center">
+        <!-- Conteneur 3D Three.js -->
+        <div id="country-map-3d" class="w-full h-full absolute inset-0 cursor-grab active:cursor-grabbing"></div>
+        
+        <!-- Badge interactif 3D -->
+        <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none px-3 py-1.5 rounded-xl bg-surface/85 backdrop-blur-md border border-border/80 text-[11px] text-muted shadow-sm">
+          <span class="font-semibold text-ink flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Modèle 3D immersif interactif
+          </span>
+          <span class="font-mono text-[10px] text-cyan">Tilt & Gyroscope 3D</span>
+        </div>
       </div>
     </div>
+
+    <!-- Card 2 : Radar Santé & Capital Humain -->
+    <div class="lg:col-span-3 rounded-2xl border border-border bg-surface p-4 sm:p-5 flex flex-col justify-between shadow-2xs hover:border-pink-500/40 transition-all">
+      <div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-pink-500"></span>
+            <h3 class="font-display text-xs sm:text-sm font-bold text-ink">Twin · Social & Humain</h3>
+          </div>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-surface-2 text-muted">Pilier 2</span>
+        </div>
+        <p class="text-[11px] text-muted mt-1 leading-snug">Espérance de vie, capital éducatif, résilience sanitaire & démographie.</p>
+        <div id="country-scores-soc" class="grid grid-cols-2 gap-2 mt-3"></div>
+      </div>
+      <div class="h-44 sm:h-48 mt-2 relative">
+        <canvas id="chart-country-radar-soc"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <section class="mt-1">
+    <p id="country-coverage" class="text-xs text-muted text-center"></p>
   </section>
 
   <section id="analyse-pays" class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4 scroll-mt-24">

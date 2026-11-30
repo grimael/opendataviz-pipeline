@@ -190,3 +190,33 @@
 .leaflet-control-attribution a {
   color: #2563eb !important;
 }
+
+/* 3D Global & Interactive Experience */
+@layer utilities {
+  .perspective-1000 {
+    perspective: 1000px;
+  }
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+}
+
+/* Card 3D Depth & Elevation on Hover (Only for discrete BentoCards) */
+.bento-card-3d, .kpi-tile {
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  transition: transform 300ms cubic-bezier(0.2, 0, 0, 1), box-shadow 300ms cubic-bezier(0.2, 0, 0, 1), border-color 200ms ease;
+}
+
+.bento-card-3d:hover, .kpi-tile:hover {
+  box-shadow: 0 16px 32px -8px rgba(15, 23, 42, 0.12), 0 8px 16px -6px rgba(15, 23, 42, 0.08);
+}
+
+/* Buttons and interactive micro-clicks */
+button, a.inline-flex, select {
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+button:active, a.inline-flex:active {
+  transform: scale(0.97) translateY(1px);
+}

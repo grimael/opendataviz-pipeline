@@ -76,6 +76,8 @@ let scope: ExportScope = "all";
 let chart: Chart | null = null;
 let chartRequest = 0;
 let dataPromise: Promise<DashboardData> | null = null;
+let isCatalogueExpanded = false;
+const INITIAL_LIMIT = 10;
 
 /* ------------------------------------------------------------------ *
  * Boot
@@ -86,6 +88,7 @@ function main(): void {
   bindSearchAndFilters();
   bindSelectionToolbar();
   bindCatalogueSelection();
+  bindExpandCatalogue();
   bindScopeTabs();
   bindBundleExport();
   bindCatalogueExport();
@@ -97,6 +100,29 @@ function main(): void {
   renderSelection();
 
   document.getElementById("indicator-detail")?.setAttribute("aria-busy", "false");
+}
+
+function bindExpandCatalogue(): void {
+  const btn = document.getElementById("btn-expand-catalogue");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    isCatalogueExpanded = !isCatalogueExpanded;
+    updateExpandButton();
+    applyFilters();
+  });
+}
+
+function updateExpandButton(): void {
+  const label = document.getElementById("expand-label");
+  const icon = document.getElementById("expand-icon");
+  if (label) {
+    label.textContent = isCatalogueExpanded
+      ? "Réduire l'affichage (10 indicateurs)"
+      : `Explorer tous les indicateurs (${CATALOGUE.length})`;
+  }
+  if (icon) {
+    icon.style.transform = isCatalogueExpanded ? "rotate(180deg)" : "rotate(0deg)";
+  }
 }
 
 function collectCards(): void {
@@ -142,24 +168,42 @@ function applyFilters(): void {
   const source = new URLSearchParams(window.location.search).get("source");
   document.getElementById("clear-source-filter")?.classList.toggle("hidden", !source);
 
-  let visible = 0;
+  const hasActiveFilter = Boolean(query || pole !== "all" || source);
+  const shouldShowAll = isCatalogueExpanded || hasActiveFilter;
+
+  let matchingCount = 0;
+  let shownCount = 0;
+
   cardByShortName.forEach((card) => {
     const matchesPole = pole === "all" || card.dataset.pole === pole;
     const matchesQuery = !query || (card.dataset.search ?? "").includes(query);
-    const show = matchesPole && matchesQuery && (!source || card.dataset.source === source);
-    card.style.display = show ? "" : "none";
-    if (show) visible += 1;
+    const matchesSource = !source || card.dataset.source === source;
+    const matches = matchesPole && matchesQuery && matchesSource;
+
+    if (matches) {
+      matchingCount += 1;
+      const shouldDisplay = shouldShowAll || matchingCount <= INITIAL_LIMIT;
+      card.style.display = shouldDisplay ? "" : "none";
+      if (shouldDisplay) shownCount += 1;
+    } else {
+      card.style.display = "none";
+    }
   });
 
-  setText("catalogue-count", formatCount(visible));
-  setText("catalogue-visible", formatCount(visible));
+  setText("catalogue-count", formatCount(matchingCount));
+  setText("catalogue-visible", formatCount(shownCount));
 
-  document.getElementById("catalogue-empty")?.classList.toggle("hidden", visible !== 0);
+  document.getElementById("catalogue-empty")?.classList.toggle("hidden", matchingCount !== 0);
+
+  const expandContainer = document.getElementById("expand-catalogue-container");
+  if (expandContainer) {
+    expandContainer.classList.toggle("hidden", matchingCount <= INITIAL_LIMIT && !hasActiveFilter);
+  }
 
   const selectAll = document.getElementById("select-all") as HTMLButtonElement | null;
-  if (selectAll) selectAll.disabled = visible === 0;
+  if (selectAll) selectAll.disabled = matchingCount === 0;
   const emptySelectAll = document.getElementById("empty-select-all") as HTMLButtonElement | null;
-  if (emptySelectAll) emptySelectAll.disabled = visible === 0;
+  if (emptySelectAll) emptySelectAll.disabled = matchingCount === 0;
 }
 
 /* ------------------------------------------------------------------ *

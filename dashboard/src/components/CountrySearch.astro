@@ -51,7 +51,9 @@ const countries = Object.entries(profiles)
         input.reportValidity();
         return;
       }
-      window.location.href = `/country/${match[1].toUpperCase()}/`;
+      const iso3 = match[1].toUpperCase();
+      if (window.__openCountry) window.__openCountry(iso3);
+      else window.location.href = `/country/${iso3}/`;
     });
     input.addEventListener("input", () => input.setCustomValidity(""));
   }

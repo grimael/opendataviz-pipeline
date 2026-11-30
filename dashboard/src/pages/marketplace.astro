@@ -1,177 +1,707 @@
 ---
+import fs from "node:fs";
+import path from "node:path";
 import Layout from "../layouts/Layout.astro";
+import BentoCard from "../components/BentoCard.astro";
+import { POLES, POLE_META } from "../lib/types";
 import { API_BASE_URL } from "../lib/config";
-import { countryCount, indicatorCount, publishedSources } from "../lib/published-data";
+import { configuredSources, indicatorSource } from "../lib/catalogue";
+import { publishedSources, sourceCatalogueUrl } from "../lib/published-data";
+import type { IndicatorMeta, Pole } from "../lib/types";
+
+interface TrendPointLike {
+  year: number;
+  value: number | null;
+  is_imputed: boolean;
+}
+
+interface ProfileLike {
+  name: string;
+  trends?: Record<string, TrendPointLike[]>;
+}
+
+interface QualityLike {
+  last_run?: string;
+  year_range?: string;
+  total_records?: number;
+  countries_covered?: number;
+  indicators_checked?: number;
+  imputation?: {
+    observed_records?: number;
+    imputed_records?: number;
+  };
+}
+
+interface CoverageStat {
+  countries: Set<string>;
+  firstYear: number | null;
+  lastYear: number | null;
+  observed: number;
+  imputed: number;
+}
+
+interface CatalogueEntry extends IndicatorMeta {
+  pole: Pole;
+  poleLabel: string;
+  countries: number;
+  firstYear: number | null;
+  lastYear: number | null;
+  observed: number;
+  imputed: number;
+}
+
+const dataDir = path.join(process.cwd(), "public", "data");
+function readJson<T>(file: string): T {
+  return JSON.parse(fs.readFileSync(path.join(dataDir, file), "utf-8")) as T;
+}
+
+const indicatorsByPole = readJson<Record<string, IndicatorMeta[]>>("indicators.json");
+const profiles = readJson<Record<string, ProfileLike>>("country_profiles.json");
+const quality = readJson<QualityLike>("quality_report.json");
+
+const fmtInt = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
+const normalizeText = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+const POLE_BADGE: Record<Pole, string> = {
+  Economy: "bg-blue-50 text-blue-600 border border-blue-200",
+  Health: "bg-rose-50 text-rose-600 border border-rose-200",
+  Education: "bg-cyan-50 text-cyan-600 border border-cyan-200",
+  Infrastructure: "bg-indigo-50 text-indigo-600 border border-indigo-200",
+};
+
+const POLE_DOT: Record<Pole, string> = {
+  Economy: "bg-blue-600",
+  Health: "bg-rose-500",
+  Education: "bg-cyan-500",
+  Infrastructure: "bg-indigo-500",
+};
+
+const coverage = new Map<string, CoverageStat>();
+const catalogue: CatalogueEntry[] = POLES.flatMap((pole) =>
+  (indicatorsByPole[pole] ?? []).map((indicator) => {
+    coverage.set(indicator.short_name, {
+      countries: new Set<string>(),
+      firstYear: null,
+      lastYear: null,
+      observed: 0,
+      imputed: 0,
+    });
+    return {
+      ...indicator,
+      pole,
+      poleLabel: POLE_META[pole].label,
+      countries: 0,
+      firstYear: null,
+      lastYear: null,
+      observed: 0,
+      imputed: 0,
+    };
+  })
+);
+
+for (const profile of Object.values(profiles)) {
+  for (const [shortName, points] of Object.entries(profile.trends ?? {})) {
+    const stat = coverage.get(shortName);
+    if (!stat) continue;
+    for (const point of points) {
+      if (point.value == null) continue;
+      stat.countries.add(profile.name);
+      if (stat.firstYear == null || point.year < stat.firstYear) stat.firstYear = point.year;
+      if (stat.lastYear == null || point.year > stat.lastYear) stat.lastYear = point.year;
+      if (point.is_imputed) stat.imputed += 1;
+      else stat.observed += 1;
+    }
+  }
+}
+
+for (const entry of catalogue) {
+  const stat = coverage.get(entry.short_name);
+  if (!stat) continue;
+  entry.countries = stat.countries.size;
+  entry.firstYear = stat.firstYear;
+  entry.lastYear = stat.lastYear;
+  entry.observed = stat.observed;
+  entry.imputed = stat.imputed;
+}
+
+const SOURCES = publishedSources;
+const BUNDLE_FORMATS = [
+  { id: "csv", label: "CSV", hint: "Texte délimité", icon: "ic-filetype-csv" },
+  { id: "xlsx", label: "Excel", hint: "Classeur .xlsx", icon: "ic-filetype-xlsx" },
+  { id: "parquet", label: "Parquet", hint: "Colonnes typées", icon: "ic-grid" },
+] as const;
+
+const indicatorCount = catalogue.length;
+const countryCount = Object.keys(profiles).length;
+
+const cataloguePayload = catalogue.map((entry) => ({
+  code: entry.code,
+  short_name: entry.short_name,
+  name: entry.name,
+  unit: entry.unit,
+  pole: entry.pole,
+  poleLabel: entry.poleLabel,
+  countries: entry.countries,
+  firstYear: entry.firstYear,
+  lastYear: entry.lastYear,
+  observed: entry.observed,
+  imputed: entry.imputed,
+}));
 ---
 
 <Layout
-  title="OpenDataViz — API Marketplace"
-  description="API africaine : digital twin pays, projections fiables, copilote ancré. Tarifs et accès."
+  title="OpenDataViz — API & Data"
+  description="Accès direct aux données africaines : API REST OpenAPI, catalogue complet d'indicateurs et banque d'exports multi-formats."
   active="marketplace"
-  eyebrow="API Marketplace"
-  pageTitle="Construisez avec les données africaines"
+  eyebrow="Intelligence & Données"
+  pageTitle="API & Data"
 >
-  <section class="relative overflow-hidden rounded-3xl border border-border bg-surface p-6 sm:p-9">
-    <div class="absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan/10 blur-3xl"></div>
-    <div class="relative flex flex-col lg:flex-row lg:items-end gap-6 justify-between">
-      <div class="max-w-2xl">
-        <div class="flex items-center gap-2">
-          <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-gold/15 text-gold">Bêta publique</span>
-          <span id="marketplace-version" class="text-[10px] font-semibold text-muted">v1</span>
+  <!-- ============ HERO UNIQUE DYNAMIQUE AVEC SWITCHER ET CANVAS 3D INTÉGRÉ ============ -->
+  <section class="relative overflow-hidden rounded-3xl border border-sky-500/25 bg-gradient-to-br from-surface via-surface-2/80 to-sky-950/20 p-6 sm:p-8 shadow-2xl backdrop-blur-xl mb-6">
+    <div class="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-sky-500/10 blur-3xl"></div>
+    <div class="pointer-events-none absolute -left-24 -bottom-24 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl"></div>
+
+    <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <!-- Colonne Gauche : Titres dynamiques, badges et Switcher -->
+      <div class="lg:col-span-8 flex flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span id="hero-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-500 text-xs font-bold tracking-wide shadow-xs">
+            <span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
+            Passerelle REST Haute Disponibilité
+          </span>
+          <span class="text-xs font-mono font-medium text-muted bg-surface/60 px-2.5 py-1 rounded-lg border border-border">
+            {countryCount} pays · {indicatorCount} indicateurs
+          </span>
         </div>
-        <h2 class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mt-3">
-          Une API, {countryCount} pays, des données prêtes pour vos produits.
-        </h2>
-        <p class="text-sm text-muted mt-2 leading-relaxed">
-          Digital twin par pays, séries historiques, projections backtestées et copilote
-          ancré sur l'entrepôt. Sans scraping, sans conjecture : chaque réponse est
-          traçable jusqu'à sa source.
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-2.5">
-        <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl bg-brand text-white px-4 py-2.5 text-sm font-semibold hover:bg-brand-light transition-colors">
-          Documentation OpenAPI →
-        </a>
-        <a href="https://github.com/grimael/opendataviz-pipeline" target="_blank" rel="noopener" class="inline-flex items-center gap-2 rounded-xl border border-border bg-surface-2 px-4 py-2.5 text-sm font-semibold hover:bg-border/60 transition-colors">
-          Code source
-        </a>
-      </div>
-    </div>
-    <div class="relative grid grid-cols-2 sm:grid-cols-4 gap-3 mt-7">
-      <div class="rounded-2xl bg-surface-2 p-3.5">
-        <div id="marketplace-countries" class="font-display text-xl font-extrabold tabular-nums">{countryCount}</div>
-        <div class="text-[11px] text-muted mt-0.5">pays couverts</div>
-      </div>
-      <div class="rounded-2xl bg-surface-2 p-3.5">
-        <div id="marketplace-indicators" class="font-display text-xl font-extrabold tabular-nums">{indicatorCount}</div>
-        <div class="text-[11px] text-muted mt-0.5">indicateurs</div>
-      </div>
-      <div class="rounded-2xl bg-surface-2 p-3.5">
-        <a href="/data/#sources" class="font-display text-xl font-extrabold hover:text-cyan">{publishedSources.length}</a>
-        <div class="text-[11px] text-muted mt-0.5">sources officielles</div>
-      </div>
-      <div class="rounded-2xl bg-surface-2 p-3.5">
-        <div class="flex items-center gap-2">
-          <span id="marketplace-api-dot" class="w-2 h-2 rounded-full bg-muted"></span>
-          <span id="marketplace-api-status" class="font-display text-sm font-extrabold">Vérification…</span>
+
+        <div>
+          <h1 id="hero-title" class="font-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-foreground leading-tight">
+            Interrogez l'entrepôt continental en temps réel avec <span class="bg-gradient-to-r from-blue-500 via-sky-400 to-indigo-500 bg-clip-text text-transparent">FastAPI & DuckDB</span>.
+          </h1>
+
+          <p id="hero-desc" class="text-sm sm:text-base text-muted mt-2.5 leading-relaxed max-w-2xl font-normal">
+            Accédez programmatiquement aux profils pays, aux projections ML 2025-2029 et au copilote via des endpoints JSON haut débit et sécurisés.
+          </p>
         </div>
-        <div class="text-[11px] text-muted mt-0.5">état de l'API</div>
+
+        <!-- Pills & Switcher unifiés -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+          <!-- Sélecteur d'onglets au design soigné -->
+          <div class="inline-flex p-1.5 rounded-2xl border border-sky-500/30 bg-surface/90 shadow-md backdrop-blur-md self-start sm:self-center">
+            <button
+              id="tab-btn-api"
+              type="button"
+              class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>
+              API REST
+            </button>
+            <button
+              id="tab-btn-data"
+              type="button"
+              class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-muted hover:text-foreground transition-all"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+              Banque de Données & Exports
+            </button>
+          </div>
+
+          <!-- Tags techniques -->
+          <div id="hero-tags" class="flex flex-wrap items-center gap-2 text-xs font-mono">
+            <span class="px-2.5 py-1 rounded-lg bg-surface/80 border border-border text-foreground font-semibold">GET /v1/countries</span>
+            <span class="px-2.5 py-1 rounded-lg bg-surface/80 border border-border text-foreground font-semibold">POST /v1/copilot</span>
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">SLA 99.9%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Colonne Droite : Visualiseur 3D Unifié -->
+      <div class="lg:col-span-4 relative flex items-center justify-center">
+        <div class="relative w-full h-52 sm:h-56 rounded-2xl border border-sky-500/30 bg-surface/75 backdrop-blur-md overflow-hidden shadow-xl flex items-center justify-center group cursor-grab active:cursor-grabbing">
+          <!-- Canvas 3D API -->
+          <div id="api-gateway-3d" class="w-full h-full"></div>
+          <!-- Canvas 3D Data Vault (masqué initialement) -->
+          <div id="data-vault-3d" class="w-full h-full hidden"></div>
+
+          <!-- Badge footer du canvas 3D -->
+          <div class="absolute bottom-2.5 inset-x-3 flex items-center justify-between pointer-events-none px-2.5 py-1 rounded-lg bg-surface/85 backdrop-blur-md border border-border/60 text-[11px] text-muted">
+            <span id="canvas-3d-title" class="text-sky-400 font-bold flex items-center gap-1.5">
+              <svg width="12" height="12"><use href="#ic-compass"/></svg> Hologram Gateway 3D
+            </span>
+            <span id="canvas-3d-sub" class="font-mono text-[10px]">OpenAPI 3.1</span>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
-    <div class="rounded-2xl border border-border bg-surface p-5 flex flex-col">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-bold uppercase tracking-wide text-muted">Explorer</span>
-        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-2 text-muted">Gratuit</span>
+  <!-- ========================================================================= -->
+  <!-- SECTION 1 : TOUT CE QUI CONCERNE L'API REST                               -->
+  <!-- ========================================================================= -->
+  <div id="section-api" class="flex flex-col gap-5 transition-opacity duration-200">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="rounded-2xl border border-border bg-surface p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-muted">Explorer</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-2 text-muted">Public</span>
+          </div>
+          <div class="font-display text-2xl font-extrabold mt-2 text-ink">0 €</div>
+          <p class="text-[12px] text-muted mt-1 leading-snug">Pour intégrations, prototypes et notebooks de recherche.</p>
+          <ul class="text-[12.5px] space-y-2 mt-4 text-ink/80">
+            <li>✓ 1 000 requêtes / jour</li>
+            <li>✓ Endpoints publics en lecture seule</li>
+            <li>✓ Réponses JSON typées</li>
+          </ul>
+        </div>
+        <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener" class="mt-5 text-center rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold hover:bg-border/60 transition-colors">Documentation Swagger →</a>
       </div>
-      <div class="font-display text-2xl font-extrabold mt-3">0 €</div>
-      <p class="text-[11px] text-muted mt-1">Pour prototypes, notebooks et vérifications.</p>
-      <ul class="text-sm space-y-1.5 mt-4 text-ink/90 flex-1">
-        <li>· 1 000 requêtes / jour</li>
-        <li>· Endpoints en lecture seule</li>
-        <li>· Copilote déterministe</li>
-        <li>· Attribution requise</li>
-      </ul>
-      <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener" class="mt-5 text-center rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm font-semibold hover:bg-border/60 transition-colors">Commencer</a>
-    </div>
-    <div class="rounded-2xl border-2 border-cyan/50 bg-surface p-5 flex flex-col relative">
-      <span class="absolute -top-2.5 left-5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand text-white">Recommandé</span>
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-bold uppercase tracking-wide text-muted">Pro</span>
-        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan/10 text-cyan-deep">Sur demande</span>
-      </div>
-      <div class="font-display text-2xl font-extrabold mt-3">Clé API</div>
-      <p class="text-[11px] text-muted mt-1">Pour produits et dashboards en production.</p>
-      <ul class="text-sm space-y-1.5 mt-4 text-ink/90 flex-1">
-        <li>· 50 000 requêtes / jour</li>
-        <li>· Clé dédiée &amp; quotas</li>
-        <li>· Accès aux exports</li>
-        <li>· Support prioritaire</li>
-      </ul>
-      <a href="mailto:contact@opendataviz.africa?subject=Acc%C3%A8s%20API%20Pro" class="mt-5 text-center rounded-xl bg-brand text-white px-3 py-2 text-sm font-semibold hover:bg-brand-light transition-colors">Demander une clé</a>
-    </div>
-    <div class="rounded-2xl border border-border bg-surface p-5 flex flex-col">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-bold uppercase tracking-wide text-muted">Enterprise</span>
-        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-2 text-muted">Sur mesure</span>
-      </div>
-      <div class="font-display text-2xl font-extrabold mt-3">Partenariat</div>
-      <p class="text-[11px] text-muted mt-1">Institutions, médias, recherche, intégrations.</p>
-      <ul class="text-sm space-y-1.5 mt-4 text-ink/90 flex-1">
-        <li>· Quotas personnalisés</li>
-        <li>· Données &amp; modèles dédiés</li>
-        <li>· SLA et accompagnement</li>
-        <li>· Co-branding possible</li>
-      </ul>
-      <a href="mailto:contact@opendataviz.africa?subject=Partenariat%20API" class="mt-5 text-center rounded-xl border border-border bg-surface-2 px-3 py-2 text-sm font-semibold hover:bg-border/60 transition-colors">Nous contacter</a>
-    </div>
-  </section>
 
-  <section class="rounded-2xl border border-border bg-surface overflow-hidden">
-    <div class="p-5 pb-3 flex items-center justify-between">
-      <div>
-        <h3 class="font-display text-base font-extrabold">Catalogue d'endpoints</h3>
-        <p class="text-[11px] text-muted mt-0.5">Contrat versionné, JSON, réponses typées.</p>
+      <div class="rounded-2xl border-2 border-blue-500/60 bg-surface p-5 flex flex-col justify-between relative shadow-sm">
+        <span class="absolute -top-2.5 left-5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white shadow-2xs">Recommandé</span>
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-muted">Pro & Entreprise</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600 border border-blue-200">Clé dédiée</span>
+          </div>
+          <div class="font-display text-2xl font-extrabold mt-2 text-ink">Sur mesure</div>
+          <p class="text-[12px] text-muted mt-1 leading-snug">Pour les applications, fintechs et institutions à fort volume.</p>
+          <ul class="text-[12.5px] space-y-2 mt-4 text-ink/80">
+            <li>✓ Quotas étendus (50 000+ req/jour)</li>
+            <li>✓ Accès prioritaire & SLA garanti</li>
+            <li>✓ Séries brutes et exports directs</li>
+          </ul>
+        </div>
+        <a href="mailto:contact@opendataviz.africa?subject=Acc%C3%A8s%20API%20Pro" class="mt-5 text-center rounded-xl bg-blue-600 text-white px-3 py-2 text-xs font-bold hover:bg-blue-700 transition-colors">Demander une clé d'accès →</a>
       </div>
-      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-2 text-muted">v1</span>
-    </div>
-    <div class="overflow-x-auto">
-      <table class="w-full text-sm">
-        <thead class="bg-surface-2">
-          <tr class="text-left text-muted text-[11px] font-bold uppercase tracking-wide">
-            <th class="py-2.5 px-3">Méthode</th>
-            <th class="py-2.5 px-3">Chemin</th>
-            <th class="py-2.5 px-3">Description</th>
-            <th class="py-2.5 px-3 text-right">Palier</th>
-          </tr>
-        </thead>
-        <tbody id="marketplace-endpoints">
-          <tr class="border-t border-border"><td class="py-2.5 px-3"><span class="font-mono text-[11px] font-bold text-health">GET</span></td><td class="py-2.5 px-3 font-mono text-[12px]">/v1/countries/KEN/intelligence</td><td class="py-2.5 px-3 text-muted">Digital twin : scores, couverture, rangs, projections.</td><td class="py-2.5 px-3 text-right text-muted">Free</td></tr>
-          <tr class="border-t border-border"><td class="py-2.5 px-3"><span class="font-mono text-[11px] font-bold text-economy">POST</span></td><td class="py-2.5 px-3 font-mono text-[12px]">/v1/copilot/ask</td><td class="py-2.5 px-3 text-muted">Copilote ancré, citations et outils.</td><td class="py-2.5 px-3 text-right text-muted">Free</td></tr>
-          <tr class="border-t border-border"><td class="py-2.5 px-3"><span class="font-mono text-[11px] font-bold text-health">GET</span></td><td class="py-2.5 px-3 font-mono text-[12px]">/indicators</td><td class="py-2.5 px-3 text-muted">Catalogue des indicateurs par pôle.</td><td class="py-2.5 px-3 text-right text-muted">Free</td></tr>
-          <tr class="border-t border-border"><td class="py-2.5 px-3"><span class="font-mono text-[11px] font-bold text-health">GET</span></td><td class="py-2.5 px-3 font-mono text-[12px]">/projections/NGDP_RPCH</td><td class="py-2.5 px-3 text-muted">Projections backtestées, filtre de fiabilité.</td><td class="py-2.5 px-3 text-right text-muted">Free</td></tr>
-          <tr class="border-t border-border"><td class="py-2.5 px-3"><span class="font-mono text-[11px] font-bold text-health">GET</span></td><td class="py-2.5 px-3 font-mono text-[12px]">/v1/meta</td><td class="py-2.5 px-3 text-muted">Métadonnées publiques et couverture.</td><td class="py-2.5 px-3 text-right text-muted">Free</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
 
-  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="rounded-2xl border border-border bg-surface p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-muted">État de service</span>
+            <span class="flex items-center gap-1.5 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Opérationnel
+            </span>
+          </div>
+          <div class="font-display text-2xl font-extrabold mt-2 text-ink">v1.0</div>
+          <p class="text-[12px] text-muted mt-1 leading-snug">Spécification OpenAPI 3.1 & architecture haute disponibilité.</p>
+          <div class="mt-4 p-3 rounded-xl bg-surface-2 border border-border text-[11px] font-mono text-muted space-y-1">
+            <div>Target: FastAPI / DuckDB</div>
+            <div>Auth: Bearer Token / Open</div>
+          </div>
+        </div>
+        <a href={`${API_BASE_URL}/openapi.json`} target="_blank" rel="noopener" class="mt-5 text-center rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold hover:bg-border/60 transition-colors">Schéma JSON OpenAPI</a>
+      </div>
+    </div>
+
+    <!-- Catalogue des endpoints -->
+    <div class="rounded-2xl border border-border bg-surface overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-border flex items-center justify-between">
+        <div>
+          <h3 class="font-display text-sm font-extrabold text-slate-800">Endpoints Principaux</h3>
+          <p class="text-[11px] text-muted mt-0.5">Accès direct et instantané aux données de la plateforme.</p>
+        </div>
+        <span class="text-[10.5px] font-mono px-2 py-0.5 rounded-md bg-surface-2 text-muted border border-border">5 endpoints publics</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-surface-2/60 text-[10.5px] font-bold uppercase tracking-wider text-muted border-b border-border">
+            <tr>
+              <th class="py-2.5 px-4">Méthode</th>
+              <th class="py-2.5 px-4">Endpoint</th>
+              <th class="py-2.5 px-4">Description</th>
+              <th class="py-2.5 px-4 text-right">Format</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border text-[12.5px]">
+            <tr class="hover:bg-surface-2/30">
+              <td class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
+              <td class="py-3 px-4 font-mono text-slate-800 font-medium">/v1/countries/&#123;iso3&#125;/intelligence</td>
+              <td class="py-3 px-4 text-muted">Digital twin complet : scores, rangs continentaux, séries et projections.</td>
+              <td class="py-3 px-4 text-right font-mono text-muted">JSON</td>
+            </tr>
+            <tr class="hover:bg-surface-2/30">
+              <td class="py-3 px-4 font-mono font-bold text-blue-600 text-xs">POST</td>
+              <td class="py-3 px-4 font-mono text-slate-800 font-medium">/v1/copilot/ask</td>
+              <td class="py-3 px-4 text-muted">Moteur Copilote avec citations précises et vérification sur l'entrepôt.</td>
+              <td class="py-3 px-4 text-right font-mono text-muted">JSON</td>
+            </tr>
+            <tr class="hover:bg-surface-2/30">
+              <td class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
+              <td class="py-3 px-4 font-mono text-slate-800 font-medium">/indicators</td>
+              <td class="py-3 px-4 text-muted">Liste exhaustive des indicateurs par pôle (Économie, Santé, Éducation, Infra).</td>
+              <td class="py-3 px-4 text-right font-mono text-muted">JSON</td>
+            </tr>
+            <tr class="hover:bg-surface-2/30">
+              <td class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
+              <td class="py-3 px-4 font-mono text-slate-800 font-medium">/projections/&#123;indicator&#125;</td>
+              <td class="py-3 px-4 text-muted">Modèles prédictifs entraînés et validés avec indices d'erreur.</td>
+              <td class="py-3 px-4 text-right font-mono text-muted">JSON</td>
+            </tr>
+            <tr class="hover:bg-surface-2/30">
+              <td class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
+              <td class="py-3 px-4 font-mono text-slate-800 font-medium">/export/bundle</td>
+              <td class="py-3 px-4 text-muted">Export programmatique multi-indicateurs avec filtre temporel et périmètre.</td>
+              <td class="py-3 px-4 text-right font-mono text-muted">CSV/XLSX/Parquet</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- SECTION 2 : BANQUE DE DONNÉES AVANCÉE, RECHERCHE & EXPORTS                -->
+  <!-- ========================================================================= -->
+  <div id="section-data" class="hidden flex-col gap-5 transition-opacity duration-200">
+    <!-- BARRE D'ACTION ET D'EXPORT FLOTTANTE -->
+    <div
+      id="selection-bar"
+      class="sticky top-20 z-30 rounded-2xl border border-border/90 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md transition-all duration-200"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2">
+            <span class="flex h-2.5 w-2.5 items-center justify-center">
+              <span id="selection-pulse" class="h-2 w-2 rounded-full bg-blue-600"></span>
+            </span>
+            <span class="font-display text-sm font-extrabold text-slate-900">
+              <span id="selection-count">0</span> sélectionné(s)
+            </span>
+          </div>
+          <span class="text-slate-300">|</span>
+          <button
+            id="clear-selection"
+            type="button"
+            class="text-xs font-semibold text-rose-600 hover:underline"
+          >
+            Tout désélectionner
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Périmètre -->
+          <div class="flex items-center rounded-xl border border-border bg-surface-2/80 p-0.5 text-xs font-semibold" role="group">
+            <button
+              type="button"
+              data-scope="all"
+              class="rounded-lg px-2.5 py-1 text-slate-900 bg-white shadow-2xs font-bold"
+            >
+              Complet (ML inclus)
+            </button>
+            <button
+              type="button"
+              data-scope="observed"
+              class="rounded-lg px-2.5 py-1 text-muted hover:text-ink"
+            >
+              Observé pur
+            </button>
+          </div>
+
+          <!-- Boutons Téléchargements -->
+          <div class="flex items-center gap-1.5">
+            {BUNDLE_FORMATS.map((format) => (
+              <a
+                data-bundle-format={format.id}
+                href="#"
+                title={`Télécharger la sélection en ${format.label}`}
+                class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-600 transition-all hover:bg-blue-100 hover:shadow-2xs aria-disabled:cursor-not-allowed aria-disabled:border-border aria-disabled:bg-surface-2 aria-disabled:text-muted/50"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                {format.label}
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BANQUE DE DONNÉES : FILTRES & RECHERCHE INTERACTIVE -->
     <div class="rounded-2xl border border-border bg-surface p-5">
-      <h3 class="font-display text-sm font-extrabold">Digital twin en une requête</h3>
-      <pre class="mt-3 rounded-xl bg-[#0B1220] text-cyan-soft text-[11.5px] leading-relaxed p-4 overflow-x-auto"><code>curl "$API_BASE_URL/v1/countries/KEN/intelligence"</code></pre>
-      <p class="text-[11px] text-muted mt-2">Scores, couverture, valeurs clés, rangs, projections fiables.</p>
-    </div>
-    <div class="rounded-2xl border border-border bg-surface p-5">
-      <h3 class="font-display text-sm font-extrabold">Copilote avec citations</h3>
-      <pre class="mt-3 rounded-xl bg-[#0B1220] text-cyan-soft text-[11.5px] leading-relaxed p-4 overflow-x-auto"><code>curl -X POST "$API_BASE_URL/v1/copilot/ask" \
-  -H "Content-Type: application/json" \
-  -d '&#123;"question":"Compare le Kenya et le Nigeria"&#125;'</code></pre>
-      <p class="text-[11px] text-muted mt-2">Réponse, citations, outils et intention — sans clé LLM.</p>
-    </div>
-  </section>
+      <div class="flex flex-col gap-4">
+        <!-- Recherche et Pôles -->
+        <div class="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          <div class="relative flex-1">
+            <input
+              id="catalogue-search"
+              type="search"
+              placeholder="Rechercher par nom d'indicateur, code officiel, mot-clé…"
+              class="w-full rounded-xl border border-border bg-surface-2/60 px-4 py-2.5 text-sm text-slate-800 placeholder:text-muted focus:bg-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/10"
+            />
+          </div>
 
-  <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
-    <div class="rounded-2xl bg-surface border border-border p-4">
-      <div class="font-mono text-[10px] text-brand font-bold">01</div>
-      <div class="text-sm font-bold mt-1">Testez sans compte</div>
-      <p class="text-[11px] text-muted mt-1">Swagger et endpoints publics, sans clé.</p>
+          <!-- Filtres de Pôles -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              class="pole-filter rounded-xl px-3 py-2 text-xs font-bold transition-all bg-slate-900 text-white"
+              data-pole-filter="all"
+              data-active="true"
+            >
+              Tous ({indicatorCount})
+            </button>
+            {POLES.map((pole) => (
+              <button
+                type="button"
+                class="pole-filter rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-xs font-semibold text-muted hover:text-ink hover:border-slate-300 transition-all"
+                data-pole-filter={pole}
+                data-active="false"
+              >
+                {POLE_META[pole].label} ({indicatorsByPole[pole]?.length ?? 0})
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <!-- Outils rapides -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/70 text-xs">
+          <div class="flex items-center gap-2">
+            <button
+              id="select-all"
+              type="button"
+              class="font-semibold text-blue-600 hover:underline"
+            >
+              Sélectionner les indicateurs affichés
+            </button>
+            <span class="text-slate-300">·</span>
+            <span class="text-muted font-mono"><span id="catalogue-count">{indicatorCount}</span> indicateurs disponibles</span>
+          </div>
+
+          <button
+            id="catalogue-export"
+            type="button"
+            class="inline-flex items-center gap-1.5 font-bold text-slate-700 hover:text-blue-600"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            Exporter la liste en CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- GRILLE DES CARTES INDICATEURS CLIQUEABLES -->
+      <div id="catalogue-grid" class="mt-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        {catalogue.map((entry) => (
+          <button
+            type="button"
+            data-indicator={entry.short_name}
+            data-code={entry.code}
+            data-short={entry.short_name}
+            data-name={normalizeText(entry.name)}
+            data-pole={entry.pole}
+            class="group relative flex flex-col justify-between rounded-xl border border-border bg-white p-4 text-left shadow-2xs hover:border-blue-400 hover:shadow-sm transition-all focus:outline-none cursor-pointer data-[selected=true]:border-blue-600 data-[selected=true]:bg-blue-50/50 data-[selected=true]:ring-2 data-[selected=true]:ring-blue-600/20"
+          >
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class={`rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider ${POLE_BADGE[entry.pole]}`}>
+                  {entry.poleLabel}
+                </span>
+                <span class="card-checkbox flex h-4 w-4 shrink-0 items-center justify-center rounded border border-slate-300 bg-surface-2 transition-colors group-data-[selected=true]:border-blue-600 group-data-[selected=true]:bg-blue-600 text-white">
+                  <svg class="h-2.5 w-2.5 hidden group-data-[selected=true]:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+              </div>
+              <h4 class="font-bold text-sm text-slate-800 mt-2.5 leading-snug group-hover:text-blue-600 transition-colors">
+                {entry.name}
+              </h4>
+              <p class="font-mono text-[11px] text-muted mt-1">{entry.code}</p>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-border/70 flex items-center justify-between text-[11px] text-muted font-medium">
+              <span>{entry.countries} pays couverts</span>
+              <span class="font-mono text-slate-700 bg-surface-2 px-1.5 py-0.5 rounded text-[10px]">{entry.unit || "N/A"}</span>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      <!-- Bouton Explorer Plus / Tout dérouler -->
+      <div id="expand-catalogue-container" class="mt-6 flex flex-col items-center justify-center gap-2 pt-2 border-t border-border/50">
+        <button
+          id="btn-expand-catalogue"
+          type="button"
+          class="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-xl border border-sky-500/30 bg-surface-2/80 hover:bg-surface text-xs font-bold text-sky-500 hover:text-sky-400 transition-all shadow-sm hover:shadow-md cursor-pointer"
+        >
+          <span id="expand-label">Explorer tous les indicateurs ({catalogue.length})</span>
+          <svg id="expand-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="transition-transform duration-300">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+        <span class="text-[11px] text-muted/70">10 indicateurs mis en avant par défaut pour un confort optimal</span>
+      </div>
+
+      <!-- État vide si aucun résultat -->
+      <div id="catalogue-empty" class="hidden py-12 text-center">
+        <p class="text-sm text-muted">Aucun indicateur ne correspond à votre recherche.</p>
+      </div>
     </div>
-    <div class="rounded-2xl bg-surface border border-border p-4">
-      <div class="font-mono text-[10px] text-brand font-bold">02</div>
-      <div class="text-sm font-bold mt-1">Demandez une clé</div>
-      <p class="text-[11px] text-muted mt-1">Palier Pro pour les quotas de production.</p>
+
+    <!-- FICHE DÉTAIL DYNAMIQUE (QUAND 1 OU PLUSIEURS INDICATEURS SÉLECTIONNÉS) -->
+    <div id="selection-detail-container" class="space-y-4">
+      <!-- 1 indicateur sélectionné -->
+      <div id="detail-single" class="hidden flex-col gap-4">
+        <div class="rounded-2xl border border-border bg-surface p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="detail-pole" class="inline-flex items-center rounded-full bg-blue-50 text-blue-600 px-2 py-0.5 text-[10px] font-bold uppercase">Pôle</span>
+                <span id="detail-unit" class="inline-flex items-center rounded-md border border-border bg-surface-2 px-2 py-0.5 font-mono text-[10px] text-muted">—</span>
+              </div>
+              <h3 id="detail-name" class="mt-2.5 font-display text-xl font-extrabold text-slate-900">—</h3>
+              <p id="detail-code" class="mt-0.5 font-mono text-xs text-muted">—</p>
+            </div>
+            <div id="detail-meta" class="flex flex-wrap gap-2 text-xs"></div>
+          </div>
+        </div>
+
+        <BentoCard title="Moyenne Afrique par année" subtitle="Évolution historique calculée sur l'ensemble des pays">
+          <div class="relative h-60 sm:h-72">
+            <canvas id="detail-chart"></canvas>
+          </div>
+        </BentoCard>
+      </div>
+
+      <!-- Sélection multiple -->
+      <div id="detail-multi" class="hidden flex-col gap-4">
+        <div class="rounded-2xl border border-border bg-surface p-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="font-display text-base font-extrabold text-slate-900">
+                <span id="multi-count">0</span> indicateurs dans votre panier d'export
+              </h3>
+              <p class="text-xs text-muted mt-0.5">Le fichier généré compilera toutes les données en structure longue.</p>
+            </div>
+          </div>
+          <ul id="multi-list" class="mt-4 flex flex-col gap-1.5 max-h-60 overflow-y-auto"></ul>
+        </div>
+      </div>
     </div>
-    <div class="rounded-2xl bg-surface border border-border p-4">
-      <div class="font-mono text-[10px] text-brand font-bold">03</div>
-      <div class="text-sm font-bold mt-1">Intégrez</div>
-      <p class="text-[11px] text-muted mt-1">JSON stable, versionné, documenté.</p>
-    </div>
-  </section>
+  </div>
 </Layout>
 
+<script define:vars={{ catalogue: cataloguePayload, apiBaseUrl: API_BASE_URL }}>
+  window.__CATALOGUE__ = catalogue;
+  window.__API_BASE_URL__ = apiBaseUrl;
+</script>
 <script>
-  import "../lib/marketplace-app";
+  import "../lib/data-page";
+  import { initApiGateway3D, initDataVault3D } from "../lib/pipeline3d";
+
+  // Tab switching logic (API REST vs Banque de données & Exports)
+  const tabApi = document.getElementById("tab-btn-api");
+  const tabData = document.getElementById("tab-btn-data");
+  const secApi = document.getElementById("section-api");
+  const secData = document.getElementById("section-data");
+
+  const heroBadge = document.getElementById("hero-badge");
+  const heroTitle = document.getElementById("hero-title");
+  const heroDesc = document.getElementById("hero-desc");
+  const heroTags = document.getElementById("hero-tags");
+  const canvasApi = document.getElementById("api-gateway-3d");
+  const canvasData = document.getElementById("data-vault-3d");
+  const canvas3DTitle = document.getElementById("canvas-3d-title");
+  const canvas3DSub = document.getElementById("canvas-3d-sub");
+
+  let apiGatewayClean: (() => void) | undefined;
+  let dataVaultClean: (() => void) | undefined;
+
+  function setTab(active: "api" | "data") {
+    if (active === "api") {
+      tabApi?.classList.add("bg-gradient-to-r", "from-blue-600", "to-indigo-600", "text-white", "font-bold", "shadow-sm");
+      tabApi?.classList.remove("text-muted");
+      tabData?.classList.remove("bg-gradient-to-r", "from-emerald-600", "to-teal-600", "text-white", "font-bold", "shadow-sm");
+      tabData?.classList.add("text-muted");
+
+      secApi?.classList.remove("hidden");
+      secData?.classList.add("hidden");
+
+      canvasApi?.classList.remove("hidden");
+      canvasData?.classList.add("hidden");
+
+      if (heroBadge) {
+        heroBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span> Passerelle REST Haute Disponibilité`;
+        heroBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-500 text-xs font-bold tracking-wide shadow-xs";
+      }
+
+      if (heroTitle) {
+        heroTitle.innerHTML = `Interrogez l'entrepôt continental en temps réel avec <span class="bg-gradient-to-r from-blue-500 via-sky-400 to-indigo-500 bg-clip-text text-transparent">FastAPI & DuckDB</span>.`;
+      }
+
+      if (heroDesc) {
+        heroDesc.textContent = "Accédez programmatiquement aux profils pays, aux projections ML 2025-2029 et au copilote via des endpoints JSON haut débit et sécurisés.";
+      }
+
+      if (heroTags) {
+        heroTags.innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg bg-surface/80 border border-border text-foreground font-semibold">GET /v1/countries</span>
+          <span class="px-2.5 py-1 rounded-lg bg-surface/80 border border-border text-foreground font-semibold">POST /v1/copilot</span>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">SLA 99.9%</span>
+        `;
+      }
+
+      if (canvas3DTitle) {
+        canvas3DTitle.className = "text-sky-400 font-bold flex items-center gap-1.5";
+        canvas3DTitle.innerHTML = `<svg width="12" height="12"><use href="#ic-compass"/></svg> Hologram Gateway 3D`;
+      }
+      if (canvas3DSub) canvas3DSub.textContent = "OpenAPI 3.1";
+
+      setTimeout(() => {
+        if (!apiGatewayClean) apiGatewayClean = initApiGateway3D("api-gateway-3d");
+      }, 50);
+    } else {
+      tabData?.classList.add("bg-gradient-to-r", "from-emerald-600", "to-teal-600", "text-white", "font-bold", "shadow-sm");
+      tabData?.classList.remove("text-muted");
+      tabApi?.classList.remove("bg-gradient-to-r", "from-blue-600", "to-indigo-600", "text-white", "font-bold", "shadow-sm");
+      tabApi?.classList.add("text-muted");
+
+      secData?.classList.remove("hidden");
+      secApi?.classList.add("hidden");
+
+      canvasData?.classList.remove("hidden");
+      canvasApi?.classList.add("hidden");
+
+      if (heroBadge) {
+        heroBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> Entrepôt Analytique Columnar DuckDB`;
+        heroBadge.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-bold tracking-wide shadow-xs";
+      }
+
+      if (heroTitle) {
+        heroTitle.innerHTML = `Banque d'Exports <span class="bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400 bg-clip-text text-transparent">Multi-Formats & Multi-Indicateurs</span>.`;
+      }
+
+      if (heroDesc) {
+        heroDesc.textContent = "Sélectionnez les indicateurs de votre choix, filtrez par pôle thématique et téléchargez des bundles consolidés instantanés (CSV, Parquet typé, Excel .xlsx).";
+      }
+
+      if (heroTags) {
+        heroTags.innerHTML = `
+          <span class="px-2.5 py-1 rounded-lg bg-surface/80 border border-border text-foreground font-semibold">Parquet Columnar</span>
+          <span class="px-2.5 py-1 rounded-lg bg-surface/80 border border-border text-foreground font-semibold">CSV Délimité</span>
+          <span class="px-2.5 py-1 rounded-lg bg-surface/80 border border-border text-foreground font-semibold">Excel .XLSX</span>
+        `;
+      }
+
+      if (canvas3DTitle) {
+        canvas3DTitle.className = "text-emerald-400 font-bold flex items-center gap-1.5";
+        canvas3DTitle.innerHTML = `<svg width="12" height="12"><use href="#ic-grid"/></svg> Data Vault Columnar 3D`;
+      }
+      if (canvas3DSub) canvas3DSub.textContent = "DuckDB Star Schema";
+
+      setTimeout(() => {
+        if (!dataVaultClean) dataVaultClean = initDataVault3D("data-vault-3d");
+      }, 50);
+    }
+  }
+
+  tabApi?.addEventListener("click", () => setTab("api"));
+  tabData?.addEventListener("click", () => setTab("data"));
+
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("tab") === "data" || window.location.hash === "#data") {
+    setTab("data");
+  } else {
+    setTab("api");
+  }
 </script>

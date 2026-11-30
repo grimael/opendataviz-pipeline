@@ -55,7 +55,7 @@ async function main() {
       results.classList.add("hidden");
       input.value = "";
     } else {
-      window.location.href = `/?openCountry=${iso3}`;
+      window.location.href = `/country/${iso3}/`;
     }
   });
 }

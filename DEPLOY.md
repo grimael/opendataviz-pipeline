@@ -15,6 +15,7 @@ Sur Render : **New +** → **Web Service** → connecte `grimael/opendataviz-pip
 | Champ | Valeur |
 |---|---|
 | Environnement | Docker |
+| Branch | `main` |
 | Dockerfile Path | `api/Dockerfile` |
 | Docker Build Context Directory | `.` (racine du dépôt) |
 | Instance Type | Free |
@@ -28,7 +29,7 @@ Variables d'environnement (**Environment** → **Add Environment Variable**) :
 | `LLM_PROVIDER` | `groq` (ou `gemini`) |
 | `ALLOWED_ORIGINS` | laisse temporairement vide — à renseigner à l'étape 3, une fois l'URL du dashboard connue |
 
-Clique **Deploy**. Le build prend plusieurs minutes : `docker build` installe les dépendances Python **et** exécute tout le pipeline ETL (extraction World Bank → imputation ML → projections) pour embarquer des données fraîches dans l'image — c'est normal, il n'y a pas de disque persistant sur le tier gratuit, donc les données ne peuvent être rafraîchies qu'en reconstruisant l'image (voir la note en bas de page).
+Clique **Deploy**. L’image installe les dépendances et exécute `python -m pipeline.main all` pour charger les séries des fournisseurs, produire les imputations et les projections disponibles, puis embarquer l’entrepôt DuckDB. Le build peut prendre plusieurs minutes.
 
 Une fois déployé, Render donne une URL du type `https://opendataviz-api.onrender.com`. Vérifie avec :
 
@@ -45,7 +46,8 @@ Note cette URL — elle est nécessaire à l'étape 2.
 | Champ | Valeur |
 |---|---|
 | Root Directory | `dashboard` |
-| Build Command | `npm install && npm run build` |
+| Branch | `main` |
+| Build Command | `npm ci && npm run build` |
 | Publish Directory | `dist` |
 
 Variable d'environnement :
@@ -67,6 +69,10 @@ Retourne sur le service **API** (étape 1) → **Environment** → renseigne enf
 Sauvegarder redémarre automatiquement le service. Sans cette étape, le navigateur bloquera les appels du dashboard vers `/agent/chat` et `/export/*` (CORS) — voir [SECURITY.md](SECURITY.md).
 
 ## Vérifier que tout fonctionne
+
+Vérifie que les deux services suivent `main` et que le dernier déploiement correspond au commit attendu. Le catalogue de référence contient 88 indicateurs et 10 sources. Compare les compteurs affichés avec `GET /v1/meta`, puis vérifie les champs `source` de `GET /indicators`. Des écarts peuvent subsister pendant un déploiement ou selon les séries renvoyées par les fournisseurs.
+
+Sur mobile, ouvre le menu depuis l’en-tête et navigue vers **Données & Exports**. Dans le catalogue, sélectionne une source et vérifie que les indicateurs affichés appartiennent à cette source.
 
 Ouvre l'URL du dashboard et teste : la Vue d'ensemble (lit `public/data/*.json`, fonctionne toujours), l'onglet **Données** (télécharge via l'API), et l'**Assistant IA** (appelle l'API). Si l'Assistant ou le téléchargement échouent, vérifie dans l'ordre : `PUBLIC_API_BASE_URL` bien défini au *build* du dashboard (pas seulement au runtime — un site statique n'a pas de runtime), `ALLOWED_ORIGINS` sur l'API correspond exactement à l'origine du dashboard (schéma + domaine, sans slash final), et que le service API n'est pas encore en train de se réveiller (voir note ci-dessous).
 

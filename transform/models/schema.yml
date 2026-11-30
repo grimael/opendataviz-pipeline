@@ -142,7 +142,8 @@ models:
       - name: source
         tests:
           - accepted_values:
-              values: ["worldbank", "imf"]
+              arguments:
+                values: ["worldbank", "imf", "unicef", "ilostat", "faostat", "who", "itu", "unesco", "comtrade", "afdb"]
 
   - name: stg_who__observations
     description: "WHO Global Health Observatory observations."

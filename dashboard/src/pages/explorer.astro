@@ -1,116 +1,26 @@
 ---
-import { indicatorCount } from "../lib/published-data";
-import Layout from "../layouts/Layout.astro";
-import BentoCard from "../components/BentoCard.astro";
+import profiles from "../../public/data/country_profiles.json";
+const countries = Object.keys(profiles);
 ---
-
-<Layout
-  title="OpenDataViz — Explorer"
-  description={`Explorer les ${indicatorCount} indicateurs africains par pôle, pays, région, revenu et année.`}
-  active="explorer"
-  eyebrow="Explorer"
-  pageTitle="Explorer les données"
->
-  <div class="rounded-2xl border border-border bg-surface/70 p-3 sm:p-4 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.28)]">
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide" for="exp-pole">Pôle</label>
-        <select id="exp-pole" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3 py-2.5"></select>
-      </div>
-      <div class="flex flex-col gap-1.5 sm:col-span-2">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide" for="exp-indicator">Indicateur</label>
-        <select id="exp-indicator" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3 py-2.5 w-full"></select>
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide" for="exp-region">Région</label>
-        <select id="exp-region" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3 py-2.5"></select>
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide" for="exp-income">Revenu</label>
-        <select id="exp-income" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3 py-2.5"></select>
-      </div>
-      <div class="flex flex-col gap-1.5">
-        <label class="text-[11px] font-bold text-muted uppercase tracking-wide" for="exp-year">Année</label>
-        <input id="exp-year" type="number" min="2000" max="2029" value="2024" class="text-sm font-semibold rounded-xl border border-border bg-surface-2 px-3 py-2.5" />
-      </div>
-    </div>
-    <div class="flex flex-wrap items-center gap-4 mt-4 pt-4 border-t border-border">
-      <label class="flex items-center gap-2 text-xs font-semibold text-muted cursor-pointer">
-        <input id="exp-imputed" type="checkbox" checked class="accent-brand" />
-        Inclure les valeurs estimées (ML)
-      </label>
-      <label class="flex items-center gap-2 text-xs font-semibold text-muted">
-        Tri
-        <select id="exp-sort" class="text-xs font-semibold rounded-lg border border-border bg-surface-2 px-2 py-1.5">
-          <option value="desc">Valeur décroissante</option>
-          <option value="asc">Valeur croissante</option>
-          <option value="name">Nom du pays</option>
-        </select>
-      </label>
-      <button id="exp-csv" class="ml-auto text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-surface-2 hover:bg-border/60 transition-colors">
-        Exporter la vue (CSV)
-      </button>
-    </div>
-  </div>
-
-  <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" id="exp-kpis"></section>
-
-  <section class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4">
-    <div class="lg:col-span-2 rounded-2xl border border-border bg-surface overflow-hidden">
-      <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 border-b border-border/70">
-        <div>
-          <h3 id="exp-chart-title" class="font-display text-[13.5px] font-semibold">Classement</h3>
-          <p id="exp-chart-subtitle" class="text-[11px] text-muted mt-0.5">Pays filtrés, dernière valeur à l'année choisie</p>
-        </div>
-        <div id="exp-modes" class="flex flex-wrap gap-1 rounded-lg border border-border bg-surface-2/60 p-1">
-          <button type="button" data-mode="ranking" data-active="true" class="exp-mode rounded-md px-2.5 py-1 text-[10.5px] font-bold text-ink">Classement</button>
-          <button type="button" data-mode="distribution" class="exp-mode rounded-md px-2.5 py-1 text-[10.5px] font-bold text-muted hover:text-ink">Distribution</button>
-          <button type="button" data-mode="regions" class="exp-mode rounded-md px-2.5 py-1 text-[10.5px] font-bold text-muted hover:text-ink">Régions</button>
-          <button type="button" data-mode="scatter" class="exp-mode rounded-md px-2.5 py-1 text-[10.5px] font-bold text-muted hover:text-ink">Nuage</button>
-        </div>
-      </div>
-      <div class="h-[380px] p-3"><canvas id="exp-chart"></canvas></div>
-    </div>
-
-    <div class="flex flex-col gap-4 min-w-0">
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs overflow-hidden flex flex-col">
-        <div class="flex items-center justify-between mb-2">
-          <h3 class="font-bold text-[14px] text-slate-800">Lecture rapide & Localisation</h3>
-          <span id="exp-selected-badge" class="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-100">Vue d'ensemble</span>
-        </div>
-        
-        <!-- Carte géographique dynamique du pays sélectionné -->
-        <div class="relative w-full h-[180px] rounded-xl overflow-hidden border border-slate-200/80 bg-slate-50 my-2 shadow-inner">
-          <div id="exp-country-map" class="w-full h-full"></div>
-          <div id="exp-map-overlay" class="absolute bottom-2 left-2 right-2 bg-white/90 backdrop-blur-md px-2.5 py-1.5 rounded-lg border border-slate-200/80 text-[11px] font-semibold text-slate-700 flex items-center justify-between shadow-xs z-[1000]">
-            <span id="exp-map-country-name">Sélectionnez un pays</span>
-            <span id="exp-map-country-val" class="font-bold text-blue-600"></span>
-          </div>
-        </div>
-
-        <p id="exp-note" class="text-[12px] leading-relaxed text-slate-500 mt-2"></p>
-      </div>
-      <div class="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 flex-1 shadow-xs">
-        <div class="flex items-center justify-between">
-          <h3 class="font-bold text-[14px] text-slate-800">Extrêmes</h3>
-          <span id="exp-extremes-count" class="text-[10.5px] font-medium text-slate-400"></span>
-        </div>
-        <div id="exp-highlights" class="mt-3 flex flex-col gap-3"></div>
-      </div>
-    </div>
-  </section>
-  <section class="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h3 class="font-display text-[13.5px] font-semibold">Tous les pays</h3>
-        <p class="text-[11px] text-muted mt-0.5">Vue complète de la sélection · cliquez une carte pour la fiche pays</p>
-      </div>
-      <span id="exp-countries-count" class="text-[10px] font-semibold text-muted"></span>
-    </div>
-    <div id="exp-countries" class="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5"></div>
-  </section>
-</Layout>
-
-<script>
-  import "../lib/explorer-app";
-</script>
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Exploration des pays | OpenDataViz</title>
+    <link rel="canonical" href="/" />
+    <noscript><meta http-equiv="refresh" content="0; url=/#map" /></noscript>
+  </head>
+  <body>
+    <a href="/#map">Choisir un pays sur la carte</a>
+    <script define:vars={{ countries }}>
+      const query = new URLSearchParams(location.search);
+      const iso3 = (query.get("country") || query.get("iso3") || "").toUpperCase();
+      const indicator = query.get("indicator");
+      const params = new URLSearchParams();
+      if (indicator) params.set("indicator", indicator);
+      const search = params.size ? `?${params}` : "";
+      const destination = countries.includes(iso3) ? `/country/${iso3}/${search}` : `/${search}#map`;
+      location.replace(destination);
+    </script>
+  </body>
+</html>

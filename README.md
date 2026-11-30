@@ -1,6 +1,6 @@
 # OpenDataViz
 
-**Un observatoire de données économiques pour l'Afrique subsaharienne.** Un pipeline ETL Python extrait 60 indicateurs répartis en quatre pôles (Économie, Santé, Éducation, Infrastructure) depuis l'API de la Banque mondiale pour les 54 pays africains, comble les lacunes historiques par imputation ML, projette cinq ans en avant, et restitue le tout via une API REST, un assistant IA conversationnel et un dashboard Astro doté d'un véritable atelier d'analyse statistique.
+**Un observatoire de données pour les 54 pays africains.** Le catalogue vérifié sur `main` couvre **88 indicateurs issus de 10 sources** en économie, santé, éducation et infrastructure. Le pipeline Python normalise les séries, impute certaines lacunes et produit des projections pour les indicateurs éligibles. Les données sont accessibles dans le dashboard Astro, via l’API REST et dans le Copilote.
 
 Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://linkedin.com/in/grimael)
 
@@ -13,7 +13,7 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
 
 | Vue d'ensemble | Page pôle (Économie) |
 |---|---|
-| ![Vue d'ensemble du dashboard OpenDataViz](docs/screenshots/overview.png) | ![Page pôle Économie avec comparaison multi-pays](docs/screenshots/pole-economy.png) |
+| ![Accueil OpenDataViz avec les compteurs du catalogue](docs/screenshots/overview.png) | ![Analyse pays avec les filtres de l’indicateur et de la période](docs/screenshots/pole-economy.png) |
 
 | Onglet Données | Statistiques Avancées |
 |---|---|
@@ -21,11 +21,13 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
 
 **Assistant IA en action** — chaque réponse est ancrée dans une requête réelle, jamais inventée :
 
-![Assistant IA répondant à une comparaison de pays avec les valeurs réelles](docs/screenshots/assistant.png)
+![Copilote et ses exemples de questions](docs/screenshots/assistant.png)
 
 **API REST avec documentation interactive (Swagger)** — tous les endpoints testables directement depuis le navigateur :
 
 ![Documentation Swagger de l'API OpenDataViz listant tous les endpoints](docs/screenshots/api-docs.png)
+
+<img src="docs/screenshots/mobile-navigation.png" alt="Menu de navigation ouvert sur un écran mobile" width="320">
 
 ---
 
@@ -53,7 +55,7 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
 
 | Fonctionnalité | Description |
 |---|---|
-| Pipeline ETL | Extrait ~80K enregistrements depuis l'API World Bank v2, avec retry + backoff exponentiel |
+| Pipeline ETL | Charge les séries de dix fournisseurs via leurs API ou téléchargements officiels et les normalise dans DuckDB |
 | Modèle en étoile | Modèle dimensionnel dans DuckDB (table de faits + 3 dimensions + projections) |
 | Imputation ML | Imputation multivariée KNN / itérative, entièrement flaguée et auditable |
 | Projections | Prévisions à 5 ans par sélection déterministe entre quatre modèles, backtest rolling-origin, filtre de fiabilité et garde-fou de plausibilité vérifié sur chaque point de l’horizon |
@@ -61,7 +63,7 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
 | API REST | Service FastAPI, doc Swagger, limitation de débit, export CSV / Excel / Stata / SPSS / Parquet |
 | Dashboard | Astro + Chart.js, design en bento-grid, 4 pages pôle + une vue d'ensemble globale |
 | Statistiques Avancées | Un véritable atelier statistique dans le navigateur : distributions, corrélations, comparaisons, tendances, classements sur 8 types de graphiques |
-| Onglet Données | Catalogue central et filtrable des 60 indicateurs — le *seul* endroit où le téléchargement se fait |
+| Onglet Données | Catalogue filtrable par pôle et par source, aperçu des séries et téléchargements |
 | Assistant IA | Agent conversationnel (Groq/Gemini) ancré dans l'entrepôt de données via function calling — chaque chiffre qu'il donne est récupéré en direct, jamais rappelé de la mémoire du modèle |
 | Rafraîchissement quotidien | Un cron GitHub Actions relance tout le pipeline chaque matin |
 
@@ -69,7 +71,7 @@ Par **Grimael** — [GitHub](https://github.com/grimael) · [LinkedIn](https://l
 
 ```
 ┌────────────────────────┐
-│   World Bank API v2    │  Gratuite, sans auth, 16K+ indicateurs
+│   Dix sources          │  API et téléchargements officiels
 └──────────┬─────────────┘
            │ Extraction (httpx + retry)
            ▼
@@ -105,7 +107,9 @@ En développement, le serveur Vite du dashboard fait proxy de `/api/*` (et `/ope
 
 ## Couverture des données
 
-**60 indicateurs** répartis en 4 pôles (15 chacun) · **54 pays** · **historique depuis 2000, fenêtre d’extraction et années projetées calculées dynamiquement**
+**88 indicateurs publiés** dans 4 pôles · **54 pays** · **10 sources**. La couverture par pays et par année varie selon l’indicateur et son fournisseur.
+
+Banque mondiale (WDI), FMI (WEO), UNICEF, ILOSTAT, FAOSTAT, OMS, UIT, UNESCO (ISU), UN Comtrade et Banque africaine de développement (IATI).
 
 | Pôle | Exemples |
 |---|---|
@@ -114,7 +118,7 @@ En développement, le serveur Vite du dashboard fait proxy de `/api/*` (et `/ope
 | Éducation | Taux de scolarisation (primaire/secondaire/tertiaire), alphabétisation, dépenses d'éducation, ratio élèves/enseignant |
 | Infrastructure | Accès à l'électricité, utilisateurs internet, eau/assainissement, mobile/haut débit, routes pavées |
 
-Catalogue complet : `pipeline/config.py` (`INDICATORS`), ou `GET /indicators` sur l'API.
+Le catalogue publié est disponible dans `dashboard/public/data/indicators.json` et via `GET /indicators`. Le dashboard calcule ses compteurs à partir des fichiers exportés. Les liens de source ouvrent le catalogue avec le filtre correspondant.
 
 ## Démarrage rapide
 
@@ -193,7 +197,7 @@ Guide complet, pas à pas, pour déployer l'API et le dashboard gratuitement sur
 
 Astro 5 + Tailwind CSS v4, généré statiquement (aucun rendu côté serveur à l'exécution — chaque page est du HTML pré-généré qui s'hydrate avec un peu de TypeScript vanilla par page). Voir `dashboard/README.md` pour le détail page par page, les tokens de design et le workflow de dev.
 
-Sept pages : une vue d'ensemble (`/`), un **Explorer** unifié (`/explorer/`), une page **API Marketplace** (`/marketplace/`), un catalogue de données centralisé (`/data/`), un atelier d'analyse statistique (`/statistiques/`), une page méthodologie (`/resources/`), et le **Copilote** (`/assistant/`). S'y ajoutent **54 fiches Country Intelligence** (`/country/{ISO3}/`) : scores économie/santé/éducation/infrastructures, lecture rapide, trajectoire, projections fiables et comparaison régionale. Les anciennes URLs de pôle (`/economy/`, `/health/`, `/education/`, `/infrastructure/`) redirigent vers l'Explorer.
+Depuis **Overview** (`/`), la recherche et la carte ouvrent directement l’une des **54 fiches pays** (`/country/{ISO3}/`). Chaque fiche rassemble les scores, l’analyse avec filtres, la comparaison avec un autre pays et les valeurs annuelles. Les anciens liens `/explorer/` mènent à la fiche si un pays est indiqué et à la carte dans les autres cas. Le catalogue (`/data/`), l’atelier statistique (`/statistiques/`), la Méthodologie (`/resources/`), le Copilote (`/assistant/`) et l’API Marketplace (`/marketplace/`) restent accessibles séparément.
 
 ## L'API
 
@@ -201,7 +205,7 @@ FastAPI, documentée en direct sur `/docs` (Swagger) et `/redoc`. Chaque route l
 
 | Route | Rôle |
 |---|---|
-| `GET /indicators` | Liste les 60 indicateurs, groupés par pôle |
+| `GET /indicators` | Liste les indicateurs ayant des données, groupés par pôle, avec leur source |
 | `GET /countries` | Liste les 54 pays avec métadonnées région/revenu |
 | `GET /data/{indicator}` | Série complète observée + imputée pour un indicateur |
 | `GET /projections/{indicator}` | Projections disponibles pour un indicateur ; `reliable_only=true` limite la réponse aux lignes fiables ; chaque point expose `is_plausible` |
@@ -216,7 +220,7 @@ Le copilote (`api/copilot.py`) est un graphe LangGraph déterministe :
 
 1. `classify` — détecte les pays (noms/ISO3), l'indicateur et l'intention (profil, valeur, comparaison, projection, classement, aide) ;
 2. `collect` — interroge l'entrepôt (dernières valeurs, scores, projections fiables) ;
-3. `answer` — compose une réponse en français avec **citations** (World Bank WDI, IMF WEO, projections backtestées).
+3. `answer` — compose une réponse avec la provenance de la série ou du modèle utilisé.
 
 ```bash
 curl -X POST "$API_BASE_URL/v1/copilot/ask" \
@@ -290,10 +294,10 @@ dim_region         dim_date              (4 pôles)
                    projections (prévision 5 ans, par pays/indicateur)
 ```
 
-- **fact_indicators** : ~80K lignes (54 pays × 60 indicateurs × 25 ans), flags `is_imputed` + `imputation_method`, variation YoY
+- **fact_indicators** : séries pays-indicateur-année, flags `is_imputed` et `imputation_method`, variation annuelle lorsqu’elle est disponible
 - **dim_country** : 54 pays africains avec métadonnées (niveau de revenu, coordonnées, capitale)
-- **dim_indicator** : 60 indicateurs répartis en 4 pôles, avec catégories et unités
-- **dim_date** : 25 années (2000–2024)
+- **dim_indicator** : indicateurs du catalogue, avec pôle et unité
+- **dim_date** : années couvertes par les séries chargées
 - **projections** : prévision à cinq ans, méthode, MASE-style, intervalles, fiabilité, plausibilité (`is_plausible`), clip et année de base
 
 ## Accès aux données
@@ -301,7 +305,7 @@ dim_region         dim_date              (4 pôles)
 Chaque téléchargement — brut ou corrigé par ML, dans n'importe quel format — n'est disponible qu'à un seul endroit : l'onglet **Données** du dashboard (`/data/`). Il n'est pas dupliqué sur les pages pôle, qui y renvoient à la place. Depuis là :
 
 - Choisis un **pôle** et un **indicateur** pour prévisualiser la série complète 54 pays × 25 ans (observé vs imputé clairement indiqué).
-- Télécharge la **série brute World Bank** (`scope=observed`, avec les trous) ou la **série corrigée ML** (`scope=all`, trous comblés et flagués) en **CSV, Excel (.xlsx), Stata (.dta), SPSS (.sav) ou Parquet**.
+- Télécharge les **observations du fournisseur** (`scope=observed`) ou la **série complète** (`scope=all`, valeurs imputées signalées lorsqu’elles existent) en **CSV, Excel (.xlsx), Stata (.dta), SPSS (.sav) ou Parquet**.
 - Dans `summary_stats.json`, `observed_pct_latest` et `imputed_pct_latest` décrivent uniquement la provenance des derniers points non nuls utilisés dans les agrégats. Leur dénominateur est le nombre de pays disposant d'un tel point, et non l'ensemble de l'historique.
 
 Les deux scopes et tous les formats sont servis par le même endpoint : `GET /export/{indicator_code}?format=csv|xlsx|dta|sav|parquet&scope=observed|all`.
@@ -550,7 +554,7 @@ transform/
 ├── dbt_project.yml
 ├── profiles.yml                  # DuckDB : data/analytics.duckdb
 └── models/
-    ├── staging/                  # World Bank + IMF WEO, typés
+    ├── staging/                  # Observations typées des dix sources
     ├── intermediate/             # union + dernier vintage par source
     └── marts/                    # un point par pays/indicateur/année
 ```

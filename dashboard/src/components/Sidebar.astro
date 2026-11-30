@@ -1,13 +1,10 @@
 ---
 import { 
   Compass, 
-  Filter, 
   Database, 
   Sparkles, 
   BarChart3, 
-  Download, 
   BookOpen, 
-  ArrowRight, 
   X,
   Layers
 } from "lucide-astro";
@@ -18,17 +15,58 @@ interface Props {
 }
 const { active } = Astro.props;
 
-const primary = [
-  { key: "home", href: "/", label: "Overview", hint: "Le pouls du continent", icon: Compass },
-  { key: "explorer", href: "/explorer/", label: "Explorer", hint: `${indicatorCount} indicateurs`, icon: Filter },
-  { key: "marketplace", href: "/marketplace/", label: "API & Data", hint: "Données pour vos produits", icon: Database },
-];
-
-const tools = [
-  { key: "assistant", href: "/assistant/", label: "Copilote IA", icon: Sparkles },
-  { key: "statistics", href: "/statistiques/", label: "Statistiques", icon: BarChart3 },
-  { key: "data", href: "/data/", label: "Données & Exports", icon: Download },
-  { key: "resources", href: "/resources/", label: "Méthodologie", icon: BookOpen },
+// Menu items unified with consistent proportions and bespoke 3D gradient stickers
+const navItems = [
+  { 
+    key: "home", 
+    href: "/", 
+    label: "Overview", 
+    hint: "Le pouls du continent", 
+    icon: Compass,
+    stickerGradient: "from-blue-500 via-indigo-500 to-sky-400",
+    shadow: "shadow-blue-500/25",
+    badge: "54 Pays"
+  },
+  { 
+    key: "marketplace", 
+    href: "/marketplace/", 
+    label: "API & Data", 
+    hint: "Banque & Endpoints", 
+    icon: Database,
+    stickerGradient: "from-cyan-500 via-blue-600 to-indigo-600",
+    shadow: "shadow-cyan-500/25",
+    badge: "v1.0"
+  },
+  { 
+    key: "statistics", 
+    href: "/statistiques/", 
+    label: "Studio d'Analyse", 
+    hint: "Distributions & Séries", 
+    icon: BarChart3,
+    stickerGradient: "from-amber-500 via-orange-500 to-rose-500",
+    shadow: "shadow-orange-500/25",
+    badge: "Studio"
+  },
+  { 
+    key: "assistant", 
+    href: "/assistant/", 
+    label: "Copilote IA", 
+    hint: "Intelligence conversationnelle", 
+    icon: Sparkles,
+    stickerGradient: "from-violet-600 via-purple-600 to-pink-500",
+    shadow: "shadow-purple-500/25",
+    badge: "IA"
+  },
+  { 
+    key: "resources", 
+    href: "/resources/", 
+    label: "Méthodologie", 
+    hint: "Gouvernance & Rigueur", 
+    icon: BookOpen,
+    stickerGradient: "from-emerald-500 via-teal-600 to-cyan-600",
+    shadow: "shadow-emerald-500/25",
+    badge: "Audit"
+  },
 ];
 ---
 
@@ -36,18 +74,20 @@ const tools = [
 
 <aside
   id="app-sidebar"
-  class="fixed inset-y-0 left-0 z-40 w-[248px] flex-none border-r border-slate-200/90 bg-white/90 backdrop-blur-xl text-slate-800 flex flex-col overflow-hidden -translate-x-full transition-transform duration-300 ease-in-out lg:translate-x-0 shadow-[1px_0_10px_rgba(15,23,42,0.02)]"
+  class="fixed inset-y-0 left-0 z-40 w-[256px] flex-none border-r border-slate-200/90 bg-white/95 backdrop-blur-xl text-slate-800 flex flex-col overflow-hidden -translate-x-full transition-transform duration-300 ease-in-out lg:translate-x-0 shadow-[1px_0_12px_rgba(15,23,42,0.03)]"
 >
-  <div class="flex items-center justify-between gap-3 px-5 h-[68px] border-b border-slate-100">
-    <a href="/" class="flex items-center gap-2.5 min-w-0 group">
-      <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-[0_4px_12px_rgba(37,99,235,0.25)] text-white">
-        <Layers class="w-4 h-4" />
-      </span>
+  <!-- LOGO -->
+  <div class="flex items-center justify-between gap-3 px-5 h-[72px] border-b border-slate-100">
+    <a href="/" class="flex items-center gap-3 min-w-0 group">
+      <div class="relative w-9 h-9 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-500 flex items-center justify-center shadow-[0_4px_16px_rgba(37,99,235,0.3)] text-white transform group-hover:scale-105 group-hover:rotate-1 transition-all duration-300">
+        <Layers class="w-4.5 h-4.5" />
+        <span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white animate-pulse"></span>
+      </div>
       <span class="leading-none min-w-0">
-        <span class="block font-bold text-[16px] tracking-tight">
-          <span class="text-slate-900">Open</span><span class="text-blue-600">Data</span><span class="text-slate-900">Viz</span>
+        <span class="block font-extrabold text-[17px] tracking-tight text-slate-900">
+          Open<span class="text-blue-600">Data</span>Viz
         </span>
-        <span class="block text-[9.5px] font-semibold text-slate-400 tracking-[0.14em] uppercase mt-1">Africa Intelligence</span>
+        <span class="block text-[9.5px] font-bold text-slate-400 tracking-[0.16em] uppercase mt-1">Africa Intelligence</span>
       </span>
     </a>
     <button id="sidebar-close" class="lg:hidden shrink-0 w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors" aria-label="Fermer le menu">
@@ -55,9 +95,9 @@ const tools = [
     </button>
   </div>
 
-  <nav class="px-3 py-4 flex flex-col gap-1 overflow-y-auto">
-    <div class="px-2.5 pb-2 pt-1 text-[10px] font-bold tracking-[0.15em] uppercase text-slate-400">Intelligence</div>
-    {primary.map((item) => {
+  <!-- NAVIGATION ITEMS (UNIFIED, NO INTERMEDIATE SUBTITLES) -->
+  <nav class="px-3.5 py-5 flex flex-col gap-1.5 overflow-y-auto">
+    {navItems.map((item) => {
       const Icon = item.icon;
       const isActive = active === item.key;
       return (
@@ -65,57 +105,58 @@ const tools = [
           href={item.href}
           aria-current={isActive ? "page" : undefined}
           class:list={[
-            "group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-150",
+            "group relative flex items-center justify-between px-3 py-3 rounded-2xl text-[13.5px] transition-all duration-200",
             isActive
-              ? "bg-blue-50 text-blue-600 font-semibold shadow-xs"
-              : "text-slate-600 hover:text-slate-900 hover:bg-slate-50",
+              ? "bg-gradient-to-r from-blue-50/90 to-indigo-50/50 text-blue-700 font-bold border border-blue-200/70 shadow-xs"
+              : "text-slate-700 hover:text-slate-950 hover:bg-slate-50 border border-transparent hover:border-slate-200/60 font-semibold",
           ]}
         >
-          {isActive && <span class="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-blue-600"></span>}
-          <span class:list={["w-5 h-5 inline-flex items-center justify-center shrink-0", isActive ? "text-blue-600" : "text-slate-400 group-hover:text-blue-600 transition-colors"]}>
-            <Icon class="w-4 h-4" />
-          </span>
-          <span class="min-w-0">
-            <span class="block leading-tight">{item.label}</span>
-            <span class:list={["block text-[10px] mt-0.5 leading-tight", isActive ? "text-blue-500/80" : "text-slate-400"]}>{item.hint}</span>
+          {isActive && (
+            <span class="absolute left-0 top-1/2 -translate-y-1/2 h-6 w-[3.5px] rounded-r-full bg-blue-600 shadow-sm shadow-blue-500"></span>
+          )}
+
+          <div class="flex items-center gap-3 min-w-0">
+            <!-- 3D Bespoke Sticker Icon Container -->
+            <div class:list={[
+              "relative w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 text-white shadow-md",
+              `bg-gradient-to-br ${item.stickerGradient}`,
+              item.shadow,
+              "group-hover:scale-108 group-hover:shadow-lg",
+              isActive ? "scale-105 ring-2 ring-white" : "opacity-90 group-hover:opacity-100"
+            ]}>
+              <Icon class="w-4.5 h-4.5 drop-shadow-xs" />
+              <!-- Specular 3D dot highlight -->
+              <span class="absolute top-1 left-1.5 w-1.5 h-1.5 rounded-full bg-white/40 blur-[0.5px]"></span>
+            </div>
+
+            <div class="min-w-0">
+              <span class="block leading-tight text-[13.5px] truncate">{item.label}</span>
+              <span class:list={[
+                "block text-[10.5px] mt-0.5 leading-tight truncate",
+                isActive ? "text-blue-600/90 font-medium" : "text-slate-400 group-hover:text-slate-500"
+              ]}>
+                {item.hint}
+              </span>
+            </div>
+          </div>
+
+          <!-- Micro Badge Sticker -->
+          <span class:list={[
+            "text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0 font-mono transition-colors",
+            isActive 
+              ? "bg-blue-600 text-white shadow-2xs" 
+              : "bg-slate-100 text-slate-500 group-hover:bg-slate-200/80"
+          ]}>
+            {item.badge}
           </span>
         </a>
       );
     })}
-
-    <div class="px-2.5 pt-6 pb-2 text-[10px] font-bold tracking-[0.15em] uppercase text-slate-400">Outils & Analytics</div>
-    {tools.map((item) => {
-      const Icon = item.icon;
-      const isActive = active === item.key;
-      return (
-        <a
-          href={item.href}
-          aria-current={isActive ? "page" : undefined}
-          class:list={[
-            "group flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-150",
-            isActive ? "bg-slate-100 text-blue-600 font-semibold" : "text-slate-600 hover:text-slate-900 hover:bg-slate-50",
-          ]}
-        >
-          <span class:list={["w-4 h-4 inline-flex items-center justify-center shrink-0", isActive ? "text-blue-600" : "text-slate-400 group-hover:text-slate-600 transition-colors"]}>
-            <Icon class="w-4 h-4" />
-          </span>
-          {item.label}
-        </a>
-      );
-    })}
-
-    <a href="/marketplace/" class="group mt-4 rounded-xl border border-slate-200/80 bg-gradient-to-b from-slate-50 to-white p-3 hover:border-blue-300 hover:shadow-xs transition-all">
-      <div class="flex items-center justify-between">
-        <span class="text-[9.5px] font-bold uppercase tracking-[0.15em] text-blue-600">API v1</span>
-        <ArrowRight class="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all" />
-      </div>
-      <div class="text-[12px] font-semibold text-slate-800 mt-1">Documentation ouverte</div>
-      <div class="text-[10px] text-slate-500 mt-0.5">Swagger · Endpoints · JSON</div>
-    </a>
   </nav>
 
-  <div class="mt-auto p-3 border-t border-slate-100">
-    <div class="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+  <!-- QUALITY BOX FOOTER -->
+  <div class="mt-auto p-3.5 border-t border-slate-100 bg-white/60">
+    <div class="rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-white p-3.5 shadow-2xs">
       <div class="flex items-center justify-between">
         <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Qualité données</span>
         <span class="flex items-center gap-1.5 text-[9.5px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/60">
@@ -129,11 +170,11 @@ const tools = [
       <div class="h-1.5 rounded-full bg-slate-200/70 mt-2.5 overflow-hidden">
         <div id="sidebar-quality-bar" class="h-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-700 rounded-full" style="width:0%"></div>
       </div>
-      <div class="text-[10px] text-slate-500 mt-2">{countryCount} pays · {indicatorCount} indicateurs publiés</div>
+      <div class="text-[10px] text-slate-500 mt-2 font-medium">{countryCount} pays · {indicatorCount} indicateurs publiés</div>
     </div>
-    <div class="flex items-center justify-between px-1.5 mt-3 text-[11px] text-slate-400">
-      <a href="https://github.com/grimael/opendataviz-pipeline" target="_blank" rel="noopener" class="hover:text-blue-600 transition-colors">GitHub</a>
-      <span class="text-slate-400">v1.0 · stable</span>
+    <div class="flex items-center justify-between px-1.5 mt-3 text-[11px] text-slate-400 font-medium">
+      <a href="https://github.com/grimael/opendataviz-pipeline" target="_blank" rel="noopener" class="hover:text-blue-600 transition-colors">GitHub Repository</a>
+      <span class="text-slate-400 font-mono">v1.0 · stable</span>
     </div>
   </div>
 </aside>

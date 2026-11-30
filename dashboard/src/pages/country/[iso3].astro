@@ -22,14 +22,14 @@ const { profile } = Astro.props as { profile: CountryProfile };
 <Layout
   title={`${profile.name} — Intelligence pays | OpenDataViz`}
   description={`Digital twin de ${profile.name} : indicateurs, scores, comparaison régionale et projections.`}
-  active="explorer"
+  active="home"
   eyebrow="Country Intelligence"
   pageTitle={profile.name}
 >
   <section class="flex flex-wrap items-center gap-3 text-sm">
-    <a href="/" class="text-brand font-semibold hover:underline">← Vue d'ensemble</a>
+    <a id="country-back" href="/" class="text-brand font-semibold hover:underline">← Retour à Overview</a>
     <span class="text-muted">·</span>
-    <a href="/explorer/" class="text-brand font-semibold hover:underline">Explorer</a>
+    <a href="#analyse-pays" class="text-brand font-semibold hover:underline">Filtres d’analyse ↓</a>
     <span class="text-muted">·</span>
     <span class="text-muted">{profile.region}</span>
     <span class="text-muted">·</span>
@@ -53,19 +53,52 @@ const { profile } = Astro.props as { profile: CountryProfile };
       <div class="h-52 mt-1"><canvas id="chart-country-radar"></canvas></div>
       <p id="country-coverage" class="text-[11px] text-muted mt-3"></p>
     </BentoCard>
-    <BentoCard title="Lecture rapide" subtitle="Générée à partir des forces et faiblesses relatives" class="lg:col-span-2">
-      <p id="country-summary" class="text-sm leading-relaxed text-ink/90"></p>
-      <div id="country-flags" class="flex flex-wrap gap-2 mt-4"></div>
-    </BentoCard>
+    <div class="lg:col-span-2 self-start rounded-2xl border border-border bg-surface overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 border-b border-border/70">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan"></span>
+            <h3 class="font-display text-[13.5px] font-semibold">{profile.name} — Cartographie</h3>
+          </div>
+          <p class="text-[11px] text-muted mt-0.5">Emprise nationale & limites territoriales</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="country-map-badge" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2 px-2.5 py-1 text-[11px] font-mono text-muted">
+            {profile.iso3}
+          </span>
+          <span id="country-map-coords" class="hidden sm:inline-flex text-[11px] font-mono text-muted"></span>
+        </div>
+      </div>
+      <div class="relative">
+        <div id="country-map" class="w-full h-[340px] sm:h-[420px] bg-surface-2"></div>
+      </div>
+    </div>
   </section>
 
-  <section class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4">
-    <BentoCard title="Trajectoire" subtitle="Observé, imputé et projeté" class="lg:col-span-2">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <select id="country-indicator" class="text-sm rounded-full border border-border bg-surface-2 px-3 py-1.5"></select>
-        <span id="country-chart-note" class="text-[10.5px] text-muted"></span>
+  <section id="analyse-pays" class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4 scroll-mt-24">
+    <BentoCard title="Analyse du pays" subtitle="Filtrer une série et la comparer à un autre pays" class="lg:col-span-2">
+      <div class="grid grid-cols-2 gap-3 mb-4 sm:grid-cols-4">
+        <label class="text-sm">Pôle <select id="country-pole" class="block w-full rounded-lg border border-border bg-surface-2 p-2"></select></label>
+        <label class="col-span-2 sm:col-span-3 text-sm">Indicateur <select id="country-indicator" class="block w-full rounded-lg border border-border bg-surface-2 p-2"></select></label>
+        <label class="text-sm">De <select id="country-year-from" class="block w-full rounded-lg border border-border bg-surface-2 p-2"></select></label>
+        <label class="text-sm">À <select id="country-year-to" class="block w-full rounded-lg border border-border bg-surface-2 p-2"></select></label>
+        <label class="col-span-2 text-sm">Comparer avec <select id="country-compare" class="block w-full rounded-lg border border-border bg-surface-2 p-2"></select></label>
       </div>
+      <div class="flex flex-wrap gap-x-4 gap-y-2 mb-4 text-sm">
+        <label><input id="country-estimates" type="checkbox" checked class="accent-brand" /> Valeurs estimées</label>
+        <label><input id="country-forecasts" type="checkbox" checked class="accent-brand" /> Projections disponibles</label>
+      </div>
+      <p id="country-chart-note" class="mb-2 text-sm text-muted" aria-live="polite"></p>
       <div class="h-80"><canvas id="chart-country"></canvas></div>
+      <details class="mt-4">
+        <summary class="font-semibold">Valeurs annuelles et statut</summary>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead><tr><th scope="col">Année</th><th scope="col">Pays</th><th scope="col">Valeur</th><th scope="col">Statut</th></tr></thead>
+            <tbody id="country-series"></tbody>
+          </table>
+        </div>
+      </details>
     </BentoCard>
     <BentoCard title="Projections fiables" subtitle="Uniquement les séries validées par backtest">
       <div class="overflow-x-auto">
@@ -101,6 +134,16 @@ const { profile } = Astro.props as { profile: CountryProfile };
     </BentoCard>
   </section>
 </Layout>
+
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    #analyse-pays { animation: analysis-enter 240ms ease-out both; }
+    @keyframes analysis-enter {
+      from { opacity: 0; transform: perspective(1000px) translateY(8px) rotateX(3deg); }
+      to { opacity: 1; transform: none; }
+    }
+  }
+</style>
 
 <script define:vars={{ iso3 }}>
   window.__COUNTRY_ISO3__ = iso3;

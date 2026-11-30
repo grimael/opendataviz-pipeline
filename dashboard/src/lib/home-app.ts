@@ -5,6 +5,7 @@ import "leaflet/dist/leaflet.css";
 import { loadDashboardData, buildIndicatorLabelMap } from "./data";
 import { formatCurrency, formatLargeNum, formatValue } from "./format";
 import { COLORS, textColor, gridColor, barOpts, lineOpts, donutOpts } from "./chartTheme";
+import { initHeroGlobe3D } from "./globe3d";
 import type { DashboardData } from "./types";
 
 declare global {
@@ -15,6 +16,7 @@ declare global {
 
 let DATA: DashboardData;
 let LABELS: Record<string, string> = {};
+let UNITS: Record<string, string> = {};
 const CHARTS: Record<string, Chart> = {};
 let MAP: L.Map | null = null;
 let GEO_LAYER: L.GeoJSON | null = null;
@@ -23,6 +25,7 @@ let BUBBLE_LAYER: L.LayerGroup | null = null;
 async function main() {
   DATA = await loadDashboardData();
   LABELS = buildIndicatorLabelMap(DATA.indicators);
+  UNITS = Object.fromEntries(Object.values(DATA.indicators).flat().map((item) => [item.short_name, item.unit]));
 
   renderQualityMini();
   chartGDPBar();
@@ -30,6 +33,7 @@ async function main() {
   chartScatter();
   chartGrowthInflation();
   renderCoverageBars();
+  initHeroGlobe3D("hero-globe-3d");
   initMapIndicatorSelect();
   initMapObserver();
 
@@ -205,21 +209,17 @@ function chartScatter() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      layout: { padding: { bottom: 40, right: 12, top: 8, left: 4 } },
+      layout: { padding: { bottom: 16, right: 12, top: 8, left: 6 } },
       scales: {
         x: {
           type: "logarithmic",
-          title: { display: true, text: "PIB / habitant (US$)", color: textColor(), font: { size: 13, weight: "bold" }, padding: { top: 10 } },
-          // A log-scale x-axis generates many ticks (200, 300, 500, 1000...);
-          // left to auto-rotate, they and the axis title below them outgrow
-          // the card. Horizontal-only + capped count, plus generous bottom
-          // layout padding, guarantees the title never sits at the card edge.
-          ticks: { color: textColor(), maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 6, font: { size: 12.5 } },
+          title: { display: true, text: "PIB / habitant (US$)", color: textColor(), font: { size: 11, weight: "bold" }, padding: { top: 6 } },
+          ticks: { color: textColor(), maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: 6, font: { size: 10.5 } },
           grid: { color: gridColor() },
         },
         y: {
-          title: { display: true, text: "Espérance de vie (années)", color: textColor(), font: { size: 13, weight: "bold" } },
-          ticks: { color: textColor(), font: { size: 12.5 } },
+          title: { display: true, text: "Espérance de vie (années)", color: textColor(), font: { size: 11, weight: "bold" } },
+          ticks: { color: textColor(), font: { size: 10.5 } },
           grid: { color: gridColor() },
         },
       },
@@ -238,7 +238,11 @@ function initMapIndicatorSelect() {
   sel.innerHTML = Object.entries(DATA.indicators)
     .map(([pole, list]) => `<optgroup label="${pole}">${list.map((i) => `<option value="${i.short_name}" ${i.short_name === "gdp" ? "selected" : ""}>${i.name}</option>`).join("")}</optgroup>`)
     .join("");
+  const restored = new URLSearchParams(location.search).get("indicator");
+  if (restored && UNITS[restored] !== undefined) sel.value = restored;
+  if (location.hash === "#map") document.getElementById("map")?.scrollIntoView();
   sel.addEventListener("change", () => {
+    setText("map-country-preview", "");
     if (GEO_LAYER && MAP) renderChoropleth((GEO_LAYER as any)._geoData, sel.value);
   });
   document.getElementById("map-bubble-toggle")?.addEventListener("change", () => {
@@ -250,7 +254,7 @@ function initMapObserver() {
   const el = document.getElementById("map")!;
   const observer = new IntersectionObserver((entries) => {
     if (entries[0].isIntersecting && !MAP) {
-      initMap();
+      void initMap().catch(() => setText("map-country-preview", "La carte n’a pas pu être chargée. La recherche par pays reste disponible."));
       observer.disconnect();
     }
   });
@@ -258,15 +262,29 @@ function initMapObserver() {
 }
 
 async function initMap() {
-  MAP = L.map("map", { scrollWheelZoom: true, zoomControl: true }).setView([2, 20], 3);
-  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
-    attribution: 'Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
-    maxZoom: 8,
-  }).addTo(MAP);
+  const map = L.map("map", {
+    scrollWheelZoom: false, zoomControl: false, dragging: false, touchZoom: false,
+    doubleClickZoom: false, boxZoom: false, keyboard: false, zoomSnap: 0,
+    zoomAnimation: false, trackResize: false,
+  });
+  MAP = map;
+  map.attributionControl.setPrefix(false).addAttribution("Natural Earth · frontières de facto");
+  const bounds = L.latLngBounds([-36, -27], [38, 59]);
+  const fit = () => map.invalidateSize({ pan: false }).fitBounds(bounds, { animate: false, padding: [12, 12] });
+  new ResizeObserver(fit).observe(map.getContainer());
+  fit();
 
-  const geo = await fetch("https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson").then((r) => r.json());
-  const africanIso3 = new Set(Object.keys(DATA.profiles));
-  geo.features = geo.features.filter((f: any) => africanIso3.has(f.properties["ISO3166-1-Alpha-3"]));
+  const response = await fetch("/data/africa.geojson");
+  if (!response.ok) throw new Error("Impossible de charger la carte de l’Afrique");
+  const geo = await response.json();
+  const mapped = new Set(geo.features.map((feature: any) => feature.properties["ISO3166-1-Alpha-3"]));
+  for (const [iso3, profile] of Object.entries(DATA.profiles)) {
+    if (mapped.has(iso3) || !profile.lat || !profile.lng) continue;
+    geo.features.push({
+      type: "Feature", properties: { "ISO3166-1-Alpha-3": iso3 },
+      geometry: { type: "Point", coordinates: [profile.lng, profile.lat] },
+    });
+  }
 
   renderChoropleth(geo, (document.getElementById("map-indicator") as HTMLSelectElement).value || "gdp");
 }
@@ -316,7 +334,7 @@ function renderMapRanking(indicator: string) {
   el.innerHTML = block("Top 5", top, "text-cyan") + block("À surveiller", bottom, "text-economy") +
     `<p class="text-[9.5px] text-muted mt-2">${rows.length} pays couverts pour cet indicateur.</p>`;
   el.querySelectorAll<HTMLButtonElement>("button[data-iso3]").forEach((btn) => {
-    btn.addEventListener("click", () => openCountry(btn.dataset.iso3!));
+    btn.addEventListener("click", () => openCountry(btn.dataset.iso3!, indicator));
   });
 }
 
@@ -345,7 +363,7 @@ function renderBubbles(indicator: string) {
       fillOpacity: 0.72,
     })
       .bindTooltip(`<strong>${p.name}</strong><br>${LABELS[indicator] || indicator}: ${formatValue(value, indicator)}`, { sticky: true })
-      .on("click", () => openCountry(iso3))
+      .on("click", () => openCountry(iso3, indicator))
       .addTo(layer);
   });
   BUBBLE_LAYER = layer.addTo(MAP);
@@ -364,24 +382,50 @@ function renderChoropleth(geo: any, indicator: string) {
   renderMapRanking(indicator);
 
   GEO_LAYER = L.geoJSON(geo, {
+    pointToLayer: (_feature, location) => L.circleMarker(location, { radius: 7 }),
     style: (feature: any) => {
       const iso3 = feature.properties["ISO3166-1-Alpha-3"];
       const val = values[iso3];
-      return { fillColor: val != null ? getColor(val, min, max) : "#e9e0d0", weight: 1, color: "#fffdf8", fillOpacity: 0.95 };
+      return { className: DATA.profiles[iso3] ? "africa-country" : "", fillColor: val != null ? getColor(val, min, max) : "#e9e0d0", weight: 1, color: "#fffdf8", fillOpacity: 0.95 };
     },
     onEachFeature: (feature: any, layer: any) => {
       const iso3 = feature.properties["ISO3166-1-Alpha-3"];
       const profile = DATA.profiles[iso3];
       if (profile) {
         const val = profile.latest?.[indicator];
-        layer.bindTooltip(`<strong>${profile.name}</strong><br>${LABELS[indicator] || indicator}: ${val != null ? formatValue(val, indicator) : "N/A"}`, { sticky: true });
-        layer.on("click", () => openCountry(iso3));
+        const year = profile.trends[indicator]?.at(-1)?.year;
+        const description = `${LABELS[indicator] || indicator} : ${val != null ? formatWithUnit(val, indicator) : "Aucune donnée"}${year ? ` (${year})` : ""}`;
+        layer.bindTooltip(`<strong>${profile.name}</strong><br>${description}`, { sticky: true });
+        layer.on("click", () => {
+          layer.closeTooltip();
+          openCountry(iso3, indicator);
+        });
+        layer.on("add", () => {
+          const shape = layer.getElement() as SVGElement | undefined;
+          shape?.setAttribute("tabindex", "0");
+          shape?.setAttribute("role", "button");
+          shape?.setAttribute("aria-label", `${profile.name} · ${description}`);
+          shape?.addEventListener("focus", () => layer.openTooltip());
+          shape?.addEventListener("blur", () => layer.closeTooltip());
+          shape?.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              openCountry(iso3, indicator);
+            }
+          });
+        });
       }
     },
   }).addTo(MAP);
   (GEO_LAYER as any)._geoData = geo;
   renderBubbles(indicator);
 }
+
+function formatWithUnit(value: number, indicator: string) {
+  const number = new Intl.NumberFormat("fr", { maximumFractionDigits: 2 }).format(value);
+  return `${number} ${UNITS[indicator] ?? ""}`.trim();
+}
+
 
 function chartGrowthInflation() {
   const canvas = document.getElementById("chart-growth-inflation") as HTMLCanvasElement | null;
@@ -405,10 +449,10 @@ function chartGrowthInflation() {
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      layout: { padding: { bottom: 28, left: 6, right: 10 } },
+      layout: { padding: { bottom: 16, left: 6, right: 12, top: 8 } },
       scales: {
-        x: { title: { display: true, text: "Inflation (%)", color: textColor(), font: { size: 10 } }, ticks: { color: textColor(), font: { size: 9.5 } }, grid: { color: gridColor() } },
-        y: { title: { display: true, text: "Croissance (%)", color: textColor(), font: { size: 10 } }, ticks: { color: textColor(), font: { size: 9.5 } }, grid: { color: gridColor() } },
+        x: { title: { display: true, text: "Inflation (%)", color: textColor(), font: { size: 10.5, weight: "bold" }, padding: { top: 6 } }, ticks: { color: textColor(), font: { size: 10 } }, grid: { color: gridColor() } },
+        y: { title: { display: true, text: "Croissance (%)", color: textColor(), font: { size: 10.5, weight: "bold" } }, ticks: { color: textColor(), font: { size: 10 } }, grid: { color: gridColor() } },
       },
       plugins: {
         legend: { display: false },
@@ -446,47 +490,12 @@ function renderCoverageBars() {
     .join("");
 }
 
-function openCountry(iso3: string) {
-  MAP?.closePopup();
-  const p = DATA.profiles[iso3];
-  if (!p) return;
-  setText("modal-title", p.name);
-  const meta = document.getElementById("modal-meta")!;
-  meta.innerHTML = `${p.region} · ${p.income_level} · Capitale : ${p.capital_city || "—"} · <a class="text-brand font-semibold hover:underline" href="/country/${iso3}/">Fiche pays complète →</a>`;
-
-  const indicators = ["gdp", "gdp_growth", "population", "inflation", "life_expectancy", "literacy_rate", "internet_users", "electricity_access"];
-  const grid = document.getElementById("modal-indicators")!;
-  grid.innerHTML = indicators
-    .map((ind) => {
-      const val = p.latest?.[ind];
-      const imputed = p.latest_is_imputed?.[ind];
-      return `<div class="rounded-xl bg-surface-2 p-3">
-        <div class="font-bold">${val != null ? formatValue(val, ind) : "N/A"}${imputed ? ' <span class="inline-block w-1.5 h-1.5 rounded-full bg-gold align-middle mb-0.5" title="Valeur imputée par ML"></span>' : ""}</div>
-        <div class="text-xs text-muted">${LABELS[ind] || ind}</div>
-      </div>`;
-    })
-    .join("");
-
-  CHARTS.modalTrend?.destroy();
-  const trend = p.trends?.gdp || [];
-  const ctx = (document.getElementById("chart-modal-trend") as HTMLCanvasElement).getContext("2d")!;
-  CHARTS.modalTrend = new Chart(ctx, {
-    type: "line",
-    data: { labels: trend.map((t) => t.year), datasets: [{ label: "PIB (Md US$)", data: trend.map((t) => (t.value || 0) / 1e9), borderColor: COLORS[0], backgroundColor: COLORS[0] + "22", fill: true, tension: 0.3, pointRadius: 2 }] },
-    options: lineOpts(),
-  });
-
-  const modal = document.getElementById("country-modal")!;
-  modal.classList.remove("hidden");
-  modal.classList.add("flex");
-}
-
-document.getElementById("modal-close")?.addEventListener("click", closeModal);
-document.getElementById("country-modal")?.addEventListener("click", (e) => { if (e.target === e.currentTarget) closeModal(); });
-function closeModal() {
-  const modal = document.getElementById("country-modal")!;
-  modal.classList.add("hidden");
-  modal.classList.remove("flex");
+function openCountry(iso3: string, preferred?: string) {
+  const mapIndicator = document.querySelector<HTMLSelectElement>("#map-indicator")?.value;
+  const params = new URLSearchParams({ indicator: preferred || mapIndicator || "gdp" });
+  if (mapIndicator) params.set("overviewIndicator", mapIndicator);
+  if (preferred) params.set("from", "map");
+  window.location.href = `/country/${iso3}/?${params}`;
 }
 
 main();

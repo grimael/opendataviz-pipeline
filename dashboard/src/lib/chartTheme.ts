@@ -53,14 +53,14 @@ export function barOpts() {
     responsive: true,
     maintainAspectRatio: false,
     indexAxis: "y" as const,
-    layout: { padding: { right: 8 } },
+    layout: { padding: { right: 14, left: 4, bottom: 8, top: 4 } },
     scales: {
       x: {
-        ticks: { color: textColor(), font: { size: 11 }, callback: (v: any) => compactNumber(Number(v)) },
+        ticks: { color: textColor(), font: { size: 10.5 }, callback: (v: any) => compactNumber(Number(v)) },
         grid: { color: gridColor() },
         border: { display: false },
       },
-      y: { ticks: { color: textColor(), font: { size: 11, weight: 500 } }, grid: { display: false }, border: { display: false } },
+      y: { ticks: { color: textColor(), font: { size: 10.5, weight: 500 } }, grid: { display: false }, border: { display: false } },
     },
     plugins: { legend: { display: false }, tooltip },
   };
@@ -70,15 +70,15 @@ export function lineOpts() {
   return {
     responsive: true,
     maintainAspectRatio: false,
-    layout: { padding: { bottom: 18, top: 8, left: 4, right: 10 } },
+    layout: { padding: { bottom: 12, top: 8, left: 6, right: 12 } },
     scales: {
       x: {
-        ticks: { color: textColor(), autoSkip: true, maxTicksLimit: 8, maxRotation: 0, minRotation: 0, font: { size: 11 } },
+        ticks: { color: textColor(), autoSkip: true, maxTicksLimit: 8, maxRotation: 0, minRotation: 0, font: { size: 10.5 } },
         grid: { color: gridColor() },
         border: { display: false },
       },
       y: {
-        ticks: { color: textColor(), font: { size: 11 }, callback: (v: any) => compactNumber(Number(v)) },
+        ticks: { color: textColor(), font: { size: 10.5 }, callback: (v: any) => compactNumber(Number(v)) },
         grid: { color: gridColor() },
         border: { display: false },
       },
@@ -87,7 +87,7 @@ export function lineOpts() {
       legend: {
         position: "top" as const,
         align: "end" as const,
-        labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", color: textColor(), font: { size: 11, weight: 600 } },
+        labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", color: textColor(), font: { size: 10.5, weight: 600 } },
       },
       tooltip,
     },

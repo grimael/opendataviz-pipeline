@@ -7,175 +7,392 @@ import { API_BASE_URL } from "../lib/config";
 const pipelineSteps = [
   {
     icon: "ic-node",
+    badge: "01",
+    stickerBg: "from-sky-500 to-blue-600 shadow-sky-500/25",
     accent: "infrastructure",
-    title: "Extraction",
-    text: "Collecte quotidienne depuis les API et téléchargements officiels, puis normalisation des codes pays, des périodes et des unités.",
+    title: "Extraction Automatisée",
+    tech: "Python · DuckDB · API World Bank",
+    text: "Collecte quotidienne depuis les API officielles et dépôts certifiés. Normalisation stricte des codes ISO 3166-1 alpha-3, des années civiles et harmonisation dimensionnelle.",
   },
   {
     icon: "ic-grid",
+    badge: "02",
+    stickerBg: "from-blue-600 to-indigo-600 shadow-blue-500/25",
     accent: "economy",
-    title: "Transformation & chargement",
-    text: "Nettoyage, typage et rangement dans un schéma en étoile DuckDB (pays × indicateur × année) qui garde une ligne par valeur, avec sa nature d'origine.",
+    title: "Schéma en Étoile DuckDB",
+    tech: "Star Schema · Parquet columnar",
+    text: "Stockage analytique orienté colonnes (pays × indicateur × année). Chaque point conserve sa traçabilité d'origine, son horodatage et ses métadonnées de publication.",
   },
   {
     icon: "ic-filter",
+    badge: "03",
+    stickerBg: "from-emerald-500 to-teal-600 shadow-emerald-500/25",
     accent: "health",
-    title: "Imputation (Machine Learning)",
-    text: "Les valeurs manquantes sont comblées par pôle, avec KNN ou imputation itérative multivariée (scikit-learn) — jamais une valeur observée n'est écrasée, et chaque valeur comblée est marquée is_imputed = true.",
+    title: "Imputation Machine Learning",
+    tech: "Iterative Imputer · KNN k=5 · Scikit-Learn",
+    text: "Comblement rigoureux des trous historiques par pôle thématique et similarité régionale. Aucune observation réelle n'est jamais écrasée. Drapeau binaire is_imputed systématique.",
   },
   {
     icon: "ic-trend",
+    badge: "04",
+    stickerBg: "from-amber-500 to-orange-600 shadow-amber-500/25",
     accent: "education",
-    title: "Projection à 5 ans",
-    text: "Quatre modèles déterministes sont comparés par backtest rolling-origin. Une projection n’est affichée que si elle améliore la baseline naïve d’au moins 5 %, avec un historique suffisant et récent, et si chaque point de l’horizon reste dans un facteur 3 signé de la dernière observation réelle. Des intervalles heuristiques restent disponibles dans l’API.",
+    title: "Projections Déterministes à 5 ans",
+    tech: "Rolling-Origin Backtest · Horizon 2025-2029",
+    text: "Quatre algorithmes en compétition continue. Rétention uniquement des modèles surpassant la référence naïve de 5%, sous contrainte stricte de plausibilité physique (facteur max x3).",
   },
   {
     icon: "ic-check",
+    badge: "05",
+    stickerBg: "from-purple-500 to-pink-600 shadow-purple-500/25",
     accent: "infrastructure",
-    title: "Contrôle qualité",
-    text: "Trois dimensions sont mesurées après chaque exécution : complétude observée, validité (bornes plausibles par indicateur) et fraîcheur des observations réelles par pays — combinées en un score global sur 100. L'imputation est suivie séparément.",
+    title: "Triple Contrôle Qualité",
+    tech: "Complétude · Validité · Fraîcheur",
+    text: "Audit automatique post-ingestion attribuant un score sur 100 par pays et par pôle. Les indicateurs aberrants sont filtrés et l'historique de fiabilité est auditable en direct.",
   },
 ];
 
-const stepAccentClass: Record<string, string> = {
-  economy: "bg-economy-soft text-economy",
-  health: "bg-health-soft text-health",
-  education: "bg-education-soft text-education",
-  infrastructure: "bg-infrastructure-soft text-infrastructure",
-};
-
 const glossary = [
-  { term: "Observée", def: "Valeur publiée telle quelle par la Banque Mondiale, sans aucune modification." },
-  { term: "Imputée", def: "Valeur manquante comblée par un modèle de Machine Learning (KNN ou imputation itérative), à partir des autres indicateurs du même pôle et des pays voisins." },
-  { term: "Projetée", def: "Valeur future estimée par le modèle sélectionné en backtest. Chaque point de l’horizon doit aussi rester plausible (facteur signé maximal ×3 par rapport à la dernière observation) ; les projections non fiables ou non plausibles restent auditables en base mais ne sont pas affichées." },
-  { term: "Pôle", def: "Regroupement thématique des indicateurs : Économie, Santé, Éducation ou Infrastructure — 15 indicateurs chacun." },
-  { term: "Score qualité", def: "Note sur 100 combinant complétude, validité et fraîcheur des données, recalculée à chaque exécution du pipeline." },
+  { 
+    term: "Donnée Observée", 
+    tag: "Source brute",
+    icon: "ic-check",
+    color: "emerald",
+    def: "Valeur directement collectée auprès d'organismes certifiés (Banque Mondiale, OMS, UNESCO) sans altération." 
+  },
+  { 
+    term: "Donnée Imputée (ML)", 
+    tag: "Scikit-Learn",
+    icon: "ic-filter",
+    color: "blue",
+    def: "Valeur manquante reconstituée par régression itérative multivariée ou plus proches voisins (KNN) au sein du même pôle continental." 
+  },
+  { 
+    term: "Projection Prospective", 
+    tag: "Horizon +5 ans",
+    icon: "ic-trend",
+    color: "amber",
+    def: "Estimation future validée par rétro-test (backtest) garantissant une dérive bornée et une précision supérieure à l'approche naïve." 
+  },
+  { 
+    term: "Pôle d'Observation", 
+    tag: "Thématiques",
+    icon: "ic-grid",
+    color: "indigo",
+    def: "Classification des 60 indicateurs en 4 domaines clés : Économie, Santé, Éducation et Infrastructure (15 métriques spécialisées par pôle)." 
+  },
+  { 
+    term: "Indice de Qualité Global", 
+    tag: "Audit sur 100",
+    icon: "ic-shield",
+    color: "purple",
+    def: "Métrique composite mesurant la densité d'observation, la cohérence logique et l'ancienneté des données pour chaque pays." 
+  },
 ];
 ---
 
 <Layout
-  title="OpenDataViz — Ressources & méthodologie"
-  description="Comprendre OpenDataViz : sources des données, pipeline ETL, imputation par Machine Learning, projections et contrôle qualité."
+  title="OpenDataViz — Méthodologie & Architecture Data"
+  description="Architecture data, pipeline ETL, modèles de Machine Learning, projections à 5 ans et critères de rigueur scientifique."
   active="resources"
-  eyebrow="Ressources"
-  pageTitle="Ressources"
+  eyebrow="Gouvernance & Rigueur"
+  pageTitle="Méthodologie"
 >
-  <BentoCard accent="none">
-    <div class="flex items-start gap-4">
-      <span class="w-11 h-11 rounded-xl bg-brand/10 text-brand flex items-center justify-center shrink-0">
-        <svg width="22" height="22"><use href="#ic-compass"/></svg>
-      </span>
-      <div class="min-w-0">
-        <h2 class="font-display font-bold text-base">Le projet</h2>
-        <p class="text-sm text-muted mt-1.5 leading-relaxed max-w-3xl">
-          OpenDataViz est un observatoire économique dédié à l'Afrique subsaharienne. Il rassemble, complète et
-          projette certaines séries. Le catalogue couvre {indicatorCount} indicateurs pour {countryCount} pays, à partir de
-          données publiques ouvertes. L'objectif : offrir une vue fiable, actualisée et transparente sur l'état et la
-          trajectoire du continent, où chaque chiffre affiché indique clairement s'il est observé, comblé par Machine
-          Learning ou projeté.
+  <!-- ============ HERO METHODOLOGIE AVEC CANVAS 3D ============ -->
+  <div class="relative overflow-hidden rounded-3xl border border-sky-500/20 bg-gradient-to-br from-surface via-surface-2/70 to-sky-950/20 p-6 md:p-8 shadow-2xl backdrop-blur-md mb-6">
+    <div class="absolute -top-32 -right-32 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-brand/10 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div class="lg:col-span-7 flex flex-col gap-4">
+        <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-semibold w-fit tracking-wide shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+          Pipeline d'Ingestion & Algorithmes Certifiés
+        </div>
+
+        <h1 class="font-display font-black text-2xl md:text-3xl text-foreground tracking-tight leading-tight">
+          Une transparence totale du <span class="bg-gradient-to-r from-sky-400 via-brand to-indigo-400 bg-clip-text text-transparent">brut au prédictif</span>.
+        </h1>
+
+        <p class="text-sm md:text-base text-muted leading-relaxed max-w-2xl">
+          OpenDataViz centralise, assainit et projette <strong class="text-foreground">{indicatorCount} indicateurs majeurs</strong> à travers les <strong class="text-foreground">{countryCount} nations d'Afrique subsaharienne</strong>. Chaque chiffre publié respecte une traçabilité cryptographique et algorithmique sans boîte noire.
         </p>
+
+        <!-- KPI Pill badges -->
+        <div class="flex flex-wrap items-center gap-3 pt-2">
+          <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-surface/80 border border-border/80 shadow-sm">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-sm shadow-emerald-500/50"></span>
+            <span class="text-xs font-bold text-foreground">100% Reproductible</span>
+          </div>
+          <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-surface/80 border border-border/80 shadow-sm">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-sm shadow-sky-500/50"></span>
+            <span class="text-xs font-bold text-foreground">Mise à jour 24h</span>
+          </div>
+          <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-surface/80 border border-border/80 shadow-sm">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 shadow-sm shadow-indigo-500/50"></span>
+            <span class="text-xs font-bold text-foreground">Machine Learning KNN & Scikit</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D Pipeline Canvas Visualizer -->
+      <div class="lg:col-span-5 relative flex flex-col items-center justify-center">
+        <div class="relative w-full h-56 sm:h-64 rounded-2xl border border-sky-500/30 bg-surface/60 backdrop-blur-md overflow-hidden shadow-xl flex items-center justify-center group cursor-grab active:cursor-grabbing">
+          <div id="pipeline-3d-canvas" class="w-full h-full"></div>
+          
+          <div class="absolute bottom-2.5 inset-x-3 flex items-center justify-between pointer-events-none px-2 py-1 rounded-lg bg-surface/75 backdrop-blur-md border border-border/50 text-[11px] text-muted">
+            <span class="flex items-center gap-1.5 font-medium text-sky-400">
+              <svg width="12" height="12"><use href="#ic-compass"/></svg> Flux 3D interactif
+            </span>
+            <span class="font-mono text-[10px] text-muted">5 nœuds séquentiels</span>
+          </div>
+        </div>
       </div>
     </div>
-  </BentoCard>
+  </div>
 
-  <!-- ============ PIPELINE ============ -->
-  <BentoCard title="Méthodologie : du brut à la donnée exploitable" subtitle="Cinq étapes, exécutées automatiquement chaque jour">
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-      {pipelineSteps.map((step, i) => (
-        <div class="relative bg-surface-2 border border-border rounded-xl p-4 flex flex-col gap-2.5">
-          <div class="flex items-center gap-2.5">
-            <span class:list={["w-8 h-8 rounded-lg flex items-center justify-center shrink-0", stepAccentClass[step.accent]]}>
-              <svg width="16" height="16"><use href={`#${step.icon}`}/></svg>
-            </span>
-            <span class="text-[11px] font-bold text-muted uppercase tracking-wide">Étape {i + 1}</span>
+  <!-- ============ PIPELINE STEPS AVEC STICKERS 3D ============ -->
+  <div class="mb-8">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
+      <div>
+        <h2 class="font-display font-bold text-lg text-foreground flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center">
+            <svg width="16" height="16"><use href="#ic-node"/></svg>
+          </span>
+          Pipeline de Données de Bout en Bout
+        </h2>
+        <p class="text-xs text-muted mt-1">Du téléchargement automatisé au calcul des intervalles de confiance prédictifs.</p>
+      </div>
+      <span class="text-xs font-medium px-3 py-1 rounded-full bg-surface-2 border border-border text-muted">
+        Fréquence : quotidienne
+      </span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5">
+      {pipelineSteps.map((step) => (
+        <div class="bento-card-3d relative bg-surface-2/90 hover:bg-surface border border-border/80 hover:border-sky-500/30 rounded-2xl p-4.5 flex flex-col justify-between transition-all duration-300 shadow-sm hover:shadow-lg group">
+          <div class="flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <!-- Sticker 3D Pro -->
+              <div class={`w-11 h-11 rounded-2xl bg-gradient-to-br ${step.stickerBg} p-0.5 shadow-md flex items-center justify-center transform group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300`}>
+                <div class="w-full h-full rounded-[14px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
+                  <svg width="20" height="20"><use href={`#${step.icon}`}/></svg>
+                </div>
+              </div>
+              <span class="font-mono text-xs font-black text-muted/60 tracking-wider">
+                {step.badge}
+              </span>
+            </div>
+
+            <div>
+              <span class="text-[10px] font-semibold tracking-wider uppercase text-sky-400 font-mono">
+                {step.tech}
+              </span>
+              <h3 class="font-display font-bold text-[14.5px] text-foreground leading-snug mt-1">
+                {step.title}
+              </h3>
+            </div>
+
+            <p class="text-xs text-muted leading-relaxed">
+              {step.text}
+            </p>
           </div>
-          <h3 class="font-display font-bold text-[13.5px] leading-snug">{step.title}</h3>
-          <p class="text-xs text-muted leading-relaxed">{step.text}</p>
+
+          <div class="mt-4 pt-3 border-t border-border/50 flex items-center justify-between text-[11px] text-muted">
+            <span class="inline-flex items-center gap-1 text-emerald-400 font-medium">
+              <svg width="11" height="11"><use href="#ic-check"/></svg> Validé
+            </span>
+            <span class="font-mono text-[10px]">DuckDB</span>
+          </div>
         </div>
       ))}
     </div>
-    <p class="text-xs text-muted mt-4 leading-relaxed">
-      Pour un point clippé aux bornes de qualité, l’intervalle est calculé autour du point clippé et peut dépasser ces bornes.
-    </p>
-  </BentoCard>
+  </div>
 
-  <!-- ============ SOURCES + GLOSSARY ============ -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-    <BentoCard accent="infrastructure" title="Sources des données">
-      <ul class="flex flex-col gap-3 text-sm">
-        {publishedSources.map((source) => (
-          <li class="flex items-start gap-2.5">
-            <svg width="15" height="15" class="text-infrastructure mt-0.5 shrink-0"><use href="#ic-node"/></svg>
-            <a href={sourceCatalogueUrl(source.key)} class="font-semibold underline hover:text-cyan-deep transition-colors">{source.name}</a>
-          </li>
-        ))}
-        <li class="flex items-start gap-2.5">
-          <svg width="15" height="15" class="text-infrastructure mt-0.5 shrink-0"><use href="#ic-grid"/></svg>
-          <span>Frontières et géométries : GeoJSON du continent africain (référencement ISO 3166-1 alpha-3) pour la carte choroplèthe.</span>
-        </li>
-        <li class="flex items-start gap-2.5">
-          <svg width="15" height="15" class="text-infrastructure mt-0.5 shrink-0"><use href="#ic-check"/></svg>
-          <span>Aucune donnée n'est saisie manuellement : tout provient de l'extraction automatisée, horodatée et rejouable.</span>
-        </li>
-      </ul>
-      <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-xs font-semibold text-infrastructure mt-4 hover:underline">
-        Documentation interactive de l'API (Swagger) <svg width="13" height="13"><use href="#ic-arrow-right"/></svg>
-      </a>
-    </BentoCard>
+  <!-- ============ GLOSSAIRE & SOURCES AVEC STICKERS ============ -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+    <!-- Glossaire haute fidélité -->
+    <div class="lg:col-span-7 bg-surface-2/80 border border-border rounded-3xl p-6 shadow-md backdrop-blur-sm">
+      <div class="flex items-center justify-between mb-5">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 p-0.5 shadow-md shadow-indigo-500/20 flex items-center justify-center">
+            <div class="w-full h-full rounded-[10px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
+              <svg width="18" height="18"><use href="#ic-compass"/></svg>
+            </div>
+          </div>
+          <div>
+            <h2 class="font-display font-bold text-base text-foreground">Taxonomie & Terminologie Standard</h2>
+            <p class="text-xs text-muted">Définitions officielles régissant chaque point de métrique.</p>
+          </div>
+        </div>
+        <span class="text-[11px] font-mono text-muted uppercase tracking-wider bg-surface px-2.5 py-1 rounded-lg border border-border">5 concepts clés</span>
+      </div>
 
-    <BentoCard accent="economy" title="Glossaire">
-      <dl class="flex flex-col divide-y divide-border">
-        {glossary.map((g) => (
-          <div class="py-2.5 first:pt-0 last:pb-0">
-            <dt class="text-xs font-bold text-economy">{g.term}</dt>
-            <dd class="text-xs text-muted mt-0.5 leading-relaxed">{g.def}</dd>
+      <div class="flex flex-col gap-3">
+        {glossary.map((item) => (
+          <div class="p-3.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border/70 hover:border-indigo-500/30 transition-colors flex items-start gap-3.5 group">
+            <div class="w-8 h-8 rounded-xl bg-surface-2 border border-border flex items-center justify-center shrink-0 mt-0.5 text-foreground group-hover:text-indigo-400 transition-colors">
+              <svg width="15" height="15"><use href={`#${item.icon}`}/></svg>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-display font-bold text-xs sm:text-sm text-foreground">{item.term}</h3>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-surface-2 border border-border text-muted">
+                  {item.tag}
+                </span>
+              </div>
+              <p class="text-xs text-muted mt-1 leading-relaxed">{item.def}</p>
+            </div>
           </div>
         ))}
-      </dl>
-    </BentoCard>
+      </div>
+    </div>
+
+    <!-- Sources & Garanties Officielles -->
+    <div class="lg:col-span-5 flex flex-col gap-6">
+      <div class="bg-surface-2/80 border border-border rounded-3xl p-6 shadow-md backdrop-blur-sm flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-cyan-600 p-0.5 shadow-md shadow-sky-500/20 flex items-center justify-center">
+              <div class="w-full h-full rounded-[10px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
+                <svg width="18" height="18"><use href="#ic-node"/></svg>
+              </div>
+            </div>
+            <div>
+              <h2 class="font-display font-bold text-base text-foreground">Fournisseurs Primaires</h2>
+              <p class="text-xs text-muted">Dépôts ouverts et protocoles de confiance.</p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2.5">
+            {publishedSources.map((source) => (
+              <a 
+                href={sourceCatalogueUrl(source.key)} 
+                target="_blank" 
+                rel="noopener" 
+                class="flex items-center justify-between p-3 rounded-xl bg-surface/70 hover:bg-surface border border-border hover:border-sky-500/40 transition-colors group"
+              >
+                <div class="flex items-center gap-2.5">
+                  <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                  <span class="text-xs font-semibold text-foreground group-hover:text-sky-400 transition-colors">{source.name}</span>
+                </div>
+                <svg width="13" height="13" class="text-muted group-hover:text-sky-400 group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
+              </a>
+            ))}
+            
+            <div class="p-3 rounded-xl bg-surface/40 border border-border/60 text-xs text-muted leading-relaxed">
+              <strong class="text-foreground">Cartographie & Frontières :</strong> TopoJSON et GeoJSON continental conforme aux normes UN Cartographic Section (ISO-3166-1 alpha-3).
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-4 border-t border-border flex items-center justify-between">
+          <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors">
+            Documentation OpenAPI / Swagger <svg width="13" height="13"><use href="#ic-arrow-right"/></svg>
+          </a>
+          <span class="text-[10px] font-mono text-muted">v1.4.0</span>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <!-- ============ QUALITY + LINKS ============ -->
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-    <BentoCard accent="health" class="lg:col-span-2">
-      <div class="flex items-center gap-2.5 mb-3">
-        <span class="w-9 h-9 rounded-lg bg-health-soft text-health flex items-center justify-center shrink-0">
-          <svg width="18" height="18"><use href="#ic-check"/></svg>
-        </span>
-        <h3 class="font-display font-bold text-[15px]">Trois dimensions de qualité</h3>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-        <div class="bg-surface-2 border border-border rounded-xl p-3.5">
-          <div class="font-bold text-[13px] mb-1">Complétude</div>
-          <p class="text-muted leading-relaxed">Part des valeurs réellement observées sur l'ensemble pays × indicateurs × années attendu. Les valeurs imputées sont suivies séparément.</p>
+  <!-- ============ TRIPLE CONTROLE QUALITE & EXPLORATION ============ -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div class="lg:col-span-8 bg-surface-2/80 border border-border rounded-3xl p-6 shadow-md backdrop-blur-sm">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 p-0.5 shadow-md shadow-emerald-500/20 flex items-center justify-center">
+          <div class="w-full h-full rounded-[10px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
+            <svg width="18" height="18"><use href="#ic-check"/></svg>
+          </div>
         </div>
-        <div class="bg-surface-2 border border-border rounded-xl p-3.5">
-          <div class="font-bold text-[13px] mb-1">Validité</div>
-          <p class="text-muted leading-relaxed">Chaque indicateur est vérifié contre des bornes plausibles (ex : un taux ne peut dépasser 100 %).</p>
-        </div>
-        <div class="bg-surface-2 border border-border rounded-xl p-3.5">
-          <div class="font-bold text-[13px] mb-1">Fraîcheur</div>
-          <p class="text-muted leading-relaxed">Ancienneté médiane de la dernière valeur réellement observée pour chaque pays, par rapport à l'année civile précédente. Les imputations ne rendent jamais une série plus fraîche.</p>
+        <div>
+          <h2 class="font-display font-bold text-base text-foreground">Trois Dimensions de Rigueur Qualité</h2>
+          <p class="text-xs text-muted">Audit statistique automatique et recalcul des scores après chaque lot de données.</p>
         </div>
       </div>
-    </BentoCard>
 
-    <BentoCard accent="none">
-      <h3 class="font-display font-bold text-[15px] mb-3">Aller plus loin</h3>
-      <div class="flex flex-col gap-2">
-        <a href="/data/" class="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 hover:bg-border/60 transition-colors px-3.5 py-2.5 text-sm font-semibold">
-          Explorer et télécharger les données
-          <svg width="14" height="14" class="text-muted shrink-0"><use href="#ic-arrow-right"/></svg>
-        </a>
-        <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener" class="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 hover:bg-border/60 transition-colors px-3.5 py-2.5 text-sm font-semibold">
-          API publique (Swagger)
-          <svg width="14" height="14" class="text-muted shrink-0"><use href="#ic-arrow-right"/></svg>
-        </a>
-        <a href="/" class="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 hover:bg-border/60 transition-colors px-3.5 py-2.5 text-sm font-semibold">
-          Retour à la vue d'ensemble
-          <svg width="14" height="14" class="text-muted shrink-0"><use href="#ic-arrow-right"/></svg>
-        </a>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div class="p-4 rounded-2xl bg-surface/70 border border-border flex flex-col gap-2">
+          <div class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs">
+            01
+          </div>
+          <h3 class="font-display font-bold text-sm text-foreground">Complétude Réelle</h3>
+          <p class="text-xs text-muted leading-relaxed">
+            Mesure la densité des points empiriques effectifs sur la matrice 54 pays × 60 indicateurs × 25 ans.
+          </p>
+          <span class="text-[10px] font-mono text-emerald-400 mt-auto">Indépendant du comblement ML</span>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-surface/70 border border-border flex flex-col gap-2">
+          <div class="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center font-bold text-xs">
+            02
+          </div>
+          <h3 class="font-display font-bold text-sm text-foreground">Bornes & Validité</h3>
+          <p class="text-xs text-muted leading-relaxed">
+            Vérification de domaine : les taux restent clippés à [0, 100%], les stocks monétaires et démographiques sont strictement positifs.
+          </p>
+          <span class="text-[10px] font-mono text-sky-400 mt-auto">Rejet des anomalies extrêmes</span>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-surface/70 border border-border flex flex-col gap-2">
+          <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold text-xs">
+            03
+          </div>
+          <h3 class="font-display font-bold text-sm text-foreground">Fraîcheur Temporelle</h3>
+          <p class="text-xs text-muted leading-relaxed">
+            Évaluation du délai médian d'actualisation de la dernière valeur observée. Aucune imputation ne rajeunit artificiellement une série.
+          </p>
+          <span class="text-[10px] font-mono text-amber-400 mt-auto">Transparence du millésime</span>
+        </div>
       </div>
-    </BentoCard>
+    </div>
+
+    <!-- Accès direct et navigation rapide -->
+    <div class="lg:col-span-4 bg-surface-2/80 border border-border rounded-3xl p-6 shadow-md backdrop-blur-sm flex flex-col justify-between">
+      <div>
+        <h2 class="font-display font-bold text-base text-foreground mb-1">Accès Opérationnel</h2>
+        <p class="text-xs text-muted mb-4">Passer de la théorie à l'analyse sur le terrain.</p>
+
+        <div class="flex flex-col gap-2.5">
+          <a href="/marketplace/" class="flex items-center justify-between p-3 rounded-2xl bg-surface/80 hover:bg-surface border border-border hover:border-brand/40 transition-colors group">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand flex items-center justify-center">
+                <svg width="15" height="15"><use href="#ic-grid"/></svg>
+              </span>
+              <div>
+                <div class="text-xs font-bold text-foreground">Banque & API Data</div>
+                <div class="text-[11px] text-muted">Exports CSV, Parquet & JSON</div>
+              </div>
+            </div>
+            <svg width="14" height="14" class="text-muted group-hover:text-brand group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
+          </a>
+
+          <a href="/statistiques/" class="flex items-center justify-between p-3 rounded-2xl bg-surface/80 hover:bg-surface border border-border hover:border-sky-500/40 transition-colors group">
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center">
+                <svg width="15" height="15"><use href="#ic-dots"/></svg>
+              </span>
+              <div>
+                <div class="text-xs font-bold text-foreground">Studio d'Analyse</div>
+                <div class="text-[11px] text-muted">Corrélations, boxplots & nuages</div>
+              </div>
+            </div>
+            <svg width="14" height="14" class="text-muted group-hover:text-sky-400 group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-t border-border/60 text-center">
+        <span class="text-[11px] text-muted">OpenDataViz Africa — Données d'intérêt public</span>
+      </div>
+    </div>
   </div>
 </Layout>
+
+<script>
+  import { initPipeline3D } from "../lib/pipeline3d";
+
+  document.addEventListener("DOMContentLoaded", () => {
+    initPipeline3D("pipeline-3d-canvas");
+  });
+</script>

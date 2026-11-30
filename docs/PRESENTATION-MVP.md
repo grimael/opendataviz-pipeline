@@ -2,7 +2,7 @@
 
 **Date** : 29 novembre 2026
 **Branche livrée** : `feat/phase1-data-foundation` (dernier commit `0da12d9`)
-**CI** : 4 jobs verts — backend (134 tests), frontend, dbt, orchestration
+**CI** : quatre jobs validés sur `main` — backend, frontend, dbt et orchestration.
 
 ---
 
@@ -10,7 +10,7 @@
 
 OpenDataViz est une **plateforme d'intelligence économique africaine** :
 
-- 54 pays, 60 indicateurs, 2 sources officielles (World Bank WDI, IMF WEO) ;
+- 54 pays, 88 indicateurs publiés et 10 sources, avec une couverture variable selon les séries ;
 - données observées, imputées par ML et projetées, avec provenance ;
 - API versionnée et copilote ancré sur les données ;
 - 5 pages produit : Overview, Explorer, Country Intelligence, API Marketplace, Copilote.
@@ -26,20 +26,20 @@ actionnables. OpenDataViz les unifie, les documente et les rend interrogeables.
 
 | Brique | Détail |
 |---|---|
-| Ingestion World Bank | dlt, 60 indicateurs, 54 pays |
+| Ingestion | Banque mondiale et neuf autres fournisseurs, avec normalisation des séries pays-année |
 | Ingestion IMF WEO | SDMX 2.1, 7 indicateurs macro, projections |
 | Archive brute | Parquet versionné `vintage=YYYY-MM-DD` + manifeste SHA-256 |
 | Validation | Pandera avant publication de chaque vintage |
 | Transformation | dbt : staging → union → `mart_country_indicator_year` |
 | Orchestration | Dagster : 3 assets, job quotidien, schedule 06:00 UTC |
-| CI | 4 jobs, 134 tests, ruff, build Astro |
+| CI | 4 jobs, tests Python, Ruff, build Astro et validation dbt |
 
 ### Phase 2 — produit
 
 | Page | Route | Contenu |
 |---|---|---|
 | Overview | `/` | recherche pays, KPI, carte, classements, modal |
-| Explorer | `/explorer/` | filtres pôle/indicateur/région/revenu/année, top 15, tableau, CSV |
+| Analyse pays | `/country/{ISO3}/#analyse-pays` | filtres par pôle, indicateur, période et statut, comparaison de deux pays, tableau annuel |
 | Country Intelligence | `/country/{ISO3}/` | 54 fiches : scores, couverture, trajectoire, projections, rangs |
 | Copilote | `/assistant/` | questions en langage naturel, citations, outils |
 | API Marketplace | `/marketplace/` | paliers, catalogue, curl, statut live |
@@ -49,21 +49,11 @@ actionnables. OpenDataViz les unifie, les documente et les rend interrogeables.
 ## 3. L'architecture
 
 ```
-World Bank API ─┐
-                ├─ dlt → archive Parquet versionnée → DuckDB
-IMF WEO API ────┘         (manifeste + SHA-256 + licence)
-                                   │
-                                   ▼
-                         dbt staging → union → mart
-                                   │
-                    ┌──────────────┼──────────────┐
-                    ▼              ▼              ▼
-                 FastAPI v1     Dashboard      Dagster
-                 /v1/...        statique       (orchestration)
-                    │              │
-                    └──────┬───────┘
-                           ▼
-                    Copilote LangGraph
+API et téléchargements officiels
+  ├─ Pipeline de publication → entrepôt DuckDB → FastAPI et Copilote
+  │                                            → fichiers JSON → dashboard Astro
+  └─ Ingestion dlt → archives Parquet versionnées → dbt (staging, union, mart)
+      Dagster orchestre les traitements déclarés dans le graphe d’actifs.
 ```
 
 **Choix structurants** :
@@ -122,7 +112,7 @@ statique.
 ### Copilote
 
 Graphe LangGraph : `classify → collect → answer`. Détecte pays, indicateur et
-intention ; interroge l'entrepôt ; répond avec citations World Bank / IMF /
+intention ; interroge l'entrepôt ; indique la provenance de la série ou des
 projections. Exemples : « Quel est le PIB du Kenya ? », « Compare le Kenya et
 le Nigeria ».
 
@@ -138,11 +128,11 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 | Indicateur | Valeur |
 |---|---|
 | Pays couverts | 54 |
-| Indicateurs | 60 |
-| Sources officielles | 2 (World Bank, IMF) |
+| Indicateurs publiés | 88 |
+| Sources | 10 |
 | Pages générées | 65 (54 fiches + 11 pages) |
-| Tests | 134 |
-| Nœuds dbt | 27 (PASS) |
+| Tests Python | 157 |
+| Modèles et tests dbt | 73 vérifications réussies |
 | Jobs CI | 4 |
 | Endpoints v1 | 3 (+ routes legacy) |
 
@@ -150,7 +140,7 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 
 ## 7. Qualité et preuves
 
-- **Tests** : 134 passed, dont ingestion, dbt, API, copilote, orchestration.
+- **Vérification** : 157 tests Python, 73 modèles et tests dbt, et 65 pages Astro générées.
 - **CI** : backend Python 3.12, frontend Node 22, dbt DuckDB, Dagster.
 - **Données** : archive versionnée, manifeste, SHA-256, validation Pandera,
   tests dbt (unicité, not_null, valeurs acceptées).
@@ -163,7 +153,7 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 
 | Sujet | État |
 |---|---|
-| Déploiement Render | code poussé, déploiement à déclencher |
+| Déploiement Render | dashboard et API déployés séparément, voir le [guide d’exploitation](../DEPLOY.md) |
 | Clés API / quotas | page marketplace, application en V2 |
 | Cartographie avancée | Leaflet actuel ; MapLibre/Deck.gl en V2 |
 | Clé LLM production | expirée ; le copilote déterministe contourne |
@@ -192,11 +182,12 @@ live via `/v1/meta`. L'API est versionnée (`/v1`) et documentée par OpenAPI.
 - **Cartographie** : fond sombre Esri, choroplèthe + bulles proportionnelles, légende min/max, palmarès top 5 / à surveiller, clic pays.
 - **Overview** : KPI resserrés, nouveaux graphiques croissance vs inflation et couverture par pôle.
 - **Country Intelligence** : radar des quatre scores, trajectoire compacte, rangs visibles.
-- **Bibliothèque de données** : 60 indicateurs, recherche, filtres, aperçu + graphique, téléchargements CSV/Excel/Stata/SPSS/Parquet (observé ou complet), export du catalogue.
+- **Bibliothèque de données** : catalogue publié, recherche et filtres par pôle ou source, aperçu des séries et téléchargements.
+- **Navigation mobile** : le menu latéral permet d’accéder aux mêmes rubriques que sur ordinateur. Il se ferme depuis le bouton de fermeture, en touchant le fond ou avec Échap.
 - **Analysis Studio** : sélection manuelle X/Y par pôle, 5 types de graphiques, groupes région/revenu/pôle, presets, corrélation de Pearson, top/flop, matrice de corrélation, exports PNG/CSV.
 - **Copilote** : deux colonnes, prompts classés, réponses avec outils, citations cliquables, suggestions de suivi, panneau de contexte.
 
-Les sources restent **World Bank WDI** et **IMF WEO** à ce stade ; l'architecture d'ingestion est prête pour l'ajout de nouvelles sources.
+Les dix sources publiées figurent dans le [README](../README.md#couverture-des-données).
 
 ### Dernière itération design (retours utilisateur)
 
@@ -207,7 +198,7 @@ Les sources restent **World Bank WDI** et **IMF WEO** à ce stade ; l'architectu
 - **Copilote** : console plein écran (panneau latéral supprimé), prompts, citations et outils dans les messages.
 - **Nettoyage** : graphiques extrêmes filtrés (2–98e percentile) pour éviter qu'un outlier écrase l'échelle.
 
-**Sources** : toujours World Bank WDI + IMF WEO ; l'architecture d'ingestion est prête pour de nouvelles sources.
+**Sources** : les liens vers les fournisseurs ouvrent le catalogue filtré sur leurs séries.
 
 ### Studio v3 — palette complète
 

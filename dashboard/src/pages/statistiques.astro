@@ -209,9 +209,97 @@ const btnPrimary =
   title="OpenDataViz — Studio d'analyse"
   description="Studio d'analyse éditable : 13 types de graphiques, sélection multi-variables, périmètre indépendant par panneau (année, région, revenu, imputées), export PNG, SVG et CSV."
   active="statistics"
-  eyebrow="Analyse"
-  pageTitle="Studio d'analyse"
+  eyebrow="Atelier Multidimensionnel"
+  pageTitle="Studio d'Analyse"
 >
+  <!-- ============ HERO STATISTIQUE AVEC CUBE TENSORIEL 3D ============ -->
+  <div class="relative overflow-hidden rounded-3xl border border-sky-500/25 bg-gradient-to-br from-surface via-surface-2/70 to-indigo-950/25 p-5 md:p-7 shadow-2xl backdrop-blur-md mb-4">
+    <div class="absolute -top-32 -right-32 w-80 h-80 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="absolute -bottom-32 -left-32 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+    <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+      <div class="lg:col-span-8 flex flex-col gap-3">
+        <div class="inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-semibold w-fit tracking-wide shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+          Espace d'Exploration Multivariée Hautes Dimensions
+        </div>
+
+        <h1 class="font-display font-black text-2xl md:text-3xl text-foreground tracking-tight leading-tight">
+          Visualisez les dynamiques africaines sous <span class="bg-gradient-to-r from-sky-400 via-brand to-indigo-400 bg-clip-text text-transparent">tous les angles</span>.
+        </h1>
+
+        <p class="text-xs md:text-sm text-muted leading-relaxed max-w-2xl">
+          Combinez librement 13 modèles graphiques, croisez les 60 indicateurs et isolez des trajectoires par sous-région, cohorte de revenu ou granularité temporelle.
+        </p>
+
+        <!-- Stickers Métiers Spécialisés -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-surface/80 border border-border/75 shadow-sm">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 p-0.5 shadow-sm flex items-center justify-center shrink-0">
+              <div class="w-full h-full rounded-[6px] bg-surface/20 flex items-center justify-center text-white">
+                <svg width="14" height="14"><use href="#ic-dots"/></svg>
+              </div>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[11px] font-bold text-foreground truncate">Nuages & Bulles</div>
+              <div class="text-[9px] text-muted truncate">Corrélations directes</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-surface/80 border border-border/75 shadow-sm">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 p-0.5 shadow-sm flex items-center justify-center shrink-0">
+              <div class="w-full h-full rounded-[6px] bg-surface/20 flex items-center justify-center text-white">
+                <svg width="14" height="14"><use href="#ic-bars"/></svg>
+              </div>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[11px] font-bold text-foreground truncate">Distributions</div>
+              <div class="text-[9px] text-muted truncate">Boxplots & Histos</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-surface/80 border border-border/75 shadow-sm">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 p-0.5 shadow-sm flex items-center justify-center shrink-0">
+              <div class="w-full h-full rounded-[6px] bg-surface/20 flex items-center justify-center text-white">
+                <svg width="14" height="14"><use href="#ic-trend"/></svg>
+              </div>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[11px] font-bold text-foreground truncate">Séries & Aires</div>
+              <div class="text-[9px] text-muted truncate">Évolutions 2000-24</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-surface/80 border border-border/75 shadow-sm">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-pink-600 p-0.5 shadow-sm flex items-center justify-center shrink-0">
+              <div class="w-full h-full rounded-[6px] bg-surface/20 flex items-center justify-center text-white">
+                <svg width="14" height="14"><use href="#ic-grid"/></svg>
+              </div>
+            </div>
+            <div class="min-w-0">
+              <div class="text-[11px] font-bold text-foreground truncate">Matrices Heatmap</div>
+              <div class="text-[9px] text-muted truncate">Multi-variables</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D Statistical Cube Container -->
+      <div class="lg:col-span-4 relative flex flex-col items-center justify-center">
+        <div class="relative w-full h-48 sm:h-52 rounded-2xl border border-sky-500/30 bg-surface/60 backdrop-blur-md overflow-hidden shadow-xl flex items-center justify-center group cursor-grab active:cursor-grabbing">
+          <div id="studio-cube-3d" class="w-full h-full"></div>
+          
+          <div class="absolute bottom-2.5 inset-x-3 flex items-center justify-between pointer-events-none px-2 py-1 rounded-lg bg-surface/80 backdrop-blur-md border border-border/50 text-[10.5px] text-muted">
+            <span class="flex items-center gap-1.5 font-medium text-sky-400">
+              <svg width="12" height="12"><use href="#ic-compass"/></svg> Tenseur 3D interactif
+            </span>
+            <span class="font-mono text-[9.5px] text-muted">Pays × Indicateurs × Années</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <section id="studio" class="flex min-w-0 flex-col gap-4" aria-label="Studio d'analyse multi-graphiques">
     <!-- ==================== TOOLBAR ==================== -->
     <div
@@ -659,4 +747,9 @@ const btnPrimary =
 
 <script>
   import "../lib/statistics-app";
+  import { initStatStudio3D } from "../lib/pipeline3d";
+
+  document.addEventListener("DOMContentLoaded", () => {
+    initStatStudio3D("studio-cube-3d");
+  });
 </script>

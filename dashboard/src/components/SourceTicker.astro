@@ -1,0 +1,38 @@
+---
+import { publishedSources, sourceCatalogueUrl } from "../lib/published-data";
+import { sourceLogo } from "../lib/source-logos";
+
+const sources = publishedSources.map((source) => ({
+  ...source,
+  logo: sourceLogo(source.key),
+}));
+const loop = [...sources, ...sources];
+---
+
+<section class="source-band" aria-label="Sources officielles des données">
+  <div class="source-band-label">
+    <span class="source-band-dot" aria-hidden="true"></span>
+    Sources officielles
+    <span class="source-band-count">{sources.length}</span>
+  </div>
+  <div class="source-band-viewport">
+    <div class="source-band-track">
+      {loop.map((source, index) =>
+        source.logo ? (
+          <a
+            href={sourceCatalogueUrl(source.key)}
+            class="source-logo"
+            title={source.name}
+            aria-label={`${source.name} — voir le catalogue`}
+            tabindex={index >= sources.length ? -1 : undefined}
+          >
+            <img src={source.logo} alt="" width="96" height="28" loading="lazy" decoding="async" />
+            <span class="sr-only">{source.name}</span>
+          </a>
+        ) : (
+          <span class="source-logo source-logo-text">{source.name}</span>
+        ),
+      )}
+    </div>
+  </div>
+</section>

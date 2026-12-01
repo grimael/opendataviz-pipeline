@@ -19,17 +19,18 @@ export function initPipeline3D(containerId: string = "pipeline-3d-canvas") {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
   const rootGroup = new THREE.Group();
   scene.add(rootGroup);
 
   const stageColors = [
-    0x0284c7, // Sky (Extraction)
-    0x2563eb, // Blue (DuckDB Star Schema)
-    0x059669, // Emerald (ML Imputation)
-    0xd97706, // Amber (Projections 5y)
-    0x9333ea, // Purple (Quality Controls)
+    0x7d9fe8, // Light cobalt (Extraction)
+    0x1d4ed8, // Cobalt (DuckDB Star Schema)
+    0x172554, // Navy (ML Imputation)
+    0xb45309, // Gold (Projections 5y)
+    0xc2673d, // Clay (Quality Controls)
   ];
 
   const nodeCount = 5;
@@ -193,7 +194,12 @@ export function initPipeline3D(containerId: string = "pipeline-3d-canvas") {
     renderer.render(scene, camera);
   };
 
-  animate();
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // Static frame for users who ask their system to reduce motion.
+    renderer.render(scene, camera);
+  } else {
+    animate();
+  }
 
   return () => {
     cancelAnimationFrame(reqId);
@@ -222,6 +228,7 @@ export function initStatStudio3D(containerId: string = "studio-cube-3d") {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
   const cubeGroup = new THREE.Group();
@@ -231,7 +238,7 @@ export function initStatStudio3D(containerId: string = "studio-cube-3d") {
   const gap = 6.5;
   const cubes: { mesh: THREE.Mesh; ox: number; oy: number; oz: number; speed: number }[] = [];
 
-  const polePalette = [0x2563eb, 0x059669, 0xd97706, 0x0284c7];
+  const polePalette = [0x1d4ed8, 0x172554, 0xb45309, 0xc2673d];
   const geom = new THREE.BoxGeometry(4.2, 4.2, 4.2);
   const edgesGeom = new THREE.EdgesGeometry(geom);
 
@@ -357,7 +364,12 @@ export function initStatStudio3D(containerId: string = "studio-cube-3d") {
     renderer.render(scene, camera);
   };
 
-  animate();
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // Static frame for users who ask their system to reduce motion.
+    renderer.render(scene, camera);
+  } else {
+    animate();
+  }
 
   return () => {
     cancelAnimationFrame(reqId);
@@ -386,6 +398,7 @@ export function initAssistantOrb3D(containerId: string = "assistant-orb-3d") {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
   const orbGroup = new THREE.Group();
@@ -496,7 +509,12 @@ export function initAssistantOrb3D(containerId: string = "assistant-orb-3d") {
     renderer.render(scene, camera);
   };
 
-  animate();
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // Static frame for users who ask their system to reduce motion.
+    renderer.render(scene, camera);
+  } else {
+    animate();
+  }
 
   return () => {
     cancelAnimationFrame(reqId);
@@ -525,6 +543,7 @@ export function initApiGateway3D(containerId: string = "api-gateway-3d") {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
   const group = new THREE.Group();
@@ -644,7 +663,12 @@ export function initApiGateway3D(containerId: string = "api-gateway-3d") {
     renderer.render(scene, camera);
   };
 
-  animate();
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // Static frame for users who ask their system to reduce motion.
+    renderer.render(scene, camera);
+  } else {
+    animate();
+  }
 
   return () => {
     cancelAnimationFrame(reqId);
@@ -673,6 +697,7 @@ export function initDataVault3D(containerId: string = "data-vault-3d") {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
   const root = new THREE.Group();
@@ -762,7 +787,12 @@ export function initDataVault3D(containerId: string = "data-vault-3d") {
     renderer.render(scene, camera);
   };
 
-  animate();
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    // Static frame for users who ask their system to reduce motion.
+    renderer.render(scene, camera);
+  } else {
+    animate();
+  }
 
   return () => {
     cancelAnimationFrame(reqId);

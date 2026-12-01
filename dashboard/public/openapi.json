@@ -1,0 +1,674 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "OpenDataViz API",
+    "version": "1.0.0",
+    "summary": "Indicateurs économiques, sociaux et d'infrastructure africains, avec provenance et projections.",
+    "description": "API REST en lecture publique pour les données publiées par OpenDataViz. Chaque valeur expose sa source, son statut d'imputation et sa méthode ; les projections portent leurs intervalles et leurs métriques de backtest. Les erreurs sont renvoyées en JSON sous la forme `{\"detail\": \"...\"}`.",
+    "contact": {
+      "name": "OpenDataViz",
+      "url": "https://opendataviz-dashboard.onrender.com",
+      "email": "contact@opendataviz.africa"
+    },
+    "license": {
+      "name": "Licence ouverte — attribution requise",
+      "url": "https://opendataviz-dashboard.onrender.com/resources/"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://opendataviz-api.onrender.com",
+      "description": "Production"
+    },
+    {
+      "url": "http://localhost:8000",
+      "description": "Développement local (uvicorn api.main:app)"
+    }
+  ],
+  "tags": [
+    { "name": "Santé", "description": "Disponibilité de l'API et de la base." },
+    { "name": "Référentiels", "description": "Pays et catalogue d'indicateurs." },
+    { "name": "Données", "description": "Séries historiques observées et imputées." },
+    { "name": "Projections", "description": "Prévisions backtestées à cinq ans." },
+    { "name": "Exports", "description": "Téléchargements tabulaires reproductibles." },
+    { "name": "v1", "description": "Contrat versionné : métadonnées, intelligence pays et copilote." }
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": ["Santé"],
+        "summary": "Point d'entrée",
+        "operationId": "root",
+        "responses": {
+          "200": {
+            "description": "Nom du service et liens utiles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string", "examples": ["OpenDataViz API"] },
+                    "docs": { "type": "string", "examples": ["/docs"] },
+                    "health": { "type": "string", "examples": ["/health"] }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": ["Santé"],
+        "summary": "État du service",
+        "operationId": "health",
+        "description": "Connectivité DuckDB, volumétrie des faits et projections, configuration du modèle de langage.",
+        "responses": {
+          "200": {
+            "description": "Statut détaillé.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthStatus" }
+              }
+            }
+          },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/countries": {
+      "get": {
+        "tags": ["Référentiels"],
+        "summary": "Liste des pays",
+        "operationId": "listCountries",
+        "parameters": [
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "description": "Filtre une région, par exemple `West Africa`.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pays triés par nom.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Country" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/indicators": {
+      "get": {
+        "tags": ["Référentiels"],
+        "summary": "Catalogue d'indicateurs",
+        "operationId": "listIndicators",
+        "parameters": [
+          {
+            "name": "pole",
+            "in": "query",
+            "required": false,
+            "description": "Pôle thématique : `Economy`, `Health`, `Education`, `Infrastructure`.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Indicateurs groupés par pôle.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/Indicator" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/data/{indicator_code}": {
+      "get": {
+        "tags": ["Données"],
+        "summary": "Séries historiques d'un indicateur",
+        "operationId": "getIndicatorData",
+        "parameters": [
+          { "$ref": "#/components/parameters/IndicatorCode" },
+          { "$ref": "#/components/parameters/CountryFilter" },
+          { "$ref": "#/components/parameters/YearFrom" },
+          { "$ref": "#/components/parameters/YearTo" },
+          {
+            "name": "include_imputed",
+            "in": "query",
+            "required": false,
+            "description": "`false` pour ne retourner que les valeurs réellement observées.",
+            "schema": { "type": "boolean", "default": true }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Observations annuelles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/DataPoint" }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/projections/{indicator_code}": {
+      "get": {
+        "tags": ["Projections"],
+        "summary": "Projections à cinq ans",
+        "operationId": "getIndicatorProjections",
+        "parameters": [
+          { "$ref": "#/components/parameters/IndicatorCode" },
+          { "$ref": "#/components/parameters/CountryFilter" },
+          {
+            "name": "reliable_only",
+            "in": "query",
+            "required": false,
+            "description": "Ne conserver que les projections validées par backtest.",
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projections avec intervalles 80/95, MASE et fiabilité.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ProjectionPoint" }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/export/{indicator_code}": {
+      "get": {
+        "tags": ["Exports"],
+        "summary": "Export tabulaire d'un indicateur",
+        "operationId": "exportIndicator",
+        "parameters": [
+          { "$ref": "#/components/parameters/IndicatorCode" },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "Format de sortie.",
+            "schema": { "type": "string", "enum": ["csv", "xlsx", "parquet", "dta", "sav"], "default": "csv" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fichier tabulaire.",
+            "content": {
+              "text/csv": { "schema": { "type": "string" } },
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": { "schema": { "type": "string", "format": "binary" } },
+              "application/octet-stream": { "schema": { "type": "string", "format": "binary" } }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/export/bundle": {
+      "get": {
+        "tags": ["Exports"],
+        "summary": "Export multi-indicateurs",
+        "operationId": "exportBundle",
+        "parameters": [
+          {
+            "name": "indicators",
+            "in": "query",
+            "required": true,
+            "description": "Codes séparés par des virgules (60 maximum).",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["csv", "xlsx", "parquet"], "default": "csv" }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "`observed` exclut les valeurs imputées.",
+            "schema": { "type": "string", "enum": ["all", "observed"], "default": "all" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Fichier long (une ligne par pays, indicateur et année)." },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/meta": {
+      "get": {
+        "tags": ["v1"],
+        "summary": "Métadonnées publiques",
+        "operationId": "apiMeta",
+        "description": "Version, statut et inventaire de couverture du contrat v1.",
+        "responses": {
+          "200": {
+            "description": "Métadonnées de l'API.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "version": { "type": "string" },
+                    "status": { "type": "string" },
+                    "coverage": {
+                      "type": "object",
+                      "properties": {
+                        "countries": { "type": "integer" },
+                        "indicators": { "type": "integer" },
+                        "facts": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/v1/countries/{iso3}/intelligence": {
+      "get": {
+        "tags": ["v1"],
+        "summary": "Digital twin pays",
+        "operationId": "countryIntelligence",
+        "parameters": [
+          {
+            "name": "iso3",
+            "in": "path",
+            "required": true,
+            "description": "Code ISO 3166-1 alpha-3, par exemple `KEN`.",
+            "schema": { "type": "string", "pattern": "^[A-Za-z]{3}$" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scores par pilier, couverture, rangs et projections.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CountryIntelligence" }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/v1/copilot/ask": {
+      "post": {
+        "tags": ["v1"],
+        "summary": "Copilote ancré sur les données",
+        "operationId": "copilotAsk",
+        "description": "Réponse conversationnelle avec citations et trace des outils appelés.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CopilotRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Réponse sourcée.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CopilotResponse" }
+              }
+            }
+          },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "503": { "$ref": "#/components/responses/ServiceUnavailable" }
+        }
+      }
+    },
+    "/agent/chat": {
+      "post": {
+        "tags": ["v1"],
+        "summary": "Chat agent (compatibilité)",
+        "operationId": "agentChat",
+        "description": "Alias historique du copilote. Limité à 10 requêtes par minute.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CopilotRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Réponse sourcée.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CopilotResponse" }
+              }
+            }
+          },
+          "422": { "$ref": "#/components/responses/ValidationError" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Optionnel en lecture publique. Requis pour les quotas élevés et les exports massifs."
+      }
+    },
+    "parameters": {
+      "IndicatorCode": {
+        "name": "indicator_code",
+        "in": "path",
+        "required": true,
+        "description": "Code catalogue ou nom court de l'indicateur.",
+        "schema": { "type": "string" }
+      },
+      "CountryFilter": {
+        "name": "country",
+        "in": "query",
+        "required": false,
+        "description": "Codes ISO3 répétables : `?country=KEN&country=NGA`.",
+        "schema": { "type": "array", "items": { "type": "string" } },
+        "style": "form",
+        "explode": true
+      },
+      "YearFrom": {
+        "name": "year_from",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 1900 }
+      },
+      "YearTo": {
+        "name": "year_to",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "maximum": 2100 }
+      }
+    },
+    "schemas": {
+      "Country": {
+        "type": "object",
+        "required": ["iso3", "iso2", "name", "region"],
+        "properties": {
+          "iso3": { "type": "string", "examples": ["KEN"] },
+          "iso2": { "type": "string", "examples": ["KE"] },
+          "name": { "type": "string", "examples": ["Kenya"] },
+          "region": { "type": "string", "examples": ["East Africa"] },
+          "income_level": { "type": ["string", "null"] },
+          "capital_city": { "type": ["string", "null"] },
+          "latitude": { "type": ["number", "null"] },
+          "longitude": { "type": ["number", "null"] }
+        }
+      },
+      "Indicator": {
+        "type": "object",
+        "required": ["code", "name", "category", "unit", "short_name", "source"],
+        "properties": {
+          "code": { "type": "string", "examples": ["gdp"] },
+          "name": { "type": "string", "examples": ["GDP (current US$)"] },
+          "category": { "type": "string" },
+          "unit": { "type": "string", "examples": ["US$"] },
+          "short_name": { "type": "string" },
+          "source": { "type": "string", "examples": ["worldbank"] }
+        }
+      },
+      "DataPoint": {
+        "type": "object",
+        "required": ["country_iso3", "country_name", "year", "value", "is_imputed"],
+        "properties": {
+          "country_iso3": { "type": "string" },
+          "country_name": { "type": "string" },
+          "year": { "type": "integer" },
+          "value": { "type": ["number", "null"] },
+          "is_imputed": { "type": "boolean" },
+          "imputation_method": { "type": ["string", "null"] }
+        }
+      },
+      "ProjectionPoint": {
+        "type": "object",
+        "required": ["country_iso3", "country_name", "year", "projected_value", "method"],
+        "properties": {
+          "country_iso3": { "type": "string" },
+          "country_name": { "type": "string" },
+          "year": { "type": "integer" },
+          "projected_value": { "type": "number" },
+          "method": { "type": "string" },
+          "confidence": { "type": ["number", "null"] },
+          "lower_80": { "type": ["number", "null"] },
+          "upper_80": { "type": ["number", "null"] },
+          "lower_95": { "type": ["number", "null"] },
+          "upper_95": { "type": ["number", "null"] },
+          "mase": { "type": ["number", "null"] },
+          "n_backtest": { "type": ["integer", "null"] },
+          "is_reliable": { "type": ["boolean", "null"] },
+          "is_plausible": { "type": ["boolean", "null"] },
+          "was_clipped": { "type": ["boolean", "null"] },
+          "base_year": { "type": ["integer", "null"] }
+        }
+      },
+      "HealthStatus": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string" },
+          "database": { "type": "string" },
+          "total_facts": { "type": "integer" },
+          "total_imputed": { "type": "integer" },
+          "total_projections": { "type": "integer" },
+          "total_reliable_projections": { "type": "integer" },
+          "llm_provider": { "type": "string" },
+          "llm_configured": { "type": "boolean" },
+          "llm_model": { "type": "string" },
+          "last_quality_score": { "type": ["number", "null"] },
+          "last_quality_run": { "type": ["string", "null"] }
+        }
+      },
+      "ScoreComponent": {
+        "type": "object",
+        "properties": {
+          "indicator": { "type": "string" },
+          "label": { "type": "string" },
+          "value": { "type": "number" },
+          "year": { "type": "integer" },
+          "is_imputed": { "type": "boolean" },
+          "percentile": { "type": "number" }
+        }
+      },
+      "Score": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string" },
+          "label": { "type": "string" },
+          "score": { "type": ["number", "null"] },
+          "coverage": { "type": "number" },
+          "components": { "type": "array", "items": { "$ref": "#/components/schemas/ScoreComponent" } }
+        }
+      },
+      "Coverage": {
+        "type": "object",
+        "properties": {
+          "indicators": { "type": "integer" },
+          "observed": { "type": "integer" },
+          "imputed": { "type": "integer" },
+          "observed_pct": { "type": "number" }
+        }
+      },
+      "HeadlineValue": {
+        "type": "object",
+        "properties": {
+          "value": { "type": "number" },
+          "year": { "type": "integer" },
+          "is_imputed": { "type": "boolean" }
+        }
+      },
+      "Rank": {
+        "type": "object",
+        "properties": {
+          "indicator": { "type": "string" },
+          "value": { "type": "number" },
+          "year": { "type": "integer" },
+          "is_imputed": { "type": "boolean" },
+          "continent_rank": { "type": ["integer", "null"] },
+          "region": { "type": ["string", "null"] },
+          "region_rank": { "type": ["integer", "null"] },
+          "region_size": { "type": "integer" }
+        }
+      },
+      "CountryProjection": {
+        "type": "object",
+        "properties": {
+          "indicator": { "type": "string" },
+          "year": { "type": "integer" },
+          "value": { "type": "number" },
+          "method": { "type": "string" },
+          "mase": { "type": ["number", "null"] },
+          "lower_80": { "type": ["number", "null"] },
+          "upper_80": { "type": ["number", "null"] }
+        }
+      },
+      "CountryIntelligence": {
+        "type": "object",
+        "required": ["iso3", "name", "scores", "coverage", "headline", "ranks", "projections"],
+        "properties": {
+          "iso3": { "type": "string", "examples": ["KEN"] },
+          "iso2": { "type": ["string", "null"] },
+          "name": { "type": "string" },
+          "region": { "type": ["string", "null"] },
+          "income_level": { "type": ["string", "null"] },
+          "capital_city": { "type": ["string", "null"] },
+          "latitude": { "type": ["number", "null"] },
+          "longitude": { "type": ["number", "null"] },
+          "scores": { "type": "array", "items": { "$ref": "#/components/schemas/Score" } },
+          "coverage": { "$ref": "#/components/schemas/Coverage" },
+          "headline": {
+            "type": "object",
+            "additionalProperties": {
+              "oneOf": [
+                { "$ref": "#/components/schemas/HeadlineValue" },
+                { "type": "null" }
+              ]
+            }
+          },
+          "ranks": { "type": "array", "items": { "$ref": "#/components/schemas/Rank" } },
+          "projections": { "type": "array", "items": { "$ref": "#/components/schemas/CountryProjection" } }
+        }
+      },
+      "CopilotRequest": {
+        "type": "object",
+        "required": ["question"],
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "examples": ["Compare le Kenya et le Nigeria sur l'espérance de vie."]
+          },
+          "country_iso3": {
+            "type": ["string", "null"],
+            "description": "Contexte pays optionnel (ISO3).",
+            "examples": ["KEN"]
+          }
+        }
+      },
+      "CopilotCitation": {
+        "type": "object",
+        "properties": {
+          "label": { "type": "string" },
+          "kind": { "type": "string" },
+          "url": { "type": ["string", "null"] }
+        }
+      },
+      "CopilotResponse": {
+        "type": "object",
+        "properties": {
+          "answer": { "type": "string" },
+          "citations": { "type": "array", "items": { "$ref": "#/components/schemas/CopilotCitation" } },
+          "tools_used": { "type": "array", "items": { "type": "string" } },
+          "intent": { "type": "string" },
+          "mode": { "type": "string" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "array", "items": { "type": "object" } }
+            ]
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Requête invalide (paramètre manquant, format non supporté, plus de 60 indicateurs).",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "NotFound": {
+        "description": "Pays, indicateur ou projection absent du catalogue publié.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "ValidationError": {
+        "description": "Corps de requête non conforme au schéma OpenAPI.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "TooManyRequests": {
+        "description": "Quota par minute atteint. L'en-tête `Retry-After` indique le délai.",
+        "headers": {
+          "Retry-After": {
+            "description": "Secondes avant la prochaine tentative.",
+            "schema": { "type": "integer" }
+          }
+        },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "ServiceUnavailable": {
+        "description": "Base DuckDB momentanément inaccessible.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    }
+  }
+}

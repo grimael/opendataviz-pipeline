@@ -17,25 +17,83 @@ export function getStaticPaths() {
 
 const { iso3 } = Astro.params;
 const { profile } = Astro.props as { profile: CountryProfile };
+
+const REGION_FR: Record<string, string> = {
+  "North Africa": "Afrique du Nord",
+  "West Africa": "Afrique de l'Ouest",
+  "East Africa": "Afrique de l'Est",
+  "Central Africa": "Afrique centrale",
+  "Southern Africa": "Afrique australe",
+};
+const INCOME_FR: Record<string, string> = {
+  "Low income": "Revenu faible",
+  "Lower middle income": "Revenu intermédiaire inférieur",
+  "Upper middle income": "Revenu intermédiaire supérieur",
+  "High income": "Revenu élevé",
+};
+const regionFr = REGION_FR[profile.region] ?? profile.region;
+const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
 ---
 
 <Layout
   title={`${profile.name} — Intelligence pays | OpenDataViz`}
   description={`Digital twin de ${profile.name} : indicateurs, scores, comparaison régionale et projections.`}
   active="home"
-  eyebrow="Country Intelligence"
+  eyebrow="Intelligence pays"
   pageTitle={profile.name}
 >
-  <section class="flex flex-wrap items-center gap-3 text-sm">
-    <a id="country-back" href="/" class="text-brand font-semibold hover:underline">← Retour à Overview</a>
-    <span class="text-muted">·</span>
-    <a href="#analyse-pays" class="text-brand font-semibold hover:underline">Filtres d’analyse ↓</a>
-    <span class="text-muted">·</span>
-    <span class="text-muted">{profile.region}</span>
-    <span class="text-muted">·</span>
-    <span class="text-muted">{profile.income_level}</span>
-    <span class="text-muted">·</span>
-    <span class="text-muted">Capitale : {profile.capital_city || "—"}</span>
+  <section class="flex flex-wrap items-center gap-2.5 text-xs">
+    <a id="country-back" href="/" class="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-semibold text-brand transition-colors hover:border-brand/40">← Vue d'ensemble</a>
+    <a href="#analyse-pays" class="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-semibold text-brand transition-colors hover:border-brand/40">Filtres d’analyse ↓</a>
+    <span class="rule-label !gap-2">{regionFr} · {incomeFr} · {profile.capital_city || "—"}</span>
+  </section>
+
+  <h2 class="sr-only">Vue d’ensemble de {profile.name}</h2>
+
+  <section class="page-hero country-hero" aria-labelledby="country-hero-title">
+    <div class="page-hero-grid">
+      <div class="min-w-0">
+        <span class="hero-kicker">
+          <span class="relative flex h-1.5 w-1.5" aria-hidden="true">
+            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-300 opacity-70"></span>
+            <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-300"></span>
+          </span>
+          Country intelligence · {profile.iso3}
+        </span>
+        <h2 id="country-hero-title" class="page-hero-title" data-split>
+          {profile.name}, <em>{regionFr}</em>
+        </h2>
+        <p class="page-hero-lede">
+          Digital twin souverain : <strong>{profile.capital_city || "capitale non renseignée"}</strong>, {incomeFr.toLowerCase()}.
+          Six indicateurs cardinaux, une comparaison régionale et des projections backtestées — chaque valeur reliée à sa source.
+        </p>
+        <div class="hero-badges">
+          <span class="hero-badge hero-badge-live"><span class="h-1.5 w-1.5 rounded-full bg-emerald-300" aria-hidden="true" /> Fiche pays active</span>
+          <span class="hero-badge">{profile.iso3} · {profile.iso2 || "—"}</span>
+          <span class="hero-badge">{incomeFr}</span>
+          <span class="hero-badge">{profile.capital_city || "—"}</span>
+        </div>
+      </div>
+
+      <div class="min-w-0">
+        <div class="page-hero-visual relative h-[280px] w-full sm:h-[320px]">
+          <div id="country-map-3d" class="absolute inset-0 cursor-grab active:cursor-grabbing"></div>
+          <div class="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-2">
+            <span id="country-map-badge" class="inline-flex items-center gap-1.5 border border-white/15 bg-[#070d1a]/70 px-2 py-1 font-mono text-[10px] font-bold text-amber-200 backdrop-blur">
+              {profile.iso3} · {profile.iso2 || "—"}
+            </span>
+            <span id="country-map-coords" class="font-mono text-[10px] text-slate-300"></span>
+          </div>
+          <div class="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2 border border-white/10 bg-[#070d1a]/75 px-2.5 py-1.5 text-[10px] text-slate-300 backdrop-blur">
+            <span class="flex items-center gap-1.5 font-semibold text-cream">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+              Hologramme 3D interactif
+            </span>
+            <span class="font-mono text-amber-200/90">Tilt & gyroscope</span>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="grid min-w-0 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
@@ -47,75 +105,6 @@ const { profile } = Astro.props as { profile: CountryProfile };
     <KpiTile id="country-kpi-debt" label="Dette publique" icon="ic-grid" accent="economy" />
   </section>
 
-  <section class="grid min-w-0 grid-cols-1 lg:grid-cols-12 gap-4">
-    <!-- Card 1 : Radar Économie & Infrastructures -->
-    <div class="lg:col-span-3 rounded-2xl border border-border bg-surface p-4 sm:p-5 flex flex-col justify-between shadow-2xs hover:border-cyan/40 transition-all">
-      <div>
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <h3 class="font-display text-xs sm:text-sm font-bold text-ink">Twin · Macro & Éco</h3>
-          </div>
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-surface-2 text-muted">Pilier 1</span>
-        </div>
-        <p class="text-[11px] text-muted mt-1 leading-snug">Performance économique, investissements & réseaux d'infrastructure.</p>
-        <div id="country-scores-eco" class="grid grid-cols-2 gap-2 mt-3"></div>
-      </div>
-      <div class="h-44 sm:h-48 mt-2 relative">
-        <canvas id="chart-country-radar-eco"></canvas>
-      </div>
-    </div>
-
-    <!-- Carte 3D Interactive du Pays avec Drapeau -->
-    <div class="lg:col-span-6 self-stretch rounded-2xl border border-border bg-surface overflow-hidden flex flex-col shadow-sm">
-      <div class="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-border/70 bg-surface/50 backdrop-blur-sm">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-cyan animate-pulse"></span>
-            <h3 class="font-display text-sm font-bold text-ink">{profile.name} — Hologramme 3D National</h3>
-          </div>
-          <p class="text-[11px] text-muted mt-0.5">Topologie tridimensionnelle & drapeau officiel texturé</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <span id="country-map-badge" class="inline-flex items-center gap-1.5 rounded-lg border border-cyan/30 bg-cyan/10 px-2.5 py-1 text-[11px] font-mono font-bold text-cyan">
-            {profile.iso3} · {profile.iso2 || ""}
-          </span>
-          <span id="country-map-coords" class="hidden sm:inline-flex text-[11px] font-mono text-muted"></span>
-        </div>
-      </div>
-      <div class="relative flex-1 min-h-[340px] sm:min-h-[420px] bg-gradient-to-b from-surface-2/40 to-surface-2/80 flex items-center justify-center">
-        <!-- Conteneur 3D Three.js -->
-        <div id="country-map-3d" class="w-full h-full absolute inset-0 cursor-grab active:cursor-grabbing"></div>
-        
-        <!-- Badge interactif 3D -->
-        <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none px-3 py-1.5 rounded-xl bg-surface/85 backdrop-blur-md border border-border/80 text-[11px] text-muted shadow-sm">
-          <span class="font-semibold text-ink flex items-center gap-1.5">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Modèle 3D immersif interactif
-          </span>
-          <span class="font-mono text-[10px] text-cyan">Tilt & Gyroscope 3D</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Card 2 : Radar Santé & Capital Humain -->
-    <div class="lg:col-span-3 rounded-2xl border border-border bg-surface p-4 sm:p-5 flex flex-col justify-between shadow-2xs hover:border-pink-500/40 transition-all">
-      <div>
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-pink-500"></span>
-            <h3 class="font-display text-xs sm:text-sm font-bold text-ink">Twin · Social & Humain</h3>
-          </div>
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-surface-2 text-muted">Pilier 2</span>
-        </div>
-        <p class="text-[11px] text-muted mt-1 leading-snug">Espérance de vie, capital éducatif, résilience sanitaire & démographie.</p>
-        <div id="country-scores-soc" class="grid grid-cols-2 gap-2 mt-3"></div>
-      </div>
-      <div class="h-44 sm:h-48 mt-2 relative">
-        <canvas id="chart-country-radar-soc"></canvas>
-      </div>
-    </div>
-  </section>
-
   <section class="mt-1">
     <p id="country-coverage" class="text-xs text-muted text-center"></p>
   </section>
@@ -123,11 +112,11 @@ const { profile } = Astro.props as { profile: CountryProfile };
   <section id="analyse-pays" class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4 scroll-mt-24">
     <BentoCard title="Analyse du pays" subtitle="Filtrer une série et la comparer à un autre pays" class="lg:col-span-2">
       <div class="grid grid-cols-2 gap-3 mb-4 sm:grid-cols-4">
-        <label class="text-sm">Pôle <select id="country-pole" class="block w-full rounded-lg border border-border bg-surface-2 p-2"></select></label>
-        <label class="col-span-2 sm:col-span-3 text-sm">Indicateur <select id="country-indicator" class="block w-full rounded-lg border border-border bg-surface-2 p-2"></select></label>
-        <label class="text-sm">De <select id="country-year-from" class="block w-full rounded-lg border border-border bg-surface-2 p-2"></select></label>
-        <label class="text-sm">À <select id="country-year-to" class="block w-full rounded-lg border border-border bg-surface-2 p-2"></select></label>
-        <label class="col-span-2 text-sm">Comparer avec <select id="country-compare" class="block w-full rounded-lg border border-border bg-surface-2 p-2"></select></label>
+        <label class="text-sm font-semibold text-ink-3">Pôle <select id="country-pole" class="select mt-1"></select></label>
+        <label class="col-span-2 sm:col-span-3 text-sm font-semibold text-ink-3">Indicateur <select id="country-indicator" class="select mt-1"></select></label>
+        <label class="text-sm font-semibold text-ink-3">De <select id="country-year-from" class="select mt-1"></select></label>
+        <label class="text-sm font-semibold text-ink-3">À <select id="country-year-to" class="select mt-1"></select></label>
+        <label class="col-span-2 text-sm font-semibold text-ink-3">Comparer avec <select id="country-compare" class="select mt-1"></select></label>
       </div>
       <div class="flex flex-wrap gap-x-4 gap-y-2 mb-4 text-sm">
         <label><input id="country-estimates" type="checkbox" checked class="accent-brand" /> Valeurs estimées</label>
@@ -136,9 +125,9 @@ const { profile } = Astro.props as { profile: CountryProfile };
       <p id="country-chart-note" class="mb-2 text-sm text-muted" aria-live="polite"></p>
       <div class="h-80"><canvas id="chart-country"></canvas></div>
       <details class="mt-4">
-        <summary class="font-semibold">Valeurs annuelles et statut</summary>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm">
+        <summary class="font-semibold cursor-pointer">Valeurs annuelles et statut</summary>
+        <div class="table-wrap mt-2">
+          <table class="table table-cards w-full text-left text-sm">
             <thead><tr><th scope="col">Année</th><th scope="col">Pays</th><th scope="col">Valeur</th><th scope="col">Statut</th></tr></thead>
             <tbody id="country-series"></tbody>
           </table>
@@ -146,13 +135,13 @@ const { profile } = Astro.props as { profile: CountryProfile };
       </details>
     </BentoCard>
     <BentoCard title="Projections fiables" subtitle="Uniquement les séries validées par backtest">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+      <div class="table-wrap">
+        <table class="table table-cards w-full text-sm">
           <thead>
             <tr class="text-left text-muted text-[11px] font-bold uppercase tracking-wide">
-              <th class="py-2 pr-2">Indicateur</th>
-              <th class="py-2 pr-2 text-right">2029</th>
-              <th class="py-2 text-right">MASE</th>
+              <th scope="col" class="py-2 pr-2">Indicateur</th>
+              <th scope="col" class="py-2 pr-2 text-right">2029</th>
+              <th scope="col" class="py-2 text-right">MASE</th>
             </tr>
           </thead>
           <tbody id="country-projections"></tbody>
@@ -163,14 +152,14 @@ const { profile } = Astro.props as { profile: CountryProfile };
 
   <section class="grid grid-cols-1 gap-4">
     <BentoCard title="Comparaison régionale" subtitle="Rang continental et rang dans la région">
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+      <div class="table-wrap">
+        <table class="table table-cards w-full text-sm">
           <thead>
             <tr class="text-left text-muted text-[11px] font-bold uppercase tracking-wide">
-              <th class="py-2 pr-3">Indicateur</th>
-              <th class="py-2 pr-3 text-right">Valeur</th>
-              <th class="py-2 pr-3 text-right">Rang Afrique</th>
-              <th class="py-2 text-right">Rang région</th>
+              <th scope="col" class="py-2 pr-3">Indicateur</th>
+              <th scope="col" class="py-2 pr-3 text-right">Valeur</th>
+              <th scope="col" class="py-2 pr-3 text-right">Rang Afrique</th>
+              <th scope="col" class="py-2 text-right">Rang région</th>
             </tr>
           </thead>
           <tbody id="country-regional"></tbody>
@@ -178,7 +167,6 @@ const { profile } = Astro.props as { profile: CountryProfile };
       </div>
     </BentoCard>
   </section>
-</Layout>
 
 <style>
   @media (prefers-reduced-motion: no-preference) {
@@ -196,3 +184,4 @@ const { profile } = Astro.props as { profile: CountryProfile };
 <script>
   import "../../lib/country-app";
 </script>
+</Layout>

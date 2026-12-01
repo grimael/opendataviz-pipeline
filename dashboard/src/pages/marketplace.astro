@@ -3,10 +3,9 @@ import fs from "node:fs";
 import path from "node:path";
 import Layout from "../layouts/Layout.astro";
 import BentoCard from "../components/BentoCard.astro";
+import PageHero from "../components/PageHero.astro";
 import { POLES, POLE_META } from "../lib/types";
-import { API_BASE_URL } from "../lib/config";
-import { configuredSources, indicatorSource } from "../lib/catalogue";
-import { publishedSources, sourceCatalogueUrl } from "../lib/published-data";
+import { API_BASE_URL, API_DOCS_URL, API_SCHEMA_URL } from "../lib/config";
 import type { IndicatorMeta, Pole } from "../lib/types";
 
 interface TrendPointLike {
@@ -18,18 +17,6 @@ interface TrendPointLike {
 interface ProfileLike {
   name: string;
   trends?: Record<string, TrendPointLike[]>;
-}
-
-interface QualityLike {
-  last_run?: string;
-  year_range?: string;
-  total_records?: number;
-  countries_covered?: number;
-  indicators_checked?: number;
-  imputation?: {
-    observed_records?: number;
-    imputed_records?: number;
-  };
 }
 
 interface CoverageStat {
@@ -57,9 +44,7 @@ function readJson<T>(file: string): T {
 
 const indicatorsByPole = readJson<Record<string, IndicatorMeta[]>>("indicators.json");
 const profiles = readJson<Record<string, ProfileLike>>("country_profiles.json");
-const quality = readJson<QualityLike>("quality_report.json");
 
-const fmtInt = (value: number) => new Intl.NumberFormat("fr-FR").format(value);
 const normalizeText = (value: string) =>
   value
     .normalize("NFD")
@@ -68,16 +53,9 @@ const normalizeText = (value: string) =>
 
 const POLE_BADGE: Record<Pole, string> = {
   Economy: "bg-blue-50 text-blue-600 border border-blue-200",
-  Health: "bg-rose-50 text-rose-600 border border-rose-200",
-  Education: "bg-cyan-50 text-cyan-600 border border-cyan-200",
-  Infrastructure: "bg-indigo-50 text-indigo-600 border border-indigo-200",
-};
-
-const POLE_DOT: Record<Pole, string> = {
-  Economy: "bg-blue-600",
-  Health: "bg-rose-500",
-  Education: "bg-cyan-500",
-  Infrastructure: "bg-indigo-500",
+  Health: "bg-orange-50 text-orange-800 border border-orange-200",
+  Education: "bg-amber-50 text-amber-800 border border-amber-200",
+  Infrastructure: "bg-slate-100 text-slate-700 border border-slate-200",
 };
 
 const coverage = new Map<string, CoverageStat>();
@@ -128,7 +106,6 @@ for (const entry of catalogue) {
   entry.imputed = stat.imputed;
 }
 
-const SOURCES = publishedSources;
 const BUNDLE_FORMATS = [
   { id: "csv", label: "CSV", hint: "Texte délimité", icon: "ic-filetype-csv" },
   { id: "xlsx", label: "Excel", hint: "Classeur .xlsx", icon: "ic-filetype-xlsx" },
@@ -160,91 +137,85 @@ const cataloguePayload = catalogue.map((entry) => ({
   eyebrow="Intelligence & Données"
   pageTitle="API & Data"
 >
-  <!-- ============ HERO UNIQUE DYNAMIQUE AVEC SWITCHER ET CANVAS 3D INTÉGRÉ ============ -->
-  <section class="relative overflow-hidden rounded-3xl border border-sky-500/25 bg-gradient-to-br from-surface via-surface-2/80 to-sky-950/20 p-6 sm:p-8 shadow-2xl backdrop-blur-xl mb-6">
-    <div class="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-sky-500/10 blur-3xl"></div>
-    <div class="pointer-events-none absolute -left-24 -bottom-24 h-80 w-80 rounded-full bg-indigo-500/10 blur-3xl"></div>
-
-    <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-      <!-- Colonne Gauche : Titres dynamiques, badges et Switcher -->
-      <div class="lg:col-span-8 flex flex-col gap-4">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <span id="hero-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-500 text-xs font-bold tracking-wide shadow-xs">
-            <span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
-            Passerelle REST Haute Disponibilité
-          </span>
-          <span class="text-xs font-mono font-medium text-muted bg-surface/60 px-2.5 py-1 rounded-lg border border-border">
-            {countryCount} pays · {indicatorCount} indicateurs
-          </span>
+  <PageHero
+    class="mb-6"
+    kicker="Passerelle REST · OpenAPI 3.1 · Temps réel"
+    title="La donnée africaine,"
+    accent="sans intermédiaire."
+    lede={`Interrogez <strong>${countryCount} pays</strong> et <strong>${indicatorCount} indicateurs</strong> directement depuis votre stack. Profils pays, séries historiques, projections ML et copilote exposés en JSON typé, Parquet et CSV — avec la provenance de chaque valeur.`}
+    badges={[
+      { label: `${countryCount} pays` },
+      { label: `${indicatorCount} indicateurs` },
+      { label: "SLA 99,9 %", tone: "live" },
+      { label: "DuckDB · FastAPI" },
+    ]}
+    visualLabel="Hologramme passerelle"
+    visualMeta="OpenAPI 3.1"
+    footnotes={[
+      "GET /v1/countries",
+      "POST /v1/copilot",
+      "Licence ouverte · attribution requise",
+    ]}
+  >
+    <Fragment slot="actions">
+      <div class="mt-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div class="inline-flex self-start rounded-xl border border-white/10 bg-white/[0.04] p-1 backdrop-blur-md">
+          <button
+            id="tab-btn-api"
+            type="button"
+            class="flex items-center gap-2 whitespace-nowrap rounded-lg bg-gradient-to-r from-blue-700 to-blue-500 px-4 py-2 text-[11px] font-bold text-white shadow-sm transition-all sm:text-xs"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>
+            API REST
+          </button>
+          <button
+            id="tab-btn-data"
+            type="button"
+            class="flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-[11px] font-semibold text-slate-300 transition-all hover:text-white sm:text-xs"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            Données & exports
+          </button>
         </div>
-
-        <div>
-          <h1 id="hero-title" class="font-display text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-foreground leading-tight">
-            Interrogez l'entrepôt continental en temps réel avec <span class="bg-gradient-to-r from-blue-500 via-sky-400 to-indigo-500 bg-clip-text text-transparent">FastAPI & DuckDB</span>.
-          </h1>
-
-          <p id="hero-desc" class="text-sm sm:text-base text-muted mt-2.5 leading-relaxed max-w-2xl font-normal">
-            Accédez programmatiquement aux profils pays, aux projections ML 2025-2029 et au copilote via des endpoints JSON haut débit et sécurisés.
-          </p>
-        </div>
-
-        <!-- Pills & Switcher unifiés -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
-          <!-- Sélecteur d'onglets au design soigné -->
-          <div class="inline-flex p-1.5 rounded-2xl border border-sky-500/30 bg-surface/90 shadow-md backdrop-blur-md self-start sm:self-center">
-            <button
-              id="tab-btn-api"
-              type="button"
-              class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/><path d="m14.5 4-5 16"/></svg>
-              API REST
-            </button>
-            <button
-              id="tab-btn-data"
-              type="button"
-              class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-muted hover:text-foreground transition-all"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-              Banque de Données & Exports
-            </button>
-          </div>
-
-          <!-- Tags techniques -->
-          <div id="hero-tags" class="flex flex-wrap items-center gap-2 text-xs font-mono">
-            <span class="px-2.5 py-1 rounded-lg bg-surface/80 border border-border text-foreground font-semibold">GET /v1/countries</span>
-            <span class="px-2.5 py-1 rounded-lg bg-surface/80 border border-border text-foreground font-semibold">POST /v1/copilot</span>
-            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">SLA 99.9%</span>
-          </div>
+        <div id="hero-tags" class="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+          <span class="rounded-md border border-white/10 bg-white/[0.05] px-2 py-1 text-slate-200">GET /v1/countries</span>
+          <span class="rounded-md border border-white/10 bg-white/[0.05] px-2 py-1 text-slate-200">POST /v1/copilot</span>
         </div>
       </div>
+    </Fragment>
 
-      <!-- Colonne Droite : Visualiseur 3D Unifié -->
-      <div class="lg:col-span-4 relative flex items-center justify-center">
-        <div class="relative w-full h-52 sm:h-56 rounded-2xl border border-sky-500/30 bg-surface/75 backdrop-blur-md overflow-hidden shadow-xl flex items-center justify-center group cursor-grab active:cursor-grabbing">
-          <!-- Canvas 3D API -->
-          <div id="api-gateway-3d" class="w-full h-full"></div>
-          <!-- Canvas 3D Data Vault (masqué initialement) -->
-          <div id="data-vault-3d" class="w-full h-full hidden"></div>
-
-          <!-- Badge footer du canvas 3D -->
-          <div class="absolute bottom-2.5 inset-x-3 flex items-center justify-between pointer-events-none px-2.5 py-1 rounded-lg bg-surface/85 backdrop-blur-md border border-border/60 text-[11px] text-muted">
-            <span id="canvas-3d-title" class="text-sky-400 font-bold flex items-center gap-1.5">
-              <svg width="12" height="12"><use href="#ic-compass"/></svg> Hologram Gateway 3D
-            </span>
-            <span id="canvas-3d-sub" class="font-mono text-[10px]">OpenAPI 3.1</span>
-          </div>
-        </div>
+    <Fragment slot="visual">
+      <div class="relative h-52 w-full sm:h-56">
+        <div id="api-gateway-3d" class="h-full w-full cursor-grab active:cursor-grabbing"></div>
+        <div id="data-vault-3d" class="hidden h-full w-full"></div>
       </div>
-    </div>
-  </section>
+      <div class="page-hero-visual-foot">
+        <span id="canvas-3d-title" class="flex items-center gap-1.5 font-bold text-amber-200/90">
+          <svg width="11" height="11"><use href="#ic-compass"/></svg> Hologram gateway 3D
+        </span>
+        <span id="canvas-3d-sub">OpenAPI 3.1</span>
+      </div>
+    </Fragment>
+  </PageHero>
 
   <!-- ========================================================================= -->
   <!-- SECTION 1 : TOUT CE QUI CONCERNE L'API REST                               -->
   <!-- ========================================================================= -->
   <div id="section-api" class="flex flex-col gap-5 transition-opacity duration-200">
+    <div class="flex flex-col gap-3 border border-border bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="min-w-0">
+        <p class="section-eyebrow">Documentation</p>
+        <h2 class="mt-1 text-[15px] font-bold text-ink">Référence API v1 complète</h2>
+        <p class="mt-0.5 text-[11.5px] text-muted">Endpoints, paramètres, réponses, codes d'erreur et console de test — rendus dans la charte du site.</p>
+      </div>
+      <a href="/api-reference/" class="inline-flex shrink-0 items-center gap-1.5 bg-brand px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-brand-light">
+        Lire la référence
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      </a>
+    </div>
+
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="rounded-2xl border border-border bg-surface p-5 flex flex-col justify-between">
+      <div class="card spotlight flex flex-col justify-between p-5">
         <div>
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-bold uppercase tracking-wider text-muted">Explorer</span>
@@ -258,10 +229,10 @@ const cataloguePayload = catalogue.map((entry) => ({
             <li>✓ Réponses JSON typées</li>
           </ul>
         </div>
-        <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener" class="mt-5 text-center rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold hover:bg-border/60 transition-colors">Documentation Swagger →</a>
+        <a href={API_DOCS_URL} target="_blank" rel="noopener noreferrer" class="mt-5 text-center border border-border bg-surface-2 px-3 py-2 text-xs font-bold hover:bg-border/60 transition-colors">Documentation Swagger ↗</a>
       </div>
 
-      <div class="rounded-2xl border-2 border-blue-500/60 bg-surface p-5 flex flex-col justify-between relative shadow-sm">
+      <div class="card spotlight relative flex flex-col justify-between border border-border p-5 shadow-sm">
         <span class="absolute -top-2.5 left-5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white shadow-2xs">Recommandé</span>
         <div>
           <div class="flex items-center justify-between">
@@ -279,7 +250,7 @@ const cataloguePayload = catalogue.map((entry) => ({
         <a href="mailto:contact@opendataviz.africa?subject=Acc%C3%A8s%20API%20Pro" class="mt-5 text-center rounded-xl bg-blue-600 text-white px-3 py-2 text-xs font-bold hover:bg-blue-700 transition-colors">Demander une clé d'accès →</a>
       </div>
 
-      <div class="rounded-2xl border border-border bg-surface p-5 flex flex-col justify-between">
+      <div class="card spotlight flex flex-col justify-between p-5">
         <div>
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-bold uppercase tracking-wider text-muted">État de service</span>
@@ -294,19 +265,19 @@ const cataloguePayload = catalogue.map((entry) => ({
             <div>Auth: Bearer Token / Open</div>
           </div>
         </div>
-        <a href={`${API_BASE_URL}/openapi.json`} target="_blank" rel="noopener" class="mt-5 text-center rounded-xl border border-border bg-surface-2 px-3 py-2 text-xs font-bold hover:bg-border/60 transition-colors">Schéma JSON OpenAPI</a>
+        <a href={API_SCHEMA_URL} target="_blank" rel="noopener noreferrer" class="mt-5 text-center border border-border bg-surface-2 px-3 py-2 text-xs font-bold hover:bg-border/60 transition-colors">Schéma JSON OpenAPI ↗</a>
       </div>
     </div>
 
     <!-- INNOVATION : CONSTRUCTEUR INTERACTIF D'ENDPOINT ET GÉNÉRATEUR DE CLÉ API SANDBOX -->
-    <div class="rounded-2xl border border-sky-500/40 bg-gradient-to-br from-surface to-surface-2/60 p-5 sm:p-6 shadow-md relative overflow-hidden">
+    <div class="card spotlight relative overflow-hidden p-5 sm:p-6">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-border/80 pb-5">
         <div>
-          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-600 font-bold text-[10.5px] uppercase tracking-wider mb-2">
-            <span class="w-2 h-2 rounded-full bg-sky-500 animate-ping"></span>
+          <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-600 font-bold text-[10.5px] uppercase tracking-wider mb-2">
+            <span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
             Studio API & Query Generator
           </div>
-          <h3 class="font-display text-lg sm:text-xl font-extrabold text-slate-800">Composez votre endpoint sur-mesure & Jeton Sandbox</h3>
+          <h3 class="display-md text-slate-800">Composez votre endpoint sur-mesure & Jeton Sandbox</h3>
           <p class="text-xs text-muted mt-1 max-w-2xl">
             Sélectionnez la ressource souhaitée, le pays cible, le format et générez instantanément votre requête cURL / Python prête pour l'intégration avec votre jeton d'accès sécurisé.
           </p>
@@ -316,14 +287,14 @@ const cataloguePayload = catalogue.map((entry) => ({
           <button
             id="btn-generate-token"
             type="button"
-            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white font-bold text-xs shadow-md hover:shadow-lg hover:from-blue-700 hover:to-sky-700 transition-all cursor-pointer"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-600 text-white font-bold text-xs shadow-md hover:shadow-lg hover:from-blue-700 hover:to-blue-700 transition-all cursor-pointer"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
             <span id="token-btn-label">Générer un jeton Sandbox</span>
           </button>
           <div class="flex items-center gap-1.5 text-[10.5px] font-mono text-muted">
             <span>Clé active :</span>
-            <span id="active-api-key" class="font-bold text-sky-600">viz_live_demo_pub_2026</span>
+            <span id="active-api-key" class="font-bold text-blue-600">viz_live_demo_pub_2026</span>
           </div>
         </div>
       </div>
@@ -331,8 +302,8 @@ const cataloguePayload = catalogue.map((entry) => ({
       <!-- Contrôles du Query Builder -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mt-5">
         <div>
-          <label class="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1.5">Ressource / Cas d'usage</label>
-          <select id="builder-resource" class="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-sky-500 focus:outline-none">
+          <label for="builder-resource" class="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1.5">Ressource / Cas d'usage</label>
+          <select id="builder-resource" class="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-blue-500 focus:outline-none">
             <option value="intelligence" selected>Digital Twin Pays (/v1/countries/&#123;iso3&#125;/intelligence)</option>
             <option value="indicators">Catalogue des Indicateurs (/indicators)</option>
             <option value="projections">Modèles Prédictifs ML (/projections/&#123;indicator&#125;)</option>
@@ -342,8 +313,8 @@ const cataloguePayload = catalogue.map((entry) => ({
         </div>
 
         <div>
-          <label class="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1.5">Pays Cible (ISO3)</label>
-          <select id="builder-country" class="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-sky-500 focus:outline-none">
+          <label for="builder-country" class="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1.5">Pays Cible (ISO3)</label>
+          <select id="builder-country" class="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-blue-500 focus:outline-none">
             <option value="DZA" selected>Algérie (DZA)</option>
             <option value="NGA">Nigéria (NGA)</option>
             <option value="ZAF">Afrique du Sud (ZAF)</option>
@@ -357,8 +328,8 @@ const cataloguePayload = catalogue.map((entry) => ({
         </div>
 
         <div>
-          <label class="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1.5">Indicateur Clé</label>
-          <select id="builder-indicator" class="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-sky-500 focus:outline-none">
+          <label for="builder-indicator" class="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1.5">Indicateur Clé</label>
+          <select id="builder-indicator" class="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-blue-500 focus:outline-none">
             <option value="gdp" selected>PIB Nominal (gdp)</option>
             <option value="gdp_growth">Croissance du PIB (gdp_growth)</option>
             <option value="life_expectancy">Espérance de vie (life_expectancy)</option>
@@ -368,8 +339,8 @@ const cataloguePayload = catalogue.map((entry) => ({
         </div>
 
         <div>
-          <label class="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1.5">Format de Réponse</label>
-          <select id="builder-format" class="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-sky-500 focus:outline-none">
+          <label for="builder-format" class="block text-[11px] font-bold text-muted uppercase tracking-wider mb-1.5">Format de Réponse</label>
+          <select id="builder-format" class="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-blue-500 focus:outline-none">
             <option value="json" selected>JSON (application/json)</option>
             <option value="parquet">Apache Parquet Columnar</option>
             <option value="csv">CSV (RFC 4180)</option>
@@ -384,7 +355,7 @@ const cataloguePayload = catalogue.map((entry) => ({
             <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
             <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
-            <span id="builder-endpoint-display" class="ml-2 font-bold text-sky-400">GET /v1/countries/DZA/intelligence</span>
+            <span id="builder-endpoint-display" class="ml-2 font-bold text-blue-400">GET /v1/countries/DZA/intelligence</span>
           </div>
           <button id="btn-copy-curl" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 font-semibold transition-colors cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
@@ -398,54 +369,54 @@ const cataloguePayload = catalogue.map((entry) => ({
     </div>
 
     <!-- Catalogue des endpoints -->
-    <div class="rounded-2xl border border-border bg-surface overflow-hidden">
+    <div class="card overflow-hidden">
       <div class="p-4 sm:p-5 border-b border-border flex items-center justify-between">
         <div>
-          <h3 class="font-display text-sm font-extrabold text-slate-800">Endpoints Principaux</h3>
+          <h3 class="display-md text-slate-800">Endpoints Principaux</h3>
           <p class="text-[11px] text-muted mt-0.5">Accès direct et instantané aux données de la plateforme.</p>
         </div>
         <span class="text-[10.5px] font-mono px-2 py-0.5 rounded-md bg-surface-2 text-muted border border-border">5 endpoints publics</span>
       </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm">
+      <div class="table-wrap">
+        <table class="table table-cards w-full text-left text-sm">
           <thead class="bg-surface-2/60 text-[10.5px] font-bold uppercase tracking-wider text-muted border-b border-border">
             <tr>
-              <th class="py-2.5 px-4">Méthode</th>
-              <th class="py-2.5 px-4">Endpoint</th>
-              <th class="py-2.5 px-4">Description</th>
-              <th class="py-2.5 px-4 text-right">Format</th>
+              <th scope="col" class="py-2.5 px-4">Méthode</th>
+              <th scope="col" class="py-2.5 px-4">Endpoint</th>
+              <th scope="col" class="py-2.5 px-4">Description</th>
+              <th scope="col" class="py-2.5 px-4 text-right">Format</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-border text-[12.5px]">
             <tr class="hover:bg-surface-2/30">
-              <td class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
-              <td class="py-3 px-4 font-mono text-slate-800 font-medium">/v1/countries/&#123;iso3&#125;/intelligence</td>
-              <td class="py-3 px-4 text-muted">Digital twin complet : scores, rangs continentaux, séries et projections.</td>
-              <td class="py-3 px-4 text-right font-mono text-muted">JSON</td>
+              <td data-label="Méthode" class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
+              <td data-label="Endpoint" class="py-3 px-4 font-mono text-slate-800 font-medium">/v1/countries/&#123;iso3&#125;/intelligence</td>
+              <td data-label="Description" class="py-3 px-4 text-muted">Digital twin complet : scores, rangs continentaux, séries et projections.</td>
+              <td data-label="Format" class="py-3 px-4 text-right font-mono text-muted">JSON</td>
             </tr>
             <tr class="hover:bg-surface-2/30">
-              <td class="py-3 px-4 font-mono font-bold text-blue-600 text-xs">POST</td>
-              <td class="py-3 px-4 font-mono text-slate-800 font-medium">/v1/copilot/ask</td>
-              <td class="py-3 px-4 text-muted">Moteur Copilote avec citations précises et vérification sur l'entrepôt.</td>
-              <td class="py-3 px-4 text-right font-mono text-muted">JSON</td>
+              <td data-label="Méthode" class="py-3 px-4 font-mono font-bold text-blue-600 text-xs">POST</td>
+              <td data-label="Endpoint" class="py-3 px-4 font-mono text-slate-800 font-medium">/v1/copilot/ask</td>
+              <td data-label="Description" class="py-3 px-4 text-muted">Moteur Copilote avec citations précises et vérification sur l'entrepôt.</td>
+              <td data-label="Format" class="py-3 px-4 text-right font-mono text-muted">JSON</td>
             </tr>
             <tr class="hover:bg-surface-2/30">
-              <td class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
-              <td class="py-3 px-4 font-mono text-slate-800 font-medium">/indicators</td>
-              <td class="py-3 px-4 text-muted">Liste exhaustive des indicateurs par pôle (Économie, Santé, Éducation, Infra).</td>
-              <td class="py-3 px-4 text-right font-mono text-muted">JSON</td>
+              <td data-label="Méthode" class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
+              <td data-label="Endpoint" class="py-3 px-4 font-mono text-slate-800 font-medium">/indicators</td>
+              <td data-label="Description" class="py-3 px-4 text-muted">Liste exhaustive des indicateurs par pôle (Économie, Santé, Éducation, Infra).</td>
+              <td data-label="Format" class="py-3 px-4 text-right font-mono text-muted">JSON</td>
             </tr>
             <tr class="hover:bg-surface-2/30">
-              <td class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
-              <td class="py-3 px-4 font-mono text-slate-800 font-medium">/projections/&#123;indicator&#125;</td>
-              <td class="py-3 px-4 text-muted">Modèles prédictifs entraînés et validés avec indices d'erreur.</td>
-              <td class="py-3 px-4 text-right font-mono text-muted">JSON</td>
+              <td data-label="Méthode" class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
+              <td data-label="Endpoint" class="py-3 px-4 font-mono text-slate-800 font-medium">/projections/&#123;indicator&#125;</td>
+              <td data-label="Description" class="py-3 px-4 text-muted">Modèles prédictifs entraînés et validés avec indices d'erreur.</td>
+              <td data-label="Format" class="py-3 px-4 text-right font-mono text-muted">JSON</td>
             </tr>
             <tr class="hover:bg-surface-2/30">
-              <td class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
-              <td class="py-3 px-4 font-mono text-slate-800 font-medium">/export/bundle</td>
-              <td class="py-3 px-4 text-muted">Export programmatique multi-indicateurs avec filtre temporel et périmètre.</td>
-              <td class="py-3 px-4 text-right font-mono text-muted">CSV/XLSX/Parquet</td>
+              <td data-label="Méthode" class="py-3 px-4 font-mono font-bold text-emerald-600 text-xs">GET</td>
+              <td data-label="Endpoint" class="py-3 px-4 font-mono text-slate-800 font-medium">/export/bundle</td>
+              <td data-label="Description" class="py-3 px-4 text-muted">Export programmatique multi-indicateurs avec filtre temporel et périmètre.</td>
+              <td data-label="Format" class="py-3 px-4 text-right font-mono text-muted">CSV/XLSX/Parquet</td>
             </tr>
           </tbody>
         </table>
@@ -460,7 +431,8 @@ const cataloguePayload = catalogue.map((entry) => ({
     <!-- BARRE D'ACTION ET D'EXPORT FLOTTANTE -->
     <div
       id="selection-bar"
-      class="sticky top-20 z-30 rounded-2xl border border-border/90 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md transition-all duration-200"
+      class="sticky z-30 border border-border/90 bg-white/95 px-4 py-3 shadow-lg backdrop-blur-md transition-all duration-200"
+      style="top: calc(var(--header-h, 64px) + 10px)"
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
@@ -476,7 +448,7 @@ const cataloguePayload = catalogue.map((entry) => ({
           <button
             id="clear-selection"
             type="button"
-            class="text-xs font-semibold text-rose-600 hover:underline"
+            class="text-xs font-semibold text-orange-700 hover:underline"
           >
             Tout désélectionner
           </button>
@@ -632,7 +604,7 @@ const cataloguePayload = catalogue.map((entry) => ({
         <button
           id="btn-expand-catalogue"
           type="button"
-          class="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-xl border border-sky-500/30 bg-surface-2/80 hover:bg-surface text-xs font-bold text-sky-500 hover:text-sky-400 transition-all shadow-sm hover:shadow-md cursor-pointer"
+          class="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-xl border border-blue-500/30 bg-surface-2/80 hover:bg-surface text-xs font-bold text-blue-500 hover:text-blue-400 transition-all shadow-sm hover:shadow-md cursor-pointer"
         >
           <span id="expand-label">Explorer tous les indicateurs ({catalogue.length})</span>
           <svg id="expand-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="transition-transform duration-300">
@@ -727,16 +699,16 @@ const cataloguePayload = catalogue.map((entry) => ({
       </div>
 
       <!-- Tableau scrollable -->
-      <div class="flex-1 overflow-y-auto max-h-[55vh]">
-        <table class="w-full text-left text-xs border-collapse">
+      <div class="flex-1 overflow-y-auto max-h-[55vh] px-3 sm:px-0">
+        <table class="table table-cards w-full text-left text-xs border-collapse">
           <thead class="sticky top-0 bg-surface-2/95 backdrop-blur-xs text-[10.5px] font-bold uppercase tracking-wider text-muted border-b border-border z-10">
             <tr>
-              <th class="py-2.5 px-4">Pays (ISO3)</th>
-              <th class="py-2.5 px-3">Région</th>
-              <th class="py-2.5 px-3 text-right">Dernière Valeur</th>
-              <th class="py-2.5 px-3 text-right">Année</th>
-              <th class="py-2.5 px-3 text-right">Statut</th>
-              <th class="py-2.5 px-4 text-right">Évolution</th>
+              <th scope="col" class="py-2.5 px-4">Pays (ISO3)</th>
+              <th scope="col" class="py-2.5 px-3">Région</th>
+              <th scope="col" class="py-2.5 px-3 text-right">Dernière Valeur</th>
+              <th scope="col" class="py-2.5 px-3 text-right">Année</th>
+              <th scope="col" class="py-2.5 px-3 text-right">Statut</th>
+              <th scope="col" class="py-2.5 px-4 text-right">Évolution</th>
             </tr>
           </thead>
           <tbody id="modal-table-body" class="divide-y divide-border/60 text-slate-800 font-medium">
@@ -754,7 +726,6 @@ const cataloguePayload = catalogue.map((entry) => ({
       </div>
     </div>
   </div>
-</Layout>
 
 <script define:vars={{ catalogue: cataloguePayload, apiBaseUrl: API_BASE_URL }}>
   window.__CATALOGUE__ = catalogue;
@@ -784,9 +755,9 @@ const cataloguePayload = catalogue.map((entry) => ({
 
   function setTab(active: "api" | "data") {
     if (active === "api") {
-      tabApi?.classList.add("bg-gradient-to-r", "from-blue-600", "to-indigo-600", "text-white", "font-bold", "shadow-sm");
+      tabApi?.classList.add("bg-gradient-to-r", "from-blue-700", "to-blue-500", "text-white", "font-bold", "shadow-sm");
       tabApi?.classList.remove("text-muted");
-      tabData?.classList.remove("bg-gradient-to-r", "from-emerald-600", "to-teal-600", "text-white", "font-bold", "shadow-sm");
+      tabData?.classList.remove("bg-gradient-to-r", "from-slate-800", "to-slate-900", "text-white", "font-bold", "shadow-sm");
       tabData?.classList.add("text-muted");
 
       secApi?.classList.remove("hidden");
@@ -801,7 +772,7 @@ const cataloguePayload = catalogue.map((entry) => ({
       }
 
       if (heroTitle) {
-        heroTitle.innerHTML = `Interrogez l'entrepôt continental en temps réel avec <span class="bg-gradient-to-r from-blue-500 via-sky-400 to-indigo-500 bg-clip-text text-transparent">FastAPI & DuckDB</span>.`;
+        heroTitle.innerHTML = `Interrogez l'entrepôt continental en temps réel avec <span class="bg-gradient-to-r from-blue-400 via-blue-300 to-amber-300 bg-clip-text text-transparent">FastAPI & DuckDB</span>.`;
       }
 
       if (heroDesc) {
@@ -817,7 +788,7 @@ const cataloguePayload = catalogue.map((entry) => ({
       }
 
       if (canvas3DTitle) {
-        canvas3DTitle.className = "text-sky-400 font-bold flex items-center gap-1.5";
+        canvas3DTitle.className = "text-blue-400 font-bold flex items-center gap-1.5";
         canvas3DTitle.innerHTML = `<svg width="12" height="12"><use href="#ic-compass"/></svg> Hologram Gateway 3D`;
       }
       if (canvas3DSub) canvas3DSub.textContent = "OpenAPI 3.1";
@@ -826,9 +797,9 @@ const cataloguePayload = catalogue.map((entry) => ({
         if (!apiGatewayClean) apiGatewayClean = initApiGateway3D("api-gateway-3d");
       }, 50);
     } else {
-      tabData?.classList.add("bg-gradient-to-r", "from-emerald-600", "to-teal-600", "text-white", "font-bold", "shadow-sm");
+      tabData?.classList.add("bg-gradient-to-r", "from-slate-800", "to-slate-900", "text-white", "font-bold", "shadow-sm");
       tabData?.classList.remove("text-muted");
-      tabApi?.classList.remove("bg-gradient-to-r", "from-blue-600", "to-indigo-600", "text-white", "font-bold", "shadow-sm");
+      tabApi?.classList.remove("bg-gradient-to-r", "from-blue-700", "to-blue-500", "text-white", "font-bold", "shadow-sm");
       tabApi?.classList.add("text-muted");
 
       secData?.classList.remove("hidden");
@@ -843,7 +814,7 @@ const cataloguePayload = catalogue.map((entry) => ({
       }
 
       if (heroTitle) {
-        heroTitle.innerHTML = `Banque d'Exports <span class="bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400 bg-clip-text text-transparent">Multi-Formats & Multi-Indicateurs</span>.`;
+        heroTitle.innerHTML = `Banque d'Exports <span class="bg-gradient-to-r from-amber-300 via-amber-200 to-blue-300 bg-clip-text text-transparent">Multi-Formats & Multi-Indicateurs</span>.`;
       }
 
       if (heroDesc) {
@@ -960,3 +931,4 @@ const cataloguePayload = catalogue.map((entry) => ({
     setTab("api");
   }
 </script>
+</Layout>

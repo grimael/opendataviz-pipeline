@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>QA viewport</title>
+    <style>
+      html, body { margin: 0; background: #1e293b; }
+      body { padding: 0; }
+      iframe { display: block; border: 0; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const w = params.get("w") || "375";
+      const h = params.get("h") || "1600";
+      const p = params.get("p") || "/";
+      const frame = document.createElement("iframe");
+      frame.id = "qa-frame";
+      frame.width = w;
+      frame.height = h;
+      frame.src = p + (p.includes("?") ? "&" : "?") + "qa=" + Date.now();
+      document.body.appendChild(frame);
+      window.__qaFrame = frame;
+    </script>
+  </body>
+</html>

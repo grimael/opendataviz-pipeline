@@ -1,28 +1,53 @@
+const FR = "fr-FR";
+const EMPTY = "—";
+
+const currencyFR = new Intl.NumberFormat(FR, {
+  style: "currency",
+  currency: "USD",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+const largeFR = new Intl.NumberFormat(FR, {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+const numberFR = new Intl.NumberFormat(FR, { maximumFractionDigits: 2 });
+
 export function formatCurrency(n: number | null | undefined): string {
-  if (!n) return "$0";
-  if (n >= 1e12) return "$" + (n / 1e12).toFixed(1) + "T";
-  if (n >= 1e9) return "$" + (n / 1e9).toFixed(1) + "B";
-  if (n >= 1e6) return "$" + (n / 1e6).toFixed(1) + "M";
-  return "$" + n.toLocaleString("en-US");
+  if (n == null || Number.isNaN(n)) return EMPTY;
+  return currencyFR.format(n);
 }
 
 export function formatLargeNum(n: number | null | undefined): string {
-  if (!n) return "0";
-  if (n >= 1e9) return (n / 1e9).toFixed(1) + "B";
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
-  if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
-  return n.toLocaleString("en-US");
+  if (n == null || Number.isNaN(n)) return EMPTY;
+  if (Math.abs(n) < 1000) return numberFR.format(n);
+  return largeFR.format(n);
 }
 
 const CURRENCY_INDICATORS = new Set(["gdp", "gdp_per_capita_ppp", "health_expenditure_capita"]);
 const LARGE_NUM_INDICATORS = new Set(["population"]);
 
 export function formatValue(v: number | null | undefined, shortName: string): string {
-  if (v == null) return "N/A";
+  if (v == null || Number.isNaN(v)) return "N/A";
   if (CURRENCY_INDICATORS.has(shortName)) return formatCurrency(v);
   if (LARGE_NUM_INDICATORS.has(shortName)) return formatLargeNum(v);
-  if (Math.abs(v) >= 1000) return v.toLocaleString("en-US", { maximumFractionDigits: 1 });
-  return v.toFixed(1);
+  if (Math.abs(v) >= 1000) return numberFR.format(v);
+  // Keep one decimal for small values, but never lose a meaningful integer.
+  return Number.isInteger(v) ? String(v) : v.toFixed(1).replace(".", ",");
+}
+
+export function formatPercent(v: number | null | undefined, digits = 1): string {
+  if (v == null || Number.isNaN(v)) return EMPTY;
+  return `${v.toFixed(digits).replace(".", ",")} %`;
+}
+
+export function formatDate(value: string | Date | null | undefined): string {
+  if (!value) return EMPTY;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return EMPTY;
+  return new Intl.DateTimeFormat(FR, { dateStyle: "medium" }).format(date);
 }
 
 export function downloadCSV(filename: string, headers: string[], rows: (string | number | null)[][]): void {

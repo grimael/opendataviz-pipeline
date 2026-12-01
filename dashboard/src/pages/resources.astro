@@ -1,14 +1,14 @@
 ---
 import { countryCount, indicatorCount, publishedSources, sourceCatalogueUrl } from "../lib/published-data";
 import Layout from "../layouts/Layout.astro";
-import BentoCard from "../components/BentoCard.astro";
-import { API_BASE_URL } from "../lib/config";
+import PageHero from "../components/PageHero.astro";
+import { API_DOCS_URL } from "../lib/config";
 
 const pipelineSteps = [
   {
     icon: "ic-node",
     badge: "01",
-    stickerBg: "from-sky-500 to-blue-600 shadow-sky-500/25",
+    stickerBg: "from-blue-500 to-blue-600 shadow-blue-500/25",
     accent: "infrastructure",
     title: "Extraction Automatisée",
     tech: "Python · DuckDB · API World Bank",
@@ -17,7 +17,7 @@ const pipelineSteps = [
   {
     icon: "ic-grid",
     badge: "02",
-    stickerBg: "from-blue-600 to-indigo-600 shadow-blue-500/25",
+    stickerBg: "from-blue-700 to-blue-600 shadow-blue-500/25",
     accent: "economy",
     title: "Schéma en Étoile DuckDB",
     tech: "Star Schema · Parquet columnar",
@@ -26,7 +26,7 @@ const pipelineSteps = [
   {
     icon: "ic-filter",
     badge: "03",
-    stickerBg: "from-emerald-500 to-teal-600 shadow-emerald-500/25",
+    stickerBg: "from-amber-500 to-amber-600 shadow-amber-500/25",
     accent: "health",
     title: "Imputation Machine Learning",
     tech: "Iterative Imputer · KNN k=5 · Scikit-Learn",
@@ -44,7 +44,7 @@ const pipelineSteps = [
   {
     icon: "ic-check",
     badge: "05",
-    stickerBg: "from-purple-500 to-pink-600 shadow-purple-500/25",
+    stickerBg: "from-slate-700 to-slate-900 shadow-slate-500/25",
     accent: "infrastructure",
     title: "Triple Contrôle Qualité",
     tech: "Complétude · Validité · Fraîcheur",
@@ -98,69 +98,38 @@ const glossary = [
   eyebrow="Gouvernance & Rigueur"
   pageTitle="Méthodologie"
 >
-  <!-- ============ HERO METHODOLOGIE AVEC CANVAS 3D ============ -->
-  <div class="relative overflow-hidden rounded-3xl border border-sky-500/20 bg-gradient-to-br from-surface via-surface-2/70 to-sky-950/20 p-6 md:p-8 shadow-2xl backdrop-blur-md mb-6">
-    <div class="absolute -top-32 -right-32 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-brand/10 rounded-full blur-3xl pointer-events-none"></div>
-
-    <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-      <div class="lg:col-span-7 flex flex-col gap-4">
-        <div class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-semibold w-fit tracking-wide shadow-sm">
-          <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
-          Pipeline d'Ingestion & Algorithmes Certifiés
-        </div>
-
-        <h1 class="font-display font-black text-2xl md:text-3xl text-foreground tracking-tight leading-tight">
-          Une transparence totale du <span class="bg-gradient-to-r from-sky-400 via-brand to-indigo-400 bg-clip-text text-transparent">brut au prédictif</span>.
-        </h1>
-
-        <p class="text-sm md:text-base text-muted leading-relaxed max-w-2xl">
-          OpenDataViz centralise, assainit et projette <strong class="text-foreground">{indicatorCount} indicateurs majeurs</strong> à travers les <strong class="text-foreground">{countryCount} nations d'Afrique subsaharienne</strong>. Chaque chiffre publié respecte une traçabilité cryptographique et algorithmique sans boîte noire.
-        </p>
-
-        <!-- KPI Pill badges -->
-        <div class="flex flex-wrap items-center gap-3 pt-2">
-          <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-surface/80 border border-border/80 shadow-sm">
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-sm shadow-emerald-500/50"></span>
-            <span class="text-xs font-bold text-foreground">100% Reproductible</span>
-          </div>
-          <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-surface/80 border border-border/80 shadow-sm">
-            <span class="w-2.5 h-2.5 rounded-full bg-sky-500 shadow-sm shadow-sky-500/50"></span>
-            <span class="text-xs font-bold text-foreground">Mise à jour 24h</span>
-          </div>
-          <div class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-surface/80 border border-border/80 shadow-sm">
-            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 shadow-sm shadow-indigo-500/50"></span>
-            <span class="text-xs font-bold text-foreground">Machine Learning KNN & Scikit</span>
-          </div>
-        </div>
+  <PageHero
+    class="mb-6"
+    kicker="Traçabilité · Pipeline ETL · Backtest ouvert"
+    title="Du brut au prédictif,"
+    accent="sans boîte noire."
+    lede={`OpenDataViz centralise, assainit et projette <strong>${indicatorCount} indicateurs</strong> sur <strong>${countryCount} nations</strong>. Chaque valeur conserve sa source, son horodatage et son statut d'observation. Les projections ne sont publiées qu'après avoir battu la référence naïve.`}
+    badges={[
+      { label: "100 % reproductible", tone: "live" },
+      { label: "Mise à jour 24 h" },
+      { label: "KNN · Scikit-Learn" },
+      { label: `${publishedSources.length} sources officielles` },
+    ]}
+    visualLabel="Flux 3D du pipeline"
+    visualMeta="5 nœuds séquentiels"
+    footnotes={[
+      "Chaque point conserve sa provenance",
+      "Imputation jamais silencieuse",
+      "Intervalles de confiance affichés",
+    ]}
+  >
+    <Fragment slot="visual">
+      <div class="relative h-56 w-full sm:h-64">
+        <div id="pipeline-3d-canvas" class="h-full w-full cursor-grab active:cursor-grabbing"></div>
       </div>
-
-      <!-- 3D Pipeline Canvas Visualizer -->
-      <div class="lg:col-span-5 relative flex flex-col items-center justify-center">
-        <div class="relative w-full h-56 sm:h-64 rounded-2xl border border-sky-500/30 bg-surface/60 backdrop-blur-md overflow-hidden shadow-xl flex items-center justify-center group cursor-grab active:cursor-grabbing">
-          <div id="pipeline-3d-canvas" class="w-full h-full"></div>
-          
-          <div class="absolute bottom-2.5 inset-x-3 flex items-center justify-between pointer-events-none px-2 py-1 rounded-lg bg-surface/75 backdrop-blur-md border border-border/50 text-[11px] text-muted">
-            <span class="flex items-center gap-1.5 font-medium text-sky-400">
-              <svg width="12" height="12"><use href="#ic-compass"/></svg> Flux 3D interactif
-            </span>
-            <span class="font-mono text-[10px] text-muted">5 nœuds séquentiels</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+    </Fragment>
+  </PageHero>
 
   <!-- ============ PIPELINE STEPS AVEC STICKERS 3D ============ -->
   <div class="mb-8">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
       <div>
-        <h2 class="font-display font-bold text-lg text-foreground flex items-center gap-2.5">
-          <span class="w-7 h-7 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center">
-            <svg width="16" height="16"><use href="#ic-node"/></svg>
-          </span>
-          Pipeline de Données de Bout en Bout
-        </h2>
+        <h2 class="display-md text-foreground">Pipeline de Données de Bout en Bout</h2>
         <p class="text-xs text-muted mt-1">Du téléchargement automatisé au calcul des intervalles de confiance prédictifs.</p>
       </div>
       <span class="text-xs font-medium px-3 py-1 rounded-full bg-surface-2 border border-border text-muted">
@@ -170,7 +139,7 @@ const glossary = [
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5">
       {pipelineSteps.map((step) => (
-        <div class="bento-card-3d relative bg-surface-2/90 hover:bg-surface border border-border/80 hover:border-sky-500/30 rounded-2xl p-4.5 flex flex-col justify-between transition-all duration-300 shadow-sm hover:shadow-lg group">
+        <div class="card spotlight hover-lift bento-card-3d group relative flex flex-col justify-between p-4">
           <div class="flex flex-col gap-3">
             <div class="flex items-center justify-between">
               <!-- Sticker 3D Pro -->
@@ -185,7 +154,7 @@ const glossary = [
             </div>
 
             <div>
-              <span class="text-[10px] font-semibold tracking-wider uppercase text-sky-400 font-mono">
+              <span class="text-[10px] font-semibold tracking-wider uppercase text-blue-400 font-mono">
                 {step.tech}
               </span>
               <h3 class="font-display font-bold text-[14.5px] text-foreground leading-snug mt-1">
@@ -212,10 +181,10 @@ const glossary = [
   <!-- ============ GLOSSAIRE & SOURCES AVEC STICKERS ============ -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
     <!-- Glossaire haute fidélité -->
-    <div class="lg:col-span-7 bg-surface-2/80 border border-border rounded-3xl p-6 shadow-md backdrop-blur-sm">
+    <div class="card spotlight lg:col-span-7 p-6">
       <div class="flex items-center justify-between mb-5">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 p-0.5 shadow-md shadow-indigo-500/20 flex items-center justify-center">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-700 to-blue-500 p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center">
             <div class="w-full h-full rounded-[10px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
               <svg width="18" height="18"><use href="#ic-compass"/></svg>
             </div>
@@ -230,8 +199,8 @@ const glossary = [
 
       <div class="flex flex-col gap-3">
         {glossary.map((item) => (
-          <div class="p-3.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border/70 hover:border-indigo-500/30 transition-colors flex items-start gap-3.5 group">
-            <div class="w-8 h-8 rounded-xl bg-surface-2 border border-border flex items-center justify-center shrink-0 mt-0.5 text-foreground group-hover:text-indigo-400 transition-colors">
+          <div class="p-3.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border/70 hover:border-blue-500/30 transition-colors flex items-start gap-3.5 group">
+            <div class="w-8 h-8 rounded-xl bg-surface-2 border border-border flex items-center justify-center shrink-0 mt-0.5 text-foreground group-hover:text-blue-600 transition-colors">
               <svg width="15" height="15"><use href={`#${item.icon}`}/></svg>
             </div>
             <div class="min-w-0 flex-1">
@@ -250,10 +219,10 @@ const glossary = [
 
     <!-- Sources & Garanties Officielles -->
     <div class="lg:col-span-5 flex flex-col gap-6">
-      <div class="bg-surface-2/80 border border-border rounded-3xl p-6 shadow-md backdrop-blur-sm flex-1 flex flex-col justify-between">
+      <div class="card spotlight flex flex-1 flex-col justify-between p-6">
         <div>
           <div class="flex items-center gap-3 mb-4">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-cyan-600 p-0.5 shadow-md shadow-sky-500/20 flex items-center justify-center">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-700 to-blue-500 p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center">
               <div class="w-full h-full rounded-[10px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
                 <svg width="18" height="18"><use href="#ic-node"/></svg>
               </div>
@@ -270,13 +239,13 @@ const glossary = [
                 href={sourceCatalogueUrl(source.key)} 
                 target="_blank" 
                 rel="noopener" 
-                class="flex items-center justify-between p-3 rounded-xl bg-surface/70 hover:bg-surface border border-border hover:border-sky-500/40 transition-colors group"
+                class="flex items-center justify-between p-3 rounded-xl bg-surface/70 hover:bg-surface border border-border hover:border-blue-500/40 transition-colors group"
               >
                 <div class="flex items-center gap-2.5">
-                  <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-                  <span class="text-xs font-semibold text-foreground group-hover:text-sky-400 transition-colors">{source.name}</span>
+                  <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+                  <span class="text-xs font-semibold text-foreground group-hover:text-blue-400 transition-colors">{source.name}</span>
                 </div>
-                <svg width="13" height="13" class="text-muted group-hover:text-sky-400 group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
+                <svg width="13" height="13" class="text-muted group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
               </a>
             ))}
             
@@ -287,7 +256,7 @@ const glossary = [
         </div>
 
         <div class="mt-4 pt-4 border-t border-border flex items-center justify-between">
-          <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noopener" class="inline-flex items-center gap-2 text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors">
+          <a href={API_DOCS_URL} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-xs font-semibold text-blue-400 hover:text-blue-300 transition-colors">
             Documentation OpenAPI / Swagger <svg width="13" height="13"><use href="#ic-arrow-right"/></svg>
           </a>
           <span class="text-[10px] font-mono text-muted">v1.4.0</span>
@@ -298,9 +267,9 @@ const glossary = [
 
   <!-- ============ TRIPLE CONTROLE QUALITE & EXPLORATION ============ -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-    <div class="lg:col-span-8 bg-surface-2/80 border border-border rounded-3xl p-6 shadow-md backdrop-blur-sm">
+    <div class="card spotlight lg:col-span-8 p-6">
       <div class="flex items-center gap-3 mb-5">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 p-0.5 shadow-md shadow-emerald-500/20 flex items-center justify-center">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 p-0.5 shadow-md shadow-amber-500/20 flex items-center justify-center">
           <div class="w-full h-full rounded-[10px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
             <svg width="18" height="18"><use href="#ic-check"/></svg>
           </div>
@@ -324,14 +293,14 @@ const glossary = [
         </div>
 
         <div class="p-4 rounded-2xl bg-surface/70 border border-border flex flex-col gap-2">
-          <div class="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center font-bold text-xs">
+          <div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center font-bold text-xs">
             02
           </div>
           <h3 class="font-display font-bold text-sm text-foreground">Bornes & Validité</h3>
           <p class="text-xs text-muted leading-relaxed">
             Vérification de domaine : les taux restent clippés à [0, 100%], les stocks monétaires et démographiques sont strictement positifs.
           </p>
-          <span class="text-[10px] font-mono text-sky-400 mt-auto">Rejet des anomalies extrêmes</span>
+          <span class="text-[10px] font-mono text-blue-400 mt-auto">Rejet des anomalies extrêmes</span>
         </div>
 
         <div class="p-4 rounded-2xl bg-surface/70 border border-border flex flex-col gap-2">
@@ -348,7 +317,7 @@ const glossary = [
     </div>
 
     <!-- Accès direct et navigation rapide -->
-    <div class="lg:col-span-4 bg-surface-2/80 border border-border rounded-3xl p-6 shadow-md backdrop-blur-sm flex flex-col justify-between">
+    <div class="card spotlight lg:col-span-4 flex flex-col justify-between p-6">
       <div>
         <h2 class="font-display font-bold text-base text-foreground mb-1">Accès Opérationnel</h2>
         <p class="text-xs text-muted mb-4">Passer de la théorie à l'analyse sur le terrain.</p>
@@ -367,9 +336,9 @@ const glossary = [
             <svg width="14" height="14" class="text-muted group-hover:text-brand group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
           </a>
 
-          <a href="/statistiques/" class="flex items-center justify-between p-3 rounded-2xl bg-surface/80 hover:bg-surface border border-border hover:border-sky-500/40 transition-colors group">
+          <a href="/statistiques/" class="flex items-center justify-between p-3 rounded-2xl bg-surface/80 hover:bg-surface border border-border hover:border-blue-500/40 transition-colors group">
             <div class="flex items-center gap-2.5">
-              <span class="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center">
+              <span class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
                 <svg width="15" height="15"><use href="#ic-dots"/></svg>
               </span>
               <div>
@@ -377,7 +346,7 @@ const glossary = [
                 <div class="text-[11px] text-muted">Corrélations, boxplots & nuages</div>
               </div>
             </div>
-            <svg width="14" height="14" class="text-muted group-hover:text-sky-400 group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
+            <svg width="14" height="14" class="text-muted group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
           </a>
         </div>
       </div>
@@ -387,7 +356,6 @@ const glossary = [
       </div>
     </div>
   </div>
-</Layout>
 
 <script>
   import { initPipeline3D } from "../lib/pipeline3d";
@@ -396,3 +364,4 @@ const glossary = [
     initPipeline3D("pipeline-3d-canvas");
   });
 </script>
+</Layout>

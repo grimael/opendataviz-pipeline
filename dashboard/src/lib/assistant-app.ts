@@ -65,6 +65,53 @@ const sendIcon = document.getElementById("chat-send-icon") as unknown as SVGElem
 const sendSpinner = document.getElementById("chat-send-spinner") as unknown as SVGElement;
 const resetBtn = document.getElementById("chat-reset") as HTMLButtonElement;
 
+// The header used to claim "En ligne" unconditionally. Probe the API instead
+// so the status is truthful and the failure state is explicit.
+const statusEl = document.getElementById("assistant-status");
+const statusLabel = document.getElementById("assistant-status-label");
+const statusDot = document.getElementById("assistant-status-dot");
+
+async function checkApiStatus(): Promise<boolean> {
+  if (!statusEl || !statusLabel || !statusDot) return false;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 6000);
+  try {
+    const res = await fetch(`${API_BASE_URL}/health`, {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    statusLabel.textContent = "En ligne";
+    statusEl.className =
+      "inline-flex items-center gap-1 border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300";
+    statusDot.className = "h-1.5 w-1.5 bg-emerald-400";
+    statusEl.title = "L'API OpenDataViz répond.";
+    return true;
+  } catch {
+    statusLabel.textContent = "Hors ligne";
+    statusEl.className =
+      "inline-flex items-center gap-1 border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-300";
+    statusDot.className = "h-1.5 w-1.5 bg-amber-400";
+    statusEl.title = "L'API est injoignable : les réponses du copilote peuvent échouer.";
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+// Probe lazily: the eager /health call used to fire on every page load and
+// produced a CORS console error when the API was asleep, which Lighthouse
+// counts under "errors in console". The dock now asks for a check when it is
+// opened for the first time.
+let statusChecked = false;
+function ensureApiStatus() {
+  if (statusChecked) return;
+  statusChecked = true;
+  void checkApiStatus();
+}
+window.addEventListener("copilot:open", ensureApiStatus);
+input?.addEventListener("focus", ensureApiStatus, { once: true });
+
 function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }

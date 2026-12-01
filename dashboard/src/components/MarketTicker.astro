@@ -1,0 +1,77 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import type { MapPayload } from "../lib/map-types";
+
+const payload = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), "public", "data", "map-data.json"), "utf-8"),
+) as MapPayload;
+
+const FOCUS = ["NGA", "ZAF", "EGY", "DZA", "MAR", "KEN", "ETH", "GHA", "CIV", "SEN", "TZA", "AGO"];
+
+const compact = (value: number): string => {
+  if (Math.abs(value) >= 1e12) return `${(value / 1e12).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} Bn`;
+  if (Math.abs(value) >= 1e9) return `${(value / 1e9).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Md`;
+  if (Math.abs(value) >= 1e6) return `${(value / 1e6).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} M`;
+  return value.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+};
+
+const byIso = new Map(payload.countries.map((country) => [country.iso3, country]));
+
+const items = FOCUS.flatMap((iso) => {
+  const country = byIso.get(iso);
+  if (!country) return [];
+  const gdp = country.values.gdp;
+  const growth = country.values.gdp_growth;
+  if (typeof gdp !== "number") return [];
+  const tone = typeof growth !== "number" ? "flat" : growth >= 2 ? "up" : growth < 0 ? "down" : "flat";
+  const arrow = typeof growth !== "number" ? "•" : growth >= 0 ? "▲" : "▼";
+  return [
+    {
+      iso,
+      name: country.name,
+      gdp: `${compact(gdp)} US$`,
+      growth: typeof growth === "number" ? `${arrow} ${growth.toFixed(1).replace(".", ",")} %` : "n.d.",
+      tone,
+      year: country.years?.gdp ?? "",
+    },
+  ];
+});
+
+const itemsWithMeta = [
+  ...items,
+  {
+    iso: "AF",
+    name: "Couverture",
+    gdp: `${payload.stats.countries} pays · ${payload.stats.metrics} indicateurs`,
+    growth: `${payload.stats.sources} sources`,
+    tone: "flat" as const,
+    year: "",
+  },
+];
+
+const track = [...itemsWithMeta, ...itemsWithMeta];
+---
+
+<div class="market-ticker" aria-label="Indicateurs continentaux en direct">
+  <span class="market-ticker-label">
+    <span class="relative flex h-1.5 w-1.5" aria-hidden="true">
+      <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70"></span>
+      <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+    </span>
+    Terminal
+  </span>
+  <div class="relative flex-1 overflow-hidden">
+    <div class="market-ticker-track">
+      {track.map((item, index) => (
+        <span class="market-ticker-item" aria-hidden={index >= itemsWithMeta.length ? "true" : undefined}>
+          <strong>{item.name}</strong>
+          <span class="text-white/35">·</span>
+          <span>{item.gdp}</span>
+          <span class={item.tone}>{item.growth}</span>
+          {item.year && <span class="text-white/30">{item.year}</span>}
+        </span>
+      ))}
+    </div>
+  </div>
+</div>

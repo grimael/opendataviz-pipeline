@@ -19,6 +19,8 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setSize(width, height);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // Purely decorative: the same information is available as text and charts.
+  renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
   // Group to rotate together
@@ -146,6 +148,7 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
   window.addEventListener("resize", onResize);
 
   let animFrameId: number;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function animate() {
     animFrameId = requestAnimationFrame(animate);
 
@@ -162,10 +165,16 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
 
     renderer.render(scene, camera);
   }
-  animate();
+  if (reduceMotion) {
+    // Static, fully legible render: no perpetual rotation for users who ask
+    // their system to reduce motion.
+    renderer.render(scene, camera);
+  } else {
+    animate();
+  }
 
   return () => {
-    cancelAnimationFrame(animFrameId);
+    if (!reduceMotion) cancelAnimationFrame(animFrameId);
     window.removeEventListener("resize", onResize);
     window.removeEventListener("pointermove", onPointerMove);
     window.removeEventListener("pointerup", onPointerUp);

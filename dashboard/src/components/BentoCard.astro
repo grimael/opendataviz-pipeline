@@ -6,37 +6,50 @@ interface Props {
   class?: string;
   bodyClass?: string;
   allowOverflow?: boolean;
+  icon?: string;
+  meta?: string;
+  spotlight?: boolean;
 }
-const { title, subtitle, accent = "none", class: className = "", bodyClass = "", allowOverflow = false } = Astro.props;
-
-const accentBar: Record<string, string> = {
-  economy: "from-blue-500 to-indigo-500",
-  health: "from-rose-500 to-pink-500",
-  education: "from-cyan-500 to-blue-500",
-  infrastructure: "from-indigo-500 to-purple-500",
-  none: "",
-};
+const {
+  title,
+  subtitle,
+  class: className = "",
+  bodyClass = "",
+  allowOverflow = false,
+  icon,
+  meta,
+  spotlight = true,
+} = Astro.props;
 ---
 
 <div class:list={[
-  "group relative rounded-2xl border border-slate-200/80 bg-white",
-  "shadow-[0_2px_8px_-2px_rgba(15,23,42,0.05),0_1px_3px_-1px_rgba(15,23,42,0.03)]",
-  "hover:border-slate-300 hover:shadow-[0_8px_20px_-4px_rgba(15,23,42,0.08)]",
-  "transition-all duration-200",
+  "card group",
+  spotlight && "spotlight",
   allowOverflow ? "overflow-visible" : "overflow-hidden",
   className,
 ]}>
-  {accent !== "none" && <div class:list={["absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r", accentBar[accent]]}></div>}
-  <div class:list={["p-4 sm:p-5", bodyClass]}>
+  <div class:list={["relative z-[1] p-4 sm:p-5", bodyClass]}>
     {title && (
       <div class="mb-3.5 flex items-start justify-between gap-3">
-        <div>
-          <h3 class="font-bold text-[14px] tracking-tight text-slate-800">{title}</h3>
-          {subtitle && <p class="text-[11.5px] text-slate-500 mt-0.5 leading-snug">{subtitle}</p>}
+        <div class="flex min-w-0 items-start gap-2.5">
+          {icon && (
+            <span class="grid h-8 w-8 shrink-0 place-items-center border border-slate-200 bg-slate-50 text-blue-700" aria-hidden="true">
+              <svg width="15" height="15"><use href={`#${icon}`} /></svg>
+            </span>
+          )}
+          <div class="min-w-0">
+            <h3 class="section-title">{title}</h3>
+            {subtitle && <p class="section-subtitle">{subtitle}</p>}
+          </div>
         </div>
-        <span class="mt-1 h-1.5 w-1.5 rounded-full bg-slate-200 group-hover:bg-blue-500 transition-colors"></span>
+        {meta ? (
+          <span class="badge shrink-0">{meta}</span>
+        ) : (
+          <span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-border transition-colors group-hover:bg-brand" aria-hidden="true"></span>
+        )}
       </div>
     )}
     <slot />
   </div>
+  <slot name="footer" />
 </div>

@@ -1,60 +1,163 @@
 ---
-import fs from "node:fs";
-import path from "node:path";
-import type { CountryProfile } from "../lib/types";
+import countries from "../../public/data/countries.json";
 
-const profilesPath = path.join(process.cwd(), "public", "data", "country_profiles.json");
-const profiles: Record<string, CountryProfile> = JSON.parse(fs.readFileSync(profilesPath, "utf-8"));
-const countries = Object.entries(profiles)
-  .map(([iso3, profile]) => ({ iso3, name: profile.name }))
-  .sort((a, b) => a.name.localeCompare(b.name));
+// Server-rendered fallback list keeps the component useful without JS.
+const topCountries = (countries as { iso3: string; name: string }[])
+  .slice(0, 8)
+  .map((country) => country.name);
 ---
 
-<form id="country-search-form" class="relative">
+<form id="country-search-form" class="relative" role="search" aria-label="Rechercher un pays">
   <label for="country-search-input" class="sr-only">Rechercher un pays</label>
-  <div class="flex items-center gap-1.5 rounded-xl border border-border bg-canvas/70 p-1.5 backdrop-blur transition-colors focus-within:border-cyan/60">
-    <span class="w-9 h-9 rounded-lg bg-surface-2 text-cyan flex items-center justify-center shrink-0">
+  <div class="flex items-center gap-1.5 rounded-2xl border border-border bg-surface p-1.5 shadow-xs transition-colors focus-within:border-cyan/60 focus-within:ring-2 focus-within:ring-cyan/10">
+    <span class="w-9 h-9 rounded-xl bg-surface-2 text-cyan flex items-center justify-center shrink-0" aria-hidden="true">
       <svg width="16" height="16"><use href="#ic-search"/></svg>
     </span>
     <input
       id="country-search-input"
-      list="country-search-options"
+      type="search"
       autocomplete="off"
+      spellcheck="false"
+      role="combobox"
+      aria-expanded="false"
+      aria-controls="country-search-results"
+      aria-autocomplete="list"
+      aria-describedby="country-search-help"
       placeholder="Rechercher un pays : Kenya, Sénégal, Égypte…"
-      class="flex-1 min-w-0 bg-transparent px-1.5 py-2 text-[13px] outline-none placeholder:text-muted/70"
+      class="flex-1 min-w-0 bg-transparent px-1.5 py-2 text-[13px] outline-none placeholder:text-muted/80"
     />
-    <datalist id="country-search-options">
-      {countries.map((country) => (
-        <option value={`${country.name} — ${country.iso3}`}></option>
-      ))}
-    </datalist>
-    <button type="submit" class="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3.5 py-2 text-[11.5px] font-extrabold text-white hover:bg-brand-light transition-colors shrink-0">
+    <button type="submit" class="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-[11.5px] font-bold text-white hover:bg-brand-light transition-colors shrink-0">
       Ouvrir
-      <svg width="12" height="12"><use href="#ic-arrow-right"/></svg>
+      <svg width="12" height="12" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
     </button>
-    <button type="submit" class="sm:hidden w-9 h-9 rounded-lg bg-brand text-white flex items-center justify-center shrink-0" aria-label="Ouvrir la fiche pays">
-      <svg width="14" height="14"><use href="#ic-arrow-right"/></svg>
+    <button type="submit" class="sm:hidden w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center shrink-0" aria-label="Ouvrir la fiche pays">
+      <svg width="14" height="14" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
     </button>
   </div>
+  <p id="country-search-help" class="sr-only">Tapez le nom du pays ou son code ISO à trois lettres, puis choisissez une suggestion.</p>
+  <div id="country-search-results" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-2xl border border-border bg-surface shadow-xl overflow-hidden" role="listbox" aria-label="Pays correspondants"></div>
+  <p id="country-search-status" class="sr-only" aria-live="polite"></p>
+  <noscript>
+    <ul class="mt-2 flex flex-wrap gap-1.5 text-[11px] text-muted">
+      {topCountries.map((name) => <li>{name}</li>)}
+    </ul>
+  </noscript>
 </form>
 
 <script>
+  import { searchCountries, type CountryIndexEntry } from "../lib/countries";
+
   const form = document.getElementById("country-search-form") as HTMLFormElement | null;
   const input = document.getElementById("country-search-input") as HTMLInputElement | null;
+  const results = document.getElementById("country-search-results");
+  const status = document.getElementById("country-search-status");
 
-  if (form && input) {
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const match = input.value.trim().match(/([A-Za-z]{3})\s*$/);
-      if (!match) {
-        input.setCustomValidity("Choisis un pays dans la liste.");
-        input.reportValidity();
-        return;
-      }
-      const iso3 = match[1].toUpperCase();
+  if (form && input && results) {
+    let matches: CountryIndexEntry[] = [];
+    let activeIndex = -1;
+
+    const close = () => {
+      results.classList.add("hidden");
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+      activeIndex = -1;
+    };
+
+    const navigate = (iso3: string) => {
       if (window.__openCountry) window.__openCountry(iso3);
       else window.location.href = `/country/${iso3}/`;
+    };
+
+    const syncActive = () => {
+      const options = [...results.querySelectorAll<HTMLButtonElement>('[role="option"]')];
+      options.forEach((option, index) => {
+        option.setAttribute("aria-selected", String(index === activeIndex));
+        option.classList.toggle("is-active", index === activeIndex);
+        if (index === activeIndex) input.setAttribute("aria-activedescendant", option.id);
+      });
+      if (activeIndex === -1) input.removeAttribute("aria-activedescendant");
+    };
+
+    const render = (query: string) => {
+      if (!query.trim()) {
+        results.replaceChildren();
+        if (status) status.textContent = "";
+        close();
+        return;
+      }
+
+      matches = searchCountries(query, 6);
+      activeIndex = matches.length ? 0 : -1;
+
+      if (!matches.length) {
+        const empty = document.createElement("p");
+        empty.className = "px-4 py-3 text-sm text-muted";
+        empty.textContent = `Aucun pays ne correspond à « ${query.trim()} ».`;
+        results.replaceChildren(empty);
+        if (status) status.textContent = "Aucun pays trouvé.";
+      } else {
+        const fragment = document.createDocumentFragment();
+        matches.forEach((country, index) => {
+          const option = document.createElement("button");
+          option.type = "button";
+          option.id = `country-search-option-${index}`;
+          option.setAttribute("role", "option");
+          option.setAttribute("aria-selected", "false");
+          option.className =
+            "w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-slate-50 transition-colors";
+          const name = document.createElement("span");
+          name.className = "font-semibold text-slate-800 truncate";
+          name.textContent = country.name;
+          const meta = document.createElement("span");
+          meta.className = "text-[11px] text-slate-500 shrink-0";
+          meta.textContent = `${country.iso3} · ${country.region}`;
+          option.append(name, meta);
+          option.addEventListener("mousedown", (event) => event.preventDefault());
+          option.addEventListener("click", () => navigate(country.iso3));
+          fragment.append(option);
+        });
+        results.replaceChildren(fragment);
+        if (status) status.textContent = `${matches.length} pays trouvé${matches.length > 1 ? "s" : ""}.`;
+      }
+
+      results.classList.remove("hidden");
+      input.setAttribute("aria-expanded", "true");
+      syncActive();
+    };
+
+    input.addEventListener("input", () => render(input.value));
+    input.addEventListener("focus", () => {
+      if (input.value.trim()) render(input.value);
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" && matches.length) {
+        event.preventDefault();
+        activeIndex = (activeIndex + 1) % matches.length;
+        syncActive();
+      } else if (event.key === "ArrowUp" && matches.length) {
+        event.preventDefault();
+        activeIndex = (activeIndex - 1 + matches.length) % matches.length;
+        syncActive();
+      } else if (event.key === "Escape") {
+        close();
+      } else if (event.key === "Tab") {
+        close();
+      }
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const iso3 = activeIndex >= 0 ? matches[activeIndex]?.iso3 : matches[0]?.iso3;
+      if (iso3) {
+        navigate(iso3);
+      } else {
+        input.setCustomValidity("Choisis un pays dans la liste.");
+        input.reportValidity();
+      }
     });
     input.addEventListener("input", () => input.setCustomValidity(""));
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof Node && !form.contains(event.target)) close();
+    });
   }
 </script>

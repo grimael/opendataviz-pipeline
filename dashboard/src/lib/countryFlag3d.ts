@@ -600,6 +600,7 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.domElement.setAttribute("aria-hidden", "true");
   container.appendChild(renderer.domElement);
 
   // Lighting
@@ -789,7 +790,13 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
 
     renderer.render(scene, camera);
   }
-  animate();
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) {
+    // Static render for users who ask their system to reduce motion.
+    renderer.render(scene, camera);
+  } else {
+    animate();
+  }
 
   // Resize handler
   const resizeObserver = new ResizeObserver(() => {

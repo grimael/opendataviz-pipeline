@@ -1,7 +1,7 @@
 import Chart from "chart.js/auto";
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
-import { lineOpts, POLE_COLORS } from "./chartTheme";
+import { lineOpts, POLE_COLORS, chartAria } from "./chartTheme";
 import type { DashboardData, Pole, TrendPoint } from "./types";
 
 /* ------------------------------------------------------------------ *
@@ -494,7 +494,7 @@ function bindBundleExport(): void {
  * ------------------------------------------------------------------ */
 
 function ensureData(): Promise<DashboardData> {
-  if (!dataPromise) dataPromise = loadDashboardData();
+  if (!dataPromise) dataPromise = loadDashboardData({ projections: false });
   return dataPromise;
 }
 
@@ -545,7 +545,7 @@ async function renderChart(entry: CatalogueEntry): Promise<void> {
   const label = years.length
     ? `Moyenne Afrique de ${entry.name} de ${years[0]} à ${years[years.length - 1]}`
     : `Aucune donnée disponible pour ${entry.name}`;
-  canvas.setAttribute("aria-label", label);
+  chartAria(canvas, label);
 
   if (!years.length) {
     chart?.destroy();
@@ -757,8 +757,10 @@ async function openPreviewModal(entry: CatalogueEntry): Promise<void> {
     const prevPoint = validPoints.length > 1 ? validPoints[validPoints.length - 2] : null;
 
     let delta: number | null = null;
-    if (lastPoint && prevPoint && prevPoint.value !== 0) {
-      delta = ((lastPoint.value - prevPoint.value) / Math.abs(prevPoint.value)) * 100;
+    const lastValue = lastPoint?.value ?? null;
+    const prevValue = prevPoint?.value ?? null;
+    if (lastValue != null && prevValue != null && prevValue !== 0) {
+      delta = ((lastValue - prevValue) / Math.abs(prevValue)) * 100;
     }
 
     rows.push({
@@ -826,15 +828,15 @@ function renderPreviewTable(filter = ""): void {
       }
 
       return `<tr class="hover:bg-surface-2/40 transition-colors">
-        <td class="py-2.5 px-4">
+        <td data-label="Pays (ISO3)" class="py-2.5 px-4">
           <div class="font-bold text-slate-800">${row.country}</div>
           <div class="font-mono text-[10px] text-muted">${row.iso3}</div>
         </td>
-        <td class="py-2.5 px-3 text-muted">${row.region}</td>
-        <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${valStr}</td>
-        <td class="py-2.5 px-3 text-right font-mono text-muted">${yearStr}</td>
-        <td class="py-2.5 px-3 text-right">${statusBadge}</td>
-        <td class="py-2.5 px-4 text-right">${deltaStr}</td>
+        <td data-label="Région" class="py-2.5 px-3 text-muted">${row.region}</td>
+        <td data-label="Dernière valeur" class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${valStr}</td>
+        <td data-label="Année" class="py-2.5 px-3 text-right font-mono text-muted">${yearStr}</td>
+        <td data-label="Statut" class="py-2.5 px-3 text-right">${statusBadge}</td>
+        <td data-label="Évolution" class="py-2.5 px-4 text-right">${deltaStr}</td>
       </tr>`;
     })
     .join("");

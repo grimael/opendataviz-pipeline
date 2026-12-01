@@ -19,7 +19,7 @@
 import Chart from "chart.js/auto";
 import { loadDashboardData } from "./data";
 import { downloadCSV, formatValue } from "./format";
-import { COLORS, POLE_COLORS, compactNumber, gridColor, radarOpts, textColor } from "./chartTheme";
+import { COLORS, POLE_COLORS, compactNumber, gridColor, radarOpts, textColor, chartAria } from "./chartTheme";
 import { linearRegression, pearson, sturgesBinCount, summarize } from "./stats";
 import { POLE_META, POLES } from "./types";
 import type { CountryProfile, DashboardData, IndicatorMeta, Pole, TrendPoint } from "./types";
@@ -183,17 +183,17 @@ const CHART_LABELS: Record<ChartKind, string> = {
 const CHART_DOTS: Record<ChartKind, string> = {
   scatter: "bg-cyan",
   bubble: "bg-cyan",
-  line: "bg-indigo-400",
-  area: "bg-sky-400",
+  line: "bg-blue-600",
+  area: "bg-blue-400",
   bar: "bg-gold",
-  groupedBar: "bg-orange-400",
+  groupedBar: "bg-orange-600",
   stackedBar: "bg-error",
-  histogram: "bg-emerald-400",
-  donut: "bg-pink-400",
-  radar: "bg-indigo-400",
-  polarArea: "bg-teal-400",
+  histogram: "bg-slate-500",
+  donut: "bg-orange-500",
+  radar: "bg-slate-700",
+  polarArea: "bg-amber-500",
   heatmap: "bg-warning",
-  box: "bg-violet-400",
+  box: "bg-blue-900",
 };
 
 const CHART_NOTES: Record<ChartKind, string> = {
@@ -241,10 +241,10 @@ const INCOME_LABELS: Record<string, string> = {
   "High income": "Revenu élevé",
 };
 const INCOME_COLORS: Record<string, string> = {
-  "Low income": "#fb7185",
-  "Lower middle income": "#ff8a4c",
-  "Upper middle income": "#f5b84b",
-  "High income": "#34d399",
+  "Low income": "#7d9fe8",
+  "Lower middle income": "#1d4ed8",
+  "Upper middle income": "#e3b04b",
+  "High income": "#9a3412",
 };
 
 const SHORT_LABELS: Record<string, string> = {
@@ -957,10 +957,10 @@ function legendOptions(display = true) {
 
 function tooltipOptions() {
   return {
-    backgroundColor: "#fffdf8",
-    borderColor: "#ddd2bf",
+    backgroundColor: "#ffffff",
+    borderColor: "#e2e8f0",
     borderWidth: 1,
-    titleColor: "#14201d",
+    titleColor: "#0b1220",
     bodyColor: "#c7d6e6",
     padding: 9,
     cornerRadius: 8,
@@ -1380,7 +1380,7 @@ function buildDonut(panel: PanelModel): BuildResult {
           {
             data: data.values,
             backgroundColor: data.colors.map((color) => withAlpha(color, 0.82)),
-            borderColor: "#fffdf8",
+            borderColor: "#ffffff",
             borderWidth: 2,
             hoverOffset: 6,
           },
@@ -1430,8 +1430,8 @@ function buildRadar(panel: PanelModel): BuildResult {
     datasets.push({
       label: "Moyenne Afrique",
       data,
-      borderColor: "#0b5d4b",
-      backgroundColor: "rgba(34, 211, 238, 0.12)",
+      borderColor: "#1d4ed8",
+      backgroundColor: "rgba(227, 176, 75, 0.16)",
       borderWidth: 2,
       pointRadius: 3,
       pointHoverRadius: 4.5,
@@ -1618,8 +1618,8 @@ function corrColor(value: number): string {
 }
 
 function corrTextColor(value: number): string {
-  if (!Number.isFinite(value)) return "#7e95ad";
-  return "#14201d";
+  if (!Number.isFinite(value)) return "#748399";
+  return "#0b1220";
 }
 
 function buildHeatmapSvg(data: HeatmapData): string {
@@ -1634,19 +1634,19 @@ function buildHeatmapSvg(data: HeatmapData): string {
   parts.push(
     `<svg viewBox="0 0 ${width} ${height}" class="block h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Matrice de corrélation de Pearson" xmlns="http://www.w3.org/2000/svg">`
   );
-  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#fffdf8"/>`);
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#ffffff"/>`);
 
   data.vars.forEach((short, index) => {
     const center = labelWidth + index * cell + cell / 2;
     parts.push(
-      `<text x="${center}" y="${top - 12}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="7.5" font-weight="700" fill="#6b7a74">${esc(truncate(shortLabel(short), 11))}</text>`
+      `<text x="${center}" y="${top - 12}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="7.5" font-weight="700" fill="#5b6b80">${esc(truncate(shortLabel(short), 11))}</text>`
     );
   });
 
   for (let row = 0; row < n; row++) {
     const y = top + row * rowHeight;
     parts.push(
-      `<text x="${labelWidth - 8}" y="${y + rowHeight / 2 + 3}" text-anchor="end" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#14201d">${esc(truncate(shortLabel(data.vars[row]), 14))}</text>`
+      `<text x="${labelWidth - 8}" y="${y + rowHeight / 2 + 3}" text-anchor="end" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#0b1220">${esc(truncate(shortLabel(data.vars[row]), 14))}</text>`
     );
     for (let col = 0; col < n; col++) {
       const x = labelWidth + col * cell;
@@ -1655,7 +1655,7 @@ function buildHeatmapSvg(data: HeatmapData): string {
       const isDiagonal = row === col;
       const fill = isDiagonal ? "#e7e0d2" : corrColor(value);
       const text = isDiagonal ? "1.00" : Number.isFinite(value) ? value.toFixed(2) : "–";
-      const foreground = isDiagonal ? "#7e95ad" : corrTextColor(value);
+      const foreground = isDiagonal ? "#748399" : corrTextColor(value);
       const title = `${shortLabel(data.vars[row])} × ${shortLabel(data.vars[col])} — r = ${Number.isFinite(value) ? value.toFixed(2) : "n/a"} (n = ${sample})`;
       parts.push(
         `<g><title>${esc(title)}</title><rect x="${x + 2}" y="${y + 2}" width="${cell - 4}" height="${rowHeight - 4}" rx="4" fill="${fill}"/><text x="${x + cell / 2}" y="${y + rowHeight / 2 + 3.5}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" fill="${foreground}">${text}</text></g>`
@@ -1663,7 +1663,7 @@ function buildHeatmapSvg(data: HeatmapData): string {
     }
   }
   parts.push(
-    `<text x="${labelWidth}" y="${height - 3}" font-family="Manrope, system-ui, sans-serif" font-size="7.5" fill="#6b7a74">Pearson · bleu = négatif · or = positif</text>`
+    `<text x="${labelWidth}" y="${height - 3}" font-family="Manrope, system-ui, sans-serif" font-size="7.5" fill="#5b6b80">Pearson · bleu = négatif · or = positif</text>`
   );
   parts.push("</svg>");
   return parts.join("");
@@ -1697,16 +1697,16 @@ function buildBoxSvg(boxes: BoxDatum[]): string {
   parts.push(
     `<svg viewBox="0 0 ${width} ${height}" class="block h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Boîtes à moustaches par groupe" xmlns="http://www.w3.org/2000/svg">`
   );
-  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#fffdf8"/>`);
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#ffffff"/>`);
 
   for (let tick = 0; tick <= 4; tick++) {
     const value = min + ((max - min) * tick) / 4;
     const y = yScale(value);
     parts.push(
-      `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="#ddd2bf" stroke-width="1"/>`
+      `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1"/>`
     );
     parts.push(
-      `<text x="${left - 7}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="8" fill="#6b7a74">${compactNumber(value)}</text>`
+      `<text x="${left - 7}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="8" fill="#5b6b80">${compactNumber(value)}</text>`
     );
   }
 
@@ -1743,15 +1743,15 @@ function buildBoxSvg(boxes: BoxDatum[]): string {
     });
     parts.push("</g>");
     parts.push(
-      `<text x="${center}" y="${height - bottom + 18}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#14201d">${esc(truncate(item.label, 13))}</text>`
+      `<text x="${center}" y="${height - bottom + 18}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#0b1220">${esc(truncate(item.label, 13))}</text>`
     );
     parts.push(
-      `<text x="${center}" y="${height - bottom + 31}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" fill="#6b7a74">n=${summary.n}</text>`
+      `<text x="${center}" y="${height - bottom + 31}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" fill="#5b6b80">n=${summary.n}</text>`
     );
   });
 
   parts.push(
-    `<line x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="#ddd2bf" stroke-width="1"/>`
+    `<line x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="#e2e8f0" stroke-width="1"/>`
   );
   parts.push("</svg>");
   return parts.join("");
@@ -1883,7 +1883,7 @@ function panelCardHtml(panel: PanelModel, index: number, total: number): string 
         ${iconButton("duplicate", "Dupliquer", ICONS.duplicate)}
         ${iconButton("up", "Monter", ICONS.up, { disabled: index === 0 })}
         ${iconButton("down", "Descendre", ICONS.down, { disabled: index === total - 1 })}
-        <button type="button" data-action="width" title="${panel.width === 1 ? "Élargir sur 2 colonnes" : "Réduire à 1 colonne"}" aria-label="${panel.width === 1 ? "Élargir sur 2 colonnes" : "Réduire à 1 colonne"}" class="flex h-6 shrink-0 items-center justify-center gap-0.5 rounded-md px-1 text-muted transition-colors hover:bg-surface-2 hover:text-cyan">${ICONS.width}<span class="font-mono text-[8px] font-bold">${panel.width}c</span></button>
+        <button type="button" data-action="width" title="${panel.width === 1 ? `Élargir sur 2 colonnes (${panel.width}c)` : `Réduire à 1 colonne (${panel.width}c)`}" aria-label="${panel.width === 1 ? `Élargir sur 2 colonnes (${panel.width}c)` : `Réduire à 1 colonne (${panel.width}c)`}" class="flex h-6 shrink-0 items-center justify-center gap-0.5 rounded-md px-1 text-muted transition-colors hover:bg-surface-2 hover:text-cyan">${ICONS.width}<span class="font-mono text-[8px] font-bold">${panel.width}c</span></button>
         ${iconButton("remove", "Supprimer le panneau", ICONS.trash)}
       </div>
     </header>
@@ -1954,6 +1954,7 @@ function renderPanelChart(panel: PanelModel): void {
     return;
   }
   hidePanelMessage(card);
+  chartAria(canvas, displayTitle(panel));
   try {
     const chart = new Chart(canvas, result.config);
     charts.set(panel.id, chart);
@@ -2436,19 +2437,19 @@ function exportPanelPNG(id: string): void {
 
   context.fillStyle = "#f6f1e7";
   context.fillRect(0, 0, output.width, output.height);
-  context.fillStyle = "#fffdf8";
+  context.fillStyle = "#ffffff";
   context.fillRect(0, 0, output.width, headerHeight);
-  context.fillStyle = "#0b5d4b";
+  context.fillStyle = "#1d4ed8";
   context.fillRect(0, headerHeight - Math.max(1, Math.round(2 * dpr)), output.width, Math.max(1, Math.round(2 * dpr)));
 
   context.textBaseline = "middle";
-  context.fillStyle = "#14201d";
+  context.fillStyle = "#0b1220";
   context.font = `700 ${Math.round(16 * dpr)}px Fraunces, Manrope, system-ui, sans-serif`;
   context.fillText(displayTitle(panel), Math.round(18 * dpr), Math.round(22 * dpr), output.width - Math.round(200 * dpr));
-  context.fillStyle = "#6b7a74";
+  context.fillStyle = "#5b6b80";
   context.font = `500 ${Math.round(10 * dpr)}px Manrope, system-ui, sans-serif`;
   context.fillText(panelSubtitle(panel), Math.round(18 * dpr), Math.round(41 * dpr), output.width - Math.round(160 * dpr));
-  context.fillStyle = "#0b5d4b";
+  context.fillStyle = "#1d4ed8";
   context.font = `700 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
   context.textAlign = "right";
   context.fillText("OPENDATAVIZ · STUDIO", output.width - Math.round(18 * dpr), Math.round(22 * dpr));
@@ -2521,13 +2522,13 @@ function exportAllPNG(): void {
 
   let y = pad;
   entries.forEach((entry, index) => {
-    context.fillStyle = "#fffdf8";
+    context.fillStyle = "#ffffff";
     context.fillRect(pad, y, width - pad * 2, headerHeight);
-    context.fillStyle = "#0b5d4b";
+    context.fillStyle = "#1d4ed8";
     context.fillRect(pad, y, Math.round(3 * dpr), headerHeight);
     context.textBaseline = "middle";
     context.textAlign = "left";
-    context.fillStyle = "#14201d";
+    context.fillStyle = "#0b1220";
     context.font = `700 ${Math.round(12.5 * dpr)}px Fraunces, Manrope, system-ui, sans-serif`;
     context.fillText(
       displayTitle(entry.panel),
@@ -2535,7 +2536,7 @@ function exportAllPNG(): void {
       y + Math.round(17 * dpr),
       width - pad * 2 - Math.round(90 * dpr)
     );
-    context.fillStyle = "#6b7a74";
+    context.fillStyle = "#5b6b80";
     context.font = `500 ${Math.round(8.5 * dpr)}px Manrope, system-ui, sans-serif`;
     context.fillText(
       panelSubtitle(entry.panel),
@@ -2543,7 +2544,7 @@ function exportAllPNG(): void {
       y + Math.round(33 * dpr),
       width - pad * 2 - Math.round(90 * dpr)
     );
-    context.fillStyle = "#6b7a74";
+    context.fillStyle = "#5b6b80";
     context.font = `600 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
     context.textAlign = "right";
     context.fillText(String(index + 1).padStart(2, "0"), width - pad - Math.round(12 * dpr), y + Math.round(17 * dpr));
@@ -2552,7 +2553,7 @@ function exportAllPNG(): void {
   });
 
   context.textAlign = "left";
-  context.fillStyle = "#6b7a74";
+  context.fillStyle = "#5b6b80";
   context.font = `500 ${Math.round(9 * dpr)}px "JetBrains Mono", monospace`;
   context.fillText(
     `OPENDATAVIZ · STUDIO D'ANALYSE — ${periodLabel} — ${entries.length} panneaux bitmap${skipped ? ` (+${skipped} SVG ignorés)` : ""}`,
@@ -2877,7 +2878,6 @@ function bindToolbar(): void {
   });
 
   byId("btn-add-panel").addEventListener("click", () => addPanel());
-  byId("btn-add-panel").addEventListener("click", () => addPanel());
   byId("btn-export-png").addEventListener("click", exportActivePanel);
   byId("btn-export-csv").addEventListener("click", () => {
     const panel = activePanel();
@@ -3014,7 +3014,7 @@ async function main(): Promise<void> {
   updateVariablesButton();
   renderGrid();
 
-  const data: DashboardData = await loadDashboardData();
+  const data: DashboardData = await loadDashboardData({ projections: false });
   profiles = Object.entries(data.profiles);
 
   for (const [pole, list] of Object.entries(data.indicators)) {

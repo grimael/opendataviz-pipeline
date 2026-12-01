@@ -6,20 +6,35 @@
     "node": ">=22.12.0"
   },
   "scripts": {
+    "predev": "node scripts/generate-countries-index.mjs && node scripts/generate-map-data.mjs",
     "dev": "astro dev",
+    "prebuild": "node scripts/generate-countries-index.mjs && node scripts/generate-map-data.mjs",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "check": "astro check",
+    "generate:countries": "node scripts/generate-countries-index.mjs",
+    "generate:map": "node scripts/generate-map-data.mjs"
   },
   "dependencies": {
     "@lucide/astro": "^1.83.0",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "@sgratzl/chartjs-chart-boxplot": "^4.4.5",
     "@tailwindcss/vite": "^4.3.3",
     "@types/three": "^0.187.0",
     "astro": "^5.7.0",
     "chart.js": "^4.5.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "d3-geo": "^3.1.2",
     "leaflet": "^1.9.4",
     "lucide-astro": "^0.556.0",
+    "motion": "^14.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "swagger-ui-dist": "^5.36.0",
+    "tailwind-merge": "^3.7.2",
     "tailwindcss": "^4.3.3",
     "three": "^0.187.0"
   },
@@ -27,6 +42,18 @@
     "esbuild": true
   },
   "devDependencies": {
-    "@types/leaflet": "^1.9.22"
+    "@astrojs/check": "^0.9.4",
+    "@astrojs/react": "^7.1.9",
+    "@types/d3-geo": "^3.1.1",
+    "@types/geojson": "^7946.0.16",
+    "@types/leaflet": "^1.9.22",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "terser": "^5.51.4",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "esbuild": "^0.27.7"
   }
 }

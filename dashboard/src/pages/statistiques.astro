@@ -2,11 +2,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import Layout from "../layouts/Layout.astro";
+import PageHero from "../components/PageHero.astro";
 import { POLE_META, POLES } from "../lib/types";
 import type { IndicatorMeta, Pole } from "../lib/types";
 
 const indicatorsPath = path.join(process.cwd(), "public", "data", "indicators.json");
 const indicatorsByPole: Record<string, IndicatorMeta[]> = JSON.parse(fs.readFileSync(indicatorsPath, "utf-8"));
+const indicatorCount = Object.values(indicatorsByPole).flat().length;
 
 const poleLabel = (pole: string): string => POLE_META[pole as Pole]?.label ?? pole;
 const indicatorPoles = POLES.filter((pole) => (indicatorsByPole[pole] || []).length > 0);
@@ -191,7 +193,7 @@ const drawerSelect =
 const btnSecondary =
   "inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan disabled:cursor-not-allowed disabled:opacity-40";
 const btnPrimary =
-  "inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3 py-2 text-[11px] font-extrabold text-[#04121a] transition-colors hover:bg-cyan-soft disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3 py-2 text-[11px] font-extrabold text-white transition-colors hover:bg-cyan-deep disabled:cursor-not-allowed disabled:opacity-50";
 ---
 
 {/* L'app shell clippe l'overflow horizontal (overflow-x: hidden), ce qui casse
@@ -212,172 +214,106 @@ const btnPrimary =
   eyebrow="Atelier Multidimensionnel"
   pageTitle="Studio d'Analyse"
 >
-  <!-- ============ HERO STATISTIQUE AVEC CUBE TENSORIEL 3D ============ -->
-  <div class="relative overflow-hidden rounded-3xl border border-sky-500/25 bg-gradient-to-br from-surface via-surface-2/70 to-indigo-950/25 p-5 md:p-7 shadow-2xl backdrop-blur-md mb-4">
-    <div class="absolute -top-32 -right-32 w-80 h-80 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute -bottom-32 -left-32 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-    <div class="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-      <div class="lg:col-span-8 flex flex-col gap-3">
-        <div class="inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/20 text-sky-400 text-xs font-semibold w-fit tracking-wide shadow-sm">
-          <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
-          Espace d'Exploration Multivariée Hautes Dimensions
-        </div>
-
-        <h1 class="font-display font-black text-2xl md:text-3xl text-foreground tracking-tight leading-tight">
-          Visualisez les dynamiques africaines sous <span class="bg-gradient-to-r from-sky-400 via-brand to-indigo-400 bg-clip-text text-transparent">tous les angles</span>.
-        </h1>
-
-        <p class="text-xs md:text-sm text-muted leading-relaxed max-w-2xl">
-          Combinez librement 13 modèles graphiques, croisez les 60 indicateurs et isolez des trajectoires par sous-région, cohorte de revenu ou granularité temporelle.
-        </p>
-
-        <!-- Stickers Métiers Spécialisés -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
-          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-surface/80 border border-border/75 shadow-sm">
-            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 p-0.5 shadow-sm flex items-center justify-center shrink-0">
-              <div class="w-full h-full rounded-[6px] bg-surface/20 flex items-center justify-center text-white">
-                <svg width="14" height="14"><use href="#ic-dots"/></svg>
-              </div>
-            </div>
-            <div class="min-w-0">
-              <div class="text-[11px] font-bold text-foreground truncate">Nuages & Bulles</div>
-              <div class="text-[9px] text-muted truncate">Corrélations directes</div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-surface/80 border border-border/75 shadow-sm">
-            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 p-0.5 shadow-sm flex items-center justify-center shrink-0">
-              <div class="w-full h-full rounded-[6px] bg-surface/20 flex items-center justify-center text-white">
-                <svg width="14" height="14"><use href="#ic-bars"/></svg>
-              </div>
-            </div>
-            <div class="min-w-0">
-              <div class="text-[11px] font-bold text-foreground truncate">Distributions</div>
-              <div class="text-[9px] text-muted truncate">Boxplots & Histos</div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-surface/80 border border-border/75 shadow-sm">
-            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 p-0.5 shadow-sm flex items-center justify-center shrink-0">
-              <div class="w-full h-full rounded-[6px] bg-surface/20 flex items-center justify-center text-white">
-                <svg width="14" height="14"><use href="#ic-trend"/></svg>
-              </div>
-            </div>
-            <div class="min-w-0">
-              <div class="text-[11px] font-bold text-foreground truncate">Séries & Aires</div>
-              <div class="text-[9px] text-muted truncate">Évolutions 2000-24</div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2.5 p-2 rounded-xl bg-surface/80 border border-border/75 shadow-sm">
-            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-pink-600 p-0.5 shadow-sm flex items-center justify-center shrink-0">
-              <div class="w-full h-full rounded-[6px] bg-surface/20 flex items-center justify-center text-white">
-                <svg width="14" height="14"><use href="#ic-grid"/></svg>
-              </div>
-            </div>
-            <div class="min-w-0">
-              <div class="text-[11px] font-bold text-foreground truncate">Matrices Heatmap</div>
-              <div class="text-[9px] text-muted truncate">Multi-variables</div>
-            </div>
-          </div>
-        </div>
+  <PageHero
+    class="mb-4"
+    kicker="Atelier multivarié · 13 visualisations · 2000–2024"
+    title="Croisez les trajectoires,"
+    accent="révélez les corrélations."
+    lede={`Combinez librement <strong>13 modèles graphiques</strong> et <strong>${indicatorCount} indicateurs</strong>. Isolez une sous-région, une cohorte de revenu ou une fenêtre temporelle, panneau par panneau, sans jamais perdre la provenance des points.`}
+    badges={[
+      { label: "13 types de graphiques" },
+      { label: `${indicatorCount} indicateurs` },
+      { label: "Périmètre indépendant", tone: "live" },
+      { label: "Export PNG · SVG · CSV" },
+    ]}
+    visualLabel="Tenseur interactif"
+    visualMeta="Pays × indicateurs × années"
+    footnotes={[
+      "Imputations signalées",
+      "Backtest des projections",
+      "Aucune valeur inventée",
+    ]}
+  >
+    <Fragment slot="visual">
+      <div class="relative h-48 w-full sm:h-52">
+        <div id="studio-cube-3d" class="h-full w-full cursor-grab active:cursor-grabbing"></div>
       </div>
-
-      <!-- 3D Statistical Cube Container -->
-      <div class="lg:col-span-4 relative flex flex-col items-center justify-center">
-        <div class="relative w-full h-48 sm:h-52 rounded-2xl border border-sky-500/30 bg-surface/60 backdrop-blur-md overflow-hidden shadow-xl flex items-center justify-center group cursor-grab active:cursor-grabbing">
-          <div id="studio-cube-3d" class="w-full h-full"></div>
-          
-          <div class="absolute bottom-2.5 inset-x-3 flex items-center justify-between pointer-events-none px-2 py-1 rounded-lg bg-surface/80 backdrop-blur-md border border-border/50 text-[10.5px] text-muted">
-            <span class="flex items-center gap-1.5 font-medium text-sky-400">
-              <svg width="12" height="12"><use href="#ic-compass"/></svg> Tenseur 3D interactif
-            </span>
-            <span class="font-mono text-[9.5px] text-muted">Pays × Indicateurs × Années</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+    </Fragment>
+  </PageHero>
 
   <section id="studio" class="flex min-w-0 flex-col gap-4" aria-label="Studio d'analyse multi-graphiques">
     <!-- ==================== TOOLBAR ==================== -->
     <div
       id="studio-toolbar"
-      class="sticky top-[68px] z-30 min-w-0 rounded-2xl border border-border bg-surface/95 shadow-[0_18px_44px_rgba(0,0,0,0.38)] backdrop-blur-xl"
+      class="sticky z-30 min-w-0 border border-border bg-white/95 shadow-[0_18px_44px_-28px_rgba(15,23,42,0.45)] backdrop-blur-xl"
+      style="top: var(--header-h, 64px)"
     >
-      <div class="h-[2px] w-full rounded-t-2xl bg-gradient-to-r from-cyan/90 via-cyan/25 to-transparent"></div>
-      <div class="flex flex-col gap-3 p-3 sm:p-3.5">
-        <!-- Périmètre : réglé panneau par panneau -->
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 rounded-lg border border-cyan/25 bg-cyan/[0.06] px-2.5 py-1.5 text-[10px] font-bold text-cyan">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16L14 13v6l-4 2v-8L4 5.5Z" /></svg>
-              Périmètre par panneau
-            </span>
-            <p class="max-w-[520px] text-[9.5px] leading-snug text-muted">
-              Année, région, revenu et imputées se règlent indépendamment dans chaque panneau (bouton ⚙ ou chips du header). Modifier un panneau ne touche jamais les autres.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <details id="defaults-menu" class="relative shrink-0">
-              <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-dashed border-border bg-surface-2/40 px-2.5 py-2 text-[10.5px] font-bold text-muted transition-colors hover:border-cyan/40 hover:text-ink [&::-webkit-details-marker]:hidden">
-                <span>Défauts</span>
-                <span id="defaults-label" class="inline-block max-w-[190px] truncate align-middle font-mono text-[9px] font-semibold text-cyan/80">2024 · toutes régions</span>
-                <svg width="10" height="10"><use href="#ic-chevron" /></svg>
-              </summary>
-              <div class="absolute right-0 top-[calc(100%+6px)] z-40 w-[336px] max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-3 shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
-                <p class="text-[8.5px] font-bold uppercase tracking-[0.16em] text-muted">Défauts des nouveaux panneaux</p>
-                <p class="mt-1 text-[9px] leading-snug text-muted/80">Ces valeurs ne modifient jamais les panneaux existants.</p>
-                <div class="mt-2.5 grid grid-cols-2 gap-2">
-                  <div class="flex min-w-0 flex-col gap-1">
-                    <label for="flt-year" class={labelClass}>Année</label>
-                    <select id="flt-year" class={toolSelect} aria-label="Année par défaut">
-                      {YEARS.map((year) => (
-                        <option value={year} selected={year === 2024}>{year}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div class="flex min-w-0 flex-col gap-1">
-                    <label for="flt-region" class={labelClass}>Région</label>
-                    <select id="flt-region" class={toolSelect} aria-label="Région par défaut">
-                      <option value="all" selected>Toutes les régions</option>
-                      {REGIONS.map((region) => (
-                        <option value={region.value}>{region.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div class="flex min-w-0 flex-col gap-1">
-                    <label for="flt-income" class={labelClass}>Revenu</label>
-                    <select id="flt-income" class={toolSelect} aria-label="Revenu par défaut">
-                      <option value="all" selected>Tous niveaux</option>
-                      {INCOMES.map((income) => (
-                        <option value={income.value}>{income.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <label class="mt-2 flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-2/40 px-2 py-1.5 text-[10px] font-semibold text-ink">
-                  <input id="flt-imputed" type="checkbox" checked class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
-                  Inclure les imputées
-                </label>
-              </div>
-            </details>
-            <!-- Presets -->
-          <details id="preset-menu" class="relative shrink-0">
-            <summary
-              class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan [&::-webkit-details-marker]:hidden"
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" />
-              </svg>
-              Presets
-              <svg width="11" height="11" class="text-muted"><use href="#ic-chevron" /></svg>
+      <div class="h-[2px] w-full bg-gradient-to-r from-blue-700 via-blue-500/40 to-transparent"></div>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 p-2.5 sm:p-3">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="rule-label !gap-2">Studio</span>
+          <p id="studio-status" class="truncate text-[10px] font-medium text-slate-500" aria-live="polite">Chargement des données…</p>
+        </div>
+
+        <div class="ml-auto flex flex-wrap items-center gap-1.5">
+          <button id="btn-add-panel" type="button" class={btnPrimary}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Ajouter un graphique
+          </button>
+
+          <details id="defaults-menu" class="relative shrink-0">
+            <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 border border-border bg-white px-2.5 py-2 text-[10.5px] font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
+              Réglages
+              <span id="defaults-label" class="hidden align-middle font-mono text-[9px] font-semibold text-slate-400 sm:inline">2024 · toutes régions</span>
+              <svg width="10" height="10" aria-hidden="true"><use href="#ic-chevron" /></svg>
             </summary>
-            <div
-              class="absolute right-0 top-[calc(100%+6px)] z-40 max-h-[min(70vh,520px)] w-[310px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl border border-border bg-surface p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
-            >
-              <p class="px-2 py-1.5 text-[8.5px] font-bold uppercase tracking-[0.16em] text-muted">Ajouter un panneau prêt à l'emploi</p>
+            <div class="absolute right-0 top-[calc(100%+6px)] z-40 w-[336px] max-w-[calc(100vw-2rem)] border border-border bg-white p-3 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)]">
+              <p class="text-[8.5px] font-bold uppercase tracking-[0.16em] text-slate-500">Défauts des nouveaux panneaux</p>
+              <p class="mt-1 text-[9px] leading-snug text-slate-400">Ces valeurs ne modifient jamais les panneaux existants.</p>
+              <div class="mt-2.5 grid grid-cols-2 gap-2">
+                <div class="flex min-w-0 flex-col gap-1">
+                  <label for="flt-year" class={labelClass}>Année</label>
+                  <select id="flt-year" class={toolSelect} aria-label="Année par défaut">
+                    {YEARS.map((year) => (
+                      <option value={year} selected={year === 2024}>{year}</option>
+                    ))}
+                  </select>
+                </div>
+                <div class="flex min-w-0 flex-col gap-1">
+                  <label for="flt-region" class={labelClass}>Région</label>
+                  <select id="flt-region" class={toolSelect} aria-label="Région par défaut">
+                    <option value="all" selected>Toutes les régions</option>
+                    {REGIONS.map((region) => (
+                      <option value={region.value}>{region.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div class="flex min-w-0 flex-col gap-1">
+                  <label for="flt-income" class={labelClass}>Revenu</label>
+                  <select id="flt-income" class={toolSelect} aria-label="Revenu par défaut">
+                    <option value="all" selected>Tous niveaux</option>
+                    {INCOMES.map((income) => (
+                      <option value={income.value}>{income.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <label class="mt-2 flex cursor-pointer items-center gap-2 border border-border bg-slate-50 px-2 py-1.5 text-[10px] font-semibold text-slate-700">
+                <input id="flt-imputed" type="checkbox" checked class="h-3.5 w-3.5 shrink-0 accent-blue-700" />
+                Inclure les imputées
+              </label>
+            </div>
+          </details>
+
+          <details id="preset-menu" class="relative shrink-0">
+            <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 border border-border bg-white px-2.5 py-2 text-[10.5px] font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
+              Modèles
+              <svg width="11" height="11" class="text-slate-400" aria-hidden="true"><use href="#ic-chevron" /></svg>
+            </summary>
+            <div class="absolute right-0 top-[calc(100%+6px)] z-40 max-h-[min(70vh,520px)] w-[310px] max-w-[calc(100vw-2rem)] overflow-y-auto border border-border bg-white p-1.5 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)]">
+              <p class="px-2 py-1.5 text-[8.5px] font-bold uppercase tracking-[0.16em] text-slate-500">Ajouter un panneau prêt à l'emploi</p>
               {PRESETS.map((preset) => (
                 <button
                   type="button"
@@ -390,66 +326,61 @@ const btnPrimary =
                   data-region={preset.region}
                   data-income={preset.income}
                   data-imputed={preset.includeImputed}
-                  class="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-surface-2"
+                  class="flex w-full items-start gap-2 px-2 py-1.5 text-left transition-colors hover:bg-slate-50"
                 >
-                  <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-2 text-brand">
+                  <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border border-border bg-slate-50 text-blue-700">
                     <svg width="11" height="11"><use href={`#${preset.icon}`} /></svg>
                   </span>
                   <span class="min-w-0">
-                    <span class="block truncate text-[11px] font-bold leading-tight text-ink">{preset.label}</span>
-                    <span class="mt-0.5 block text-[9px] leading-tight text-muted">{preset.hint}</span>
+                    <span class="block truncate text-[11px] font-bold leading-tight text-slate-900">{preset.label}</span>
+                    <span class="mt-0.5 block text-[9px] leading-tight text-slate-500">{preset.hint}</span>
                   </span>
                 </button>
               ))}
             </div>
           </details>
-          </div>
-        </div>
 
-                <!-- Actions + statut -->
-        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button id="btn-add-panel" type="button" class={btnPrimary}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-              Ajouter un graphique
-            </button>
-            <button id="btn-open-variables" type="button" class={btnSecondary} title="Choisir les variables du panneau actif" disabled>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <path d="M4 6h3M4 12h3M4 18h3M10 6h10M10 12h10M10 18h10" />
-              </svg>
-              Variables
-            </button>
-            <button id="btn-export-png" type="button" class={btnSecondary} title="Exporter le panneau actif">
-              <svg width="12" height="12"><use href="#ic-download" /></svg>
-              <span id="btn-export-png-label">PNG actif</span>
-            </button>
-            <button id="btn-export-csv" type="button" class={btnSecondary} title="Exporter les données du panneau actif en CSV">
-              <svg width="13" height="13"><use href="#ic-filetype-csv" /></svg>
-              CSV actif
-            </button>
-            <button id="btn-export-all" type="button" class={btnSecondary} title="Exporter tous les panneaux bitmap en une image PNG">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" />
-                <rect x="7.5" y="7.5" width="9" height="9" rx="1.5" />
-              </svg>
-              Tout (PNG)
-            </button>
-            <button
-              id="btn-reset"
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-[10.5px] font-bold text-muted transition-colors hover:text-ink"
-              title="Revenir aux deux graphiques par défaut"
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 4v5h5" />
-                <path d="M4.6 9a8.5 8.5 0 1 1 1.9 8.5" />
-              </svg>
-              Réinitialiser
-            </button>
-          </div>
-          <p id="studio-status" class="text-[10px] font-medium text-muted" aria-live="polite">Chargement des données…</p>
+          <details id="studio-more" class="relative shrink-0">
+            <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 border border-border bg-white px-2.5 py-2 text-[10.5px] font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
+              Actions
+              <svg width="10" height="10" aria-hidden="true"><use href="#ic-chevron" /></svg>
+            </summary>
+            <div class="absolute right-0 top-[calc(100%+6px)] z-40 flex w-[220px] max-w-[calc(100vw-2rem)] flex-col gap-1.5 border border-border bg-white p-2 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)]">
+              <button id="btn-open-variables" type="button" class={btnSecondary} title="Choisir les variables du panneau actif" disabled>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                  <path d="M4 6h3M4 12h3M4 18h3M10 6h10M10 12h10M10 18h10" />
+                </svg>
+                Variables
+              </button>
+              <button id="btn-export-png" type="button" class={btnSecondary} title="Exporter le panneau actif">
+                <svg width="12" height="12"><use href="#ic-download" /></svg>
+                <span id="btn-export-png-label">PNG actif</span>
+              </button>
+              <button id="btn-export-csv" type="button" class={btnSecondary} title="Exporter les données du panneau actif en CSV">
+                <svg width="13" height="13"><use href="#ic-filetype-csv" /></svg>
+                CSV actif
+              </button>
+              <button id="btn-export-all" type="button" class={btnSecondary} title="Exporter tous les panneaux bitmap en une image PNG">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" />
+                  <rect x="7.5" y="7.5" width="9" height="9" rx="1.5" />
+                </svg>
+                Tout (PNG)
+              </button>
+              <button
+                id="btn-reset"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-2 py-2 text-[10.5px] font-bold text-slate-500 transition-colors hover:text-slate-900"
+                title="Revenir aux deux graphiques par défaut"
+              >
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 4v5h5" />
+                  <path d="M4.6 9a8.5 8.5 0 1 1 1.9 8.5" />
+                </svg>
+                Réinitialiser
+              </button>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -743,7 +674,6 @@ const btnPrimary =
     role="status"
     class="pointer-events-none fixed bottom-6 left-1/2 z-[60] hidden -translate-x-1/2 rounded-xl border border-cyan/40 bg-surface px-3.5 py-2 text-[11px] font-semibold text-ink shadow-[0_18px_40px_rgba(0,0,0,0.5)]"
   ></div>
-</Layout>
 
 <script>
   import "../lib/statistics-app";
@@ -753,3 +683,4 @@ const btnPrimary =
     initStatStudio3D("studio-cube-3d");
   });
 </script>
+</Layout>

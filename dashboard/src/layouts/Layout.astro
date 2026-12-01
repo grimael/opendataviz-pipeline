@@ -1,9 +1,10 @@
 ---
 import "../styles/global.css";
 import IconSprite from "../components/IconSprite.astro";
-import Sidebar from "../components/Sidebar.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import MarketTicker from "../components/MarketTicker.astro";
+import AssistantDock from "../components/AssistantDock.astro";
 
 interface Props {
   title: string;
@@ -17,39 +18,111 @@ interface Props {
   // whole document. Only the Assistant page needs this — every other page
   // is naturally taller than the viewport and should scroll normally.
   fullHeight?: boolean;
+  image?: string;
 }
 
-const { title, description, active, eyebrow, pageTitle, fullHeight = false } = Astro.props;
+const { title, description, active, eyebrow, pageTitle, fullHeight = false, image = "/og-image.jpg" } = Astro.props;
+
+const site = Astro.site ?? new URL("https://opendataviz-dashboard.onrender.com");
+const canonical = new URL(Astro.url.pathname.replace(/\/index\.html$/, "/"), site).href;
+const ogImage = new URL(image, site).href;
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${site.origin}/#organization`,
+      name: "OpenDataViz",
+      url: site.origin,
+      logo: new URL("/favicon.svg", site).href,
+      description: "Observatoire économique africain : données ouvertes, provenance et incertitude affichées.",
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${site.origin}/#website`,
+      url: site.origin,
+      name: "OpenDataViz — Observatoire Économique Africain",
+      inLanguage: "fr-FR",
+      publisher: { "@id": `${site.origin}/#organization` },
+    },
+    {
+      "@type": "WebPage",
+      "@id": canonical,
+      url: canonical,
+      name: title,
+      description,
+      isPartOf: { "@id": `${site.origin}/#website` },
+      inLanguage: "fr-FR",
+    },
+  ],
+};
 ---
 
 <!doctype html>
 <html lang="fr" class="scroll-smooth">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><defs><linearGradient id='g' x1='2' y1='2' x2='38' y2='38'><stop offset='0' stop-color='%2300D4FF'/><stop offset='1' stop-color='%230077BE'/></linearGradient></defs><rect width='40' height='40' rx='11' fill='url(%23g)'/><path d='M20 10 L28.5 20 L20 30 L11.5 20 Z' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linejoin='round'/></svg>" />
+    <link rel="canonical" href={canonical} />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="author" content="Grimael" />
+    <meta name="theme-color" content="#0b1220" />
+    <meta name="color-scheme" content="light" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OpenDataViz" />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Aperçu du tableau de bord économique africain OpenDataViz" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <link rel="preload" href="/fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
   </head>
   <body class:list={["font-sans antialiased bg-canvas text-ink", fullHeight ? "h-dvh overflow-hidden" : "min-h-screen"]}>
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-brand focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white">
+      Aller au contenu principal
+    </a>
     <IconSprite />
-    <Sidebar active={active} />
-    <div id="app-content" class:list={["relative z-10 flex flex-col lg:pl-[248px]", fullHeight ? "h-dvh" : "min-h-screen"]}>
-      <Header eyebrow={eyebrow} title={pageTitle} />
-      <main class:list={["flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col", fullHeight ? "p-2 sm:p-3 pb-3" : "px-4 sm:px-6 lg:px-9 py-5 sm:py-7 gap-4 sm:gap-5"]}>
+    <div id="app-content" class:list={["relative z-10 flex flex-col", fullHeight ? "h-dvh" : "min-h-screen"]}>
+      <Header active={active} />
+      {!fullHeight && <MarketTicker />}
+      <main id="main-content" tabindex="-1" class:list={["flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col outline-none", fullHeight ? "p-2 sm:p-3 pb-3" : "px-4 sm:px-6 lg:px-9 py-5 sm:py-7 gap-4 sm:gap-5"]}>
         <slot />
       </main>
       {!fullHeight && <Footer />}
     </div>
+    <AssistantDock />
+    <noscript>
+      <style>
+        .reveal, .reveal-stagger > * { opacity: 1 !important; transform: none !important; }
+      </style>
+    </noscript>
     <script>
-      import { initSidebarQuality } from "../lib/qualityBadge";
       import { init3DExperience } from "../lib/animations3d";
-      import "../lib/sidebar";
-      initSidebarQuality();
+      import { initMotionSystem } from "../lib/motion";
       init3DExperience();
+      initMotionSystem();
     </script>
   </body>
 </html>

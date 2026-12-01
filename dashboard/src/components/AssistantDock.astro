@@ -1,0 +1,144 @@
+---
+import { API_BASE_URL } from "../lib/config";
+import { countryCount, indicatorCount } from "../lib/published-data";
+---
+
+<div id="copilot-dock" class="copilot-dock">
+  <section
+    id="copilot-panel"
+    class="copilot-panel"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="copilot-title"
+    hidden
+  >
+    <header class="copilot-head">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <span class="grid h-8 w-8 place-items-center bg-white/10 text-amber-300">
+          <svg width="16" height="16" aria-hidden="true"><use href="#ic-spark" /></svg>
+        </span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h2 id="copilot-title" class="truncate text-[13px] font-bold text-white">Copilote ODIP</h2>
+            <span id="assistant-status" class="inline-flex items-center gap-1 border border-white/15 bg-white/5 px-1.5 py-0.5 text-[9px] font-bold text-slate-400" role="status">
+              <span id="assistant-status-dot" class="h-1.5 w-1.5 bg-slate-500" aria-hidden="true"></span>
+              <span id="assistant-status-label">En attente</span>
+            </span>
+          </div>
+          <p class="mt-0.5 truncate text-[10px] text-slate-400">{countryCount} pays · {indicatorCount} indicateurs · sources citées</p>
+        </div>
+      </div>
+      <div class="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          id="chat-reset"
+          class="grid h-7 w-7 place-items-center text-slate-400 transition-colors hover:text-white"
+          title="Réinitialiser la conversation"
+          aria-label="Réinitialiser la conversation"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+        <button
+          type="button"
+          id="copilot-close"
+          class="grid h-7 w-7 place-items-center text-slate-400 transition-colors hover:text-white"
+          aria-label="Fermer le copilote"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="chat-messages" role="log" aria-live="polite" aria-label="Conversation avec le copilote" class="copilot-log">
+      <div id="chat-empty" class="flex flex-col gap-3">
+        <p class="copilot-eyebrow">Intelligence conversationnelle</p>
+        <h3 class="copilot-empty-title">Une question, une trajectoire, une comparaison.</h3>
+        <p class="text-[11.5px] leading-relaxed text-slate-500">
+          Le copilote interroge l’entrepôt et cite ses sources. Il n’invente pas de chiffre.
+        </p>
+        <div class="mt-1 grid grid-cols-1 gap-1.5">
+          {[
+            "Quel est le PIB du Nigeria en 2023 ?",
+            "Compare l’espérance de vie entre le Kenya et le Ghana",
+            "Quelle est la projection fiable de l’inflation en Égypte ?",
+          ].map((question) => (
+            <button type="button" data-prompt={question} class="copilot-prompt">
+              <span class="truncate">{question}</span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <footer class="copilot-foot">
+      <form id="chat-form" class="copilot-form">
+        <label class="sr-only" for="chat-input">Votre question</label>
+        <textarea
+          id="chat-input"
+          rows="1"
+          maxlength="500"
+          placeholder="Posez une question sur un pays, une tendance…"
+          class="max-h-24 w-full resize-none bg-transparent px-3 py-2.5 text-[12px] leading-relaxed text-slate-800 outline-none placeholder:text-slate-400"
+        ></textarea>
+        <button type="submit" id="chat-send" aria-label="Envoyer" class="grid h-8 w-8 shrink-0 place-items-center bg-blue-700 text-white transition-colors hover:bg-blue-600 disabled:opacity-40">
+          <svg id="chat-send-icon" width="15" height="15" aria-hidden="true"><use href="#ic-send" /></svg>
+          <svg id="chat-send-spinner" class="hidden animate-spin" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.25" />
+            <path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" />
+          </svg>
+        </button>
+      </form>
+      <p class="mt-1.5 px-1 text-[9.5px] text-slate-400">Données OpenDataViz · provenance affichée · Entrée pour envoyer</p>
+    </footer>
+  </section>
+
+  <button
+    type="button"
+    id="copilot-toggle"
+    class="copilot-toggle"
+    aria-controls="copilot-panel"
+    aria-expanded="false"
+    aria-label="Ouvrir le copilote IA"
+  >
+    <svg width="20" height="20" aria-hidden="true"><use href="#ic-spark" /></svg>
+    <span class="copilot-toggle-label">Copilote</span>
+  </button>
+</div>
+
+<script define:vars={{ apiBaseUrl: API_BASE_URL }}>
+  window.__API_BASE_URL__ = apiBaseUrl;
+</script>
+<script>
+  import "../lib/assistant-app";
+
+  const dock = document.getElementById("copilot-dock");
+  const panel = document.getElementById("copilot-panel") as HTMLElement | null;
+  const toggle = document.getElementById("copilot-toggle");
+  const close = document.getElementById("copilot-close");
+  const input = document.getElementById("chat-input") as HTMLTextAreaElement | null;
+
+  const setOpen = (open: boolean) => {
+    if (!panel || !toggle) return;
+    panel.hidden = !open;
+    dock?.classList.toggle("is-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      window.dispatchEvent(new CustomEvent("copilot:open"));
+      window.setTimeout(() => input?.focus(), 80);
+    }
+  };
+
+  toggle?.addEventListener("click", () => setOpen(panel?.hidden ?? true));
+  close?.addEventListener("click", () => {
+    setOpen(false);
+    toggle?.focus();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && panel && !panel.hidden) {
+      setOpen(false);
+      toggle?.focus();
+    }
+  });
+</script>

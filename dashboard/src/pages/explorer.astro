@@ -1,25 +1,33 @@
 ---
-import profiles from "../../public/data/country_profiles.json";
-const countries = Object.keys(profiles);
+import countries from "../../public/data/countries.json";
+
+const iso3List = new Set((countries as { iso3: string }[]).map((c) => c.iso3));
 ---
+
 <!doctype html>
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Exploration des pays | OpenDataViz</title>
-    <link rel="canonical" href="/" />
+    <meta name="robots" content="noindex, follow" />
+    <meta http-equiv="refresh" content="0; url=/#map" />
     <noscript><meta http-equiv="refresh" content="0; url=/#map" /></noscript>
   </head>
   <body>
-    <a href="/#map">Choisir un pays sur la carte</a>
-    <script define:vars={{ countries }}>
+    <main>
+      <h1>Exploration des pays</h1>
+      <p>Redirection vers la carte d'Afrique…</p>
+      <p><a href="/#map">Choisir un pays sur la carte</a></p>
+    </main>
+    <script define:vars={{ iso3List: [...iso3List] }}>
       const query = new URLSearchParams(location.search);
       const iso3 = (query.get("country") || query.get("iso3") || "").toUpperCase();
       const indicator = query.get("indicator");
       const params = new URLSearchParams();
       if (indicator) params.set("indicator", indicator);
       const search = params.size ? `?${params}` : "";
-      const destination = countries.includes(iso3) ? `/country/${iso3}/${search}` : `/${search}#map`;
+      const destination = iso3List.includes(iso3) ? `/country/${iso3}/${search}` : `/${search}#map`;
       location.replace(destination);
     </script>
   </body>

@@ -1,0 +1,83 @@
+---
+interface Badge {
+  label: string;
+  tone?: "default" | "live";
+}
+
+interface Props {
+  id?: string;
+  kicker: string;
+  title: string;
+  accent?: string;
+  lede: string;
+  badges?: Badge[];
+  footnotes?: string[];
+  visualLabel?: string;
+  visualMeta?: string;
+  class?: string;
+}
+
+const {
+  id,
+  kicker,
+  title,
+  accent,
+  lede,
+  badges = [],
+  footnotes = [],
+  visualLabel,
+  visualMeta,
+  class: className = "",
+} = Astro.props;
+---
+
+<section id={id} class:list={["page-hero", className]} aria-labelledby={id ? `${id}-title` : undefined}>
+  <div class="page-hero-grid">
+    <div class="min-w-0">
+      <span class="hero-kicker">
+        <span class="relative flex h-1.5 w-1.5" aria-hidden="true">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-300 opacity-70"></span>
+          <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-amber-300"></span>
+        </span>
+        {kicker}
+      </span>
+
+      <h2 id={id ? `${id}-title` : undefined} class="page-hero-title" data-split>
+        {title}{accent && <em> {accent}</em>}
+      </h2>
+
+      <p class="page-hero-lede" set:html={lede} />
+
+      {badges.length > 0 && (
+        <div class="hero-badges">
+          {badges.map((badge) => (
+            <span class:list={["hero-badge", badge.tone === "live" && "hero-badge-live"]}>
+              {badge.tone === "live" && <span class="h-1.5 w-1.5 rounded-full bg-emerald-300" aria-hidden="true" />}
+              {badge.label}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <slot name="actions" />
+    </div>
+
+    <div class="min-w-0">
+      <div class="page-hero-visual">
+        <slot name="visual" />
+        {(visualLabel || visualMeta) && (
+          <div class="page-hero-visual-foot">
+            <span class="text-amber-200/90">{visualLabel}</span>
+            <span>{visualMeta}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  </div>
+
+  {footnotes.length > 0 && (
+    <div class="page-hero-foot">
+      {footnotes.map((note) => <span>{note}</span>)}
+    </div>
+  )}
+</section>

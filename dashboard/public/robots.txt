@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /explorer/
+Disallow: /data/
+Disallow: /economy/
+Disallow: /health/
+Disallow: /education/
+Disallow: /infrastructure/
+
+Sitemap: https://opendataviz-dashboard.onrender.com/sitemap.xml

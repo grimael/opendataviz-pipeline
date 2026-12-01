@@ -4,7 +4,7 @@ import "leaflet/dist/leaflet.css";
 
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
-import { COLORS, textColor, gridColor, compactNumber, radarOpts } from "./chartTheme";
+import { COLORS, textColor, gridColor, compactNumber, radarOpts, chartAria } from "./chartTheme";
 import { API_BASE_URL } from "./config";
 import type { DashboardData } from "./types";
 import { POLE_META } from "./types";
@@ -351,6 +351,10 @@ function renderRadar() {
   const socScores = allScores.filter((s) => s.key === "social" || s.key === "education");
 
   if (canvasEco) {
+    chartAria(
+      canvasEco,
+      `Scores macroéconomiques et infrastructure de ${profileOf(ISO3).name} : ${ecoScores.map((s) => `${s.label} ${Math.round(s.score ?? 0)} sur 100`).join(", ")}`
+    );
     const ctx = canvasEco.getContext("2d")!;
     new Chart(ctx, {
       type: "radar",
@@ -377,6 +381,10 @@ function renderRadar() {
   }
 
   if (canvasSoc) {
+    chartAria(
+      canvasSoc,
+      `Scores humains, santé et éducation de ${profileOf(ISO3).name} : ${socScores.map((s) => `${s.label} ${Math.round(s.score ?? 0)} sur 100`).join(", ")}`
+    );
     const ctx = canvasSoc.getContext("2d")!;
     new Chart(ctx, {
       type: "radar",
@@ -590,18 +598,24 @@ function initChartControls() {
     }));
     const rows = groups.flatMap((group) => group.points.map((point) => ({ ...point, name: group.name })))
       .sort((a, b) => a.year - b.year || a.name.localeCompare(b.name));
+    chartAria(
+      canvas,
+      `${item?.name ?? select.value} — ${groups.map((group) => group.name).join(" et ")}, de ${from.value} à ${to.value}`
+    );
     setText("country-chart-note", rows.length
       ? [provider?.name, item?.unit, `${rows.length} valeurs`].filter(Boolean).join(" · ")
       : "Aucune valeur pour ces filtres.");
     const formatter = new Intl.NumberFormat("fr", { maximumFractionDigits: 2 });
+    const labels = ["Année", "Pays", "Valeur", "Statut"];
     document.getElementById("country-series")?.replaceChildren(...rows.map((point) => {
       const row = document.createElement("tr");
-      for (const value of [point.year, point.name, formatter.format(point.value), point.status]) {
+      [point.year, point.name, formatter.format(point.value), point.status].forEach((value, index) => {
         const cell = document.createElement("td");
         cell.className = "border-t border-border py-2 pr-3";
+        cell.dataset.label = labels[index];
         cell.textContent = String(value);
         row.append(cell);
-      }
+      });
       return row;
     }));
     const datasets = groups.flatMap((group) => {
@@ -666,44 +680,33 @@ function renderProjections() {
   const flat = Object.values(DATA.indicators).flat();
   const projections = DATA.projections[ISO3] || {};
 
+  const row = (name: string, value: string, mase: string, muted = false) => `<tr class="border-b border-border last:border-0">
+      <td data-label="Indicateur" class="py-2 pr-2${muted ? " text-muted" : ""}">${name}</td>
+      <td data-label="2029" class="py-2 pr-2 text-right tabular-nums${muted ? " text-muted" : ""}">${value}</td>
+      <td data-label="MASE" class="py-2 text-right tabular-nums text-muted">${mase}</td>
+    </tr>`;
+
   const rows: string[] = [];
   for (const short of HEADLINE_INDICATORS) {
     const meta = flat.find((i) => i.short_name === short);
+    const label = meta?.name || short;
     if (API) {
       const apiProjection = API.projections.find((p) => p.indicator === short);
-      if (!apiProjection) {
-        rows.push(`<tr class="border-b border-border last:border-0">
-          <td class="py-2 pr-2 text-muted">${meta?.name || short}</td>
-          <td class="py-2 pr-2 text-right text-muted">—</td>
-          <td class="py-2 text-right text-muted">—</td>
-        </tr>`);
-        continue;
-      }
-      rows.push(`<tr class="border-b border-border last:border-0">
-        <td class="py-2 pr-2">${meta?.name || short}</td>
-        <td class="py-2 pr-2 text-right tabular-nums">${formatValue(apiProjection.value, short)}</td>
-        <td class="py-2 text-right tabular-nums text-muted">${apiProjection.mase != null ? apiProjection.mase.toFixed(2) : "—"}</td>
-      </tr>`);
+      rows.push(
+        apiProjection
+          ? row(label, formatValue(apiProjection.value, short), apiProjection.mase != null ? apiProjection.mase.toFixed(2) : "—")
+          : row(label, "—", "—", true),
+      );
       continue;
     }
 
-    const points = (projections[short] || []).filter(
-      (p) => p.is_reliable === true
-    );
+    const points = (projections[short] || []).filter((p) => p.is_reliable === true);
     if (!points.length) {
-      rows.push(`<tr class="border-b border-border last:border-0">
-        <td class="py-2 pr-2 text-muted">${meta?.name || short}</td>
-        <td class="py-2 pr-2 text-right text-muted">—</td>
-        <td class="py-2 text-right text-muted">—</td>
-      </tr>`);
+      rows.push(row(label, "—", "—", true));
       continue;
     }
     const last = points[points.length - 1];
-    rows.push(`<tr class="border-b border-border last:border-0">
-      <td class="py-2 pr-2">${meta?.name || short}</td>
-      <td class="py-2 pr-2 text-right tabular-nums">${formatValue(last.value, short)}</td>
-      <td class="py-2 text-right tabular-nums text-muted">${last.mase != null ? last.mase.toFixed(2) : "—"}</td>
-    </tr>`);
+    rows.push(row(label, formatValue(last.value, short), last.mase != null ? last.mase.toFixed(2) : "—"));
   }
   body.innerHTML = rows.join("");
 }
@@ -712,25 +715,32 @@ function renderRegional() {
   const body = document.getElementById("country-regional");
   if (!body) return;
   const flat = Object.values(DATA.indicators).flat();
+  const row = (name: string, value: string, continent: string, region: string) => `<tr class="border-b border-border last:border-0">
+      <td data-label="Indicateur" class="py-2 pr-3">${name}</td>
+      <td data-label="Valeur" class="py-2 pr-3 text-right tabular-nums">${value}</td>
+      <td data-label="Rang Afrique" class="py-2 pr-3 text-right tabular-nums">${continent}</td>
+      <td data-label="Rang région" class="py-2 text-right tabular-nums">${region}</td>
+    </tr>`;
+
   body.innerHTML = HEADLINE_INDICATORS.map((short) => {
     const meta = flat.find((i) => i.short_name === short);
+    const label = meta?.name || short;
     if (API) {
       const rank = API.ranks.find((r) => r.indicator === short);
-      return `<tr class="border-b border-border last:border-0">
-        <td class="py-2 pr-3">${meta?.name || short}</td>
-        <td class="py-2 pr-3 text-right tabular-nums">${rank ? formatValue(rank.value, short) : "—"}</td>
-        <td class="py-2 pr-3 text-right tabular-nums">${rank?.continent_rank ?? "—"} / 54</td>
-        <td class="py-2 text-right tabular-nums">${rank?.region_rank ?? "—"} / ${rank?.region_size ?? "—"}</td>
-      </tr>`;
+      return row(
+        label,
+        rank ? formatValue(rank.value, short) : "—",
+        `${rank?.continent_rank ?? "—"} / 54`,
+        `${rank?.region_rank ?? "—"} / ${rank?.region_size ?? "—"}`,
+      );
     }
     const rank = regionalRankFor(short);
-    const value = rank.own;
-    return `<tr class="border-b border-border last:border-0">
-      <td class="py-2 pr-3">${meta?.name || short}</td>
-      <td class="py-2 pr-3 text-right tabular-nums">${value != null ? formatValue(value, short) : "—"}</td>
-      <td class="py-2 pr-3 text-right tabular-nums">${rank.continent} / 54</td>
-      <td class="py-2 text-right tabular-nums">${rank.region} / ${rank.regionSize}</td>
-    </tr>`;
+    return row(
+      label,
+      rank.own != null ? formatValue(rank.own, short) : "—",
+      `${rank.continent} / 54`,
+      `${rank.region} / ${rank.regionSize}`,
+    );
   }).join("");
 }
 
@@ -768,7 +778,13 @@ async function renderCountryMap() {
   }
 
   if (container3d) {
-    mountCountry3DMap(container3d, ISO3, profile.iso2 || "", profile);
+    try {
+      mountCountry3DMap(container3d, ISO3, profile.iso2 || "", profile);
+    } catch (error) {
+      console.warn("Carte 3D indisponible", error);
+      container3d.innerHTML =
+        '<p class="p-6 text-center text-xs text-muted">La carte 3D n\'est pas disponible sur cet appareil. Les indicateurs, scores et tableaux ci-dessous restent complets.</p>';
+    }
   }
 }
 

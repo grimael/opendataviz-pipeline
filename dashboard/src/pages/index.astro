@@ -1,7 +1,8 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import BentoCard from "../components/BentoCard.astro";
-import KpiTile from "../components/KpiTile.astro";
+import PageHero from "../components/PageHero.astro";
+import SourceTicker from "../components/SourceTicker.astro";
+import AfricaMap from "../components/map/AfricaMap.tsx";
 import CountrySearch from "../components/CountrySearch.astro";
 import { configuredSources } from "../lib/catalogue";
 import { countryCount, indicatorCount, publishedSources } from "../lib/published-data";
@@ -15,162 +16,135 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
   description={overview}
   active="home"
   eyebrow="Tableau de bord"
-  pageTitle="Overview"
+  pageTitle="Vue d'ensemble"
 >
-  <section class="relative overflow-hidden rounded-3xl border border-border bg-surface/50 px-5 py-7 sm:px-8 sm:py-9 lg:px-10 lg:py-11">
-    <div class="pointer-events-none absolute -right-24 -top-32 h-[420px] w-[420px] rounded-full bg-cyan/10 blur-[110px]"></div>
-    <div class="pointer-events-none absolute -left-16 bottom-0 h-[260px] w-[260px] rounded-full bg-economy/10 blur-[90px]"></div>
-    <div class="pointer-events-none absolute inset-0 grid-fade opacity-[0.35] [mask-image:radial-gradient(ellipse_at_70%_20%,black,transparent_70%)]"></div>
+  <PageHero
+    id="hero"
+    kicker="Africa Intelligence Terminal · données live"
+    title="L'Afrique en chiffres,"
+    accent="en clair."
+    lede={`${overview} Des données observées, imputées et projetées — avec la provenance, la couverture et l'incertitude affichées à chaque étape. Aucun chiffre ne parle sans sa source.`}
+    badges={[
+      { label: "Données live", tone: "live" },
+      { label: "2000 – 2024" },
+      { label: "Provenance affichée" },
+    ]}
+    footnotes={[
+      "Licence ouverte · attribution requise",
+      "Mise à jour quotidienne",
+      "Provenance affichée à chaque valeur",
+    ]}
+  >
+    <Fragment slot="actions">
+      <div class="mt-6 max-w-xl">
+        <CountrySearch />
+      </div>
+      <div class="mt-4 flex flex-wrap items-center gap-2">
+        <a href="#map-section" data-magnetic class="inline-flex items-center gap-1.5 rounded-xl bg-cream px-3.5 py-2 text-[11px] font-bold text-slate-900 shadow-[0_10px_24px_-14px_rgba(248,244,234,0.8)] transition-transform hover:-translate-y-0.5">
+          Explorer la carte
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a href="/marketplace/" class="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-white/30 hover:text-white">API v1 →</a>
+      </div>
+    </Fragment>
 
-    <div class="relative grid min-w-0 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-      <div class="min-w-0 lg:col-span-7">
-        <div class="flex items-center gap-2.5">
-          <span class="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-success/10 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.16em] text-success whitespace-nowrap">
-            <span class="w-1.5 h-1.5 rounded-full bg-success animate-pulse"></span> Données live
-          </span>
-          <span class="hidden sm:inline text-[9.5px] font-bold uppercase tracking-[0.18em] text-muted">Africa Intelligence Terminal</span>
+    <Fragment slot="visual">
+      <div class="relative h-[224px] w-full overflow-hidden rounded-t-[1.25rem]">
+        <div id="hero-globe-3d" class="h-full w-full cursor-grab active:cursor-grabbing">
+          <svg class="globe-poster" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
+            <defs>
+              <radialGradient id="globe-sphere" cx="38%" cy="30%" r="74%">
+                <stop offset="0%" stop-color="#2563eb" stop-opacity="0.55" />
+                <stop offset="55%" stop-color="#0b1a33" stop-opacity="0.95" />
+                <stop offset="100%" stop-color="#050b18" />
+              </radialGradient>
+              <radialGradient id="globe-glow" cx="50%" cy="50%" r="50%">
+                <stop offset="55%" stop-color="#0ea5e9" stop-opacity="0.16" />
+                <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <circle cx="110" cy="110" r="102" fill="url(#globe-glow)" />
+            <circle cx="110" cy="110" r="62" fill="url(#globe-sphere)" stroke="#38bdf8" stroke-opacity="0.4" />
+            <g fill="none" stroke="#38bdf8" stroke-opacity="0.22">
+              <ellipse cx="110" cy="110" rx="62" ry="22" />
+              <ellipse cx="110" cy="110" rx="26" ry="62" />
+              <ellipse cx="110" cy="110" rx="50" ry="57" transform="rotate(-28 110 110)" />
+            </g>
+            <g fill="#f0c36a">
+              <circle cx="84" cy="86" r="1.8" />
+              <circle cx="132" cy="78" r="1.4" />
+              <circle cx="118" cy="120" r="2" />
+              <circle cx="92" cy="134" r="1.4" />
+              <circle cx="146" cy="110" r="1.2" />
+              <circle cx="70" cy="112" r="1.2" />
+              <circle cx="108" cy="68" r="1.1" />
+              <circle cx="104" cy="152" r="1.1" />
+            </g>
+            <g fill="#38bdf8" fill-opacity="0.8">
+              <circle cx="120" cy="96" r="1.2" />
+              <circle cx="96" cy="102" r="1" />
+              <circle cx="134" cy="132" r="1" />
+              <circle cx="80" cy="122" r="0.9" />
+              <circle cx="112" cy="140" r="0.9" />
+            </g>
+          </svg>
         </div>
-        <h2 class="font-display text-[34px] sm:text-[46px] lg:text-[54px] font-extrabold tracking-[-0.04em] leading-[1.02] mt-4 break-words">
-          L'Afrique en chiffres,<br />
-          <span class="text-gradient">en clair.</span>
-        </h2>
-        <p class="text-[13px] sm:text-sm text-muted leading-relaxed max-w-xl mt-4 break-words">
-          {overview} Des données observées, imputées et projetées — avec la provenance, la couverture et l'incertitude affichées.
-        </p>
-        <div class="mt-6 max-w-xl">
-          <CountrySearch />
-        </div>
-        <div class="flex flex-wrap items-center gap-2 mt-5">
-          <a href="#map" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-cyan/50 hover:text-cyan transition-colors">Choisir un pays sur la carte →</a>
-          <a href="/marketplace/" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-cyan/50 hover:text-cyan transition-colors">API v1 →</a>
-          <a href="/assistant/" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-3 py-1.5 text-[11px] font-semibold text-ink hover:border-cyan/50 hover:text-cyan transition-colors">Copilote →</a>
+        <div class="pointer-events-none absolute bottom-2 left-3 rounded-md border border-white/10 bg-black/40 px-2 py-0.5 font-mono text-[9px] text-slate-300 backdrop-blur">
+          Globe 3D · rotation dynamique
         </div>
       </div>
-
-      <div class="min-w-0 lg:col-span-5 flex flex-col gap-3">
-        <div class="relative w-full h-[220px] rounded-2xl border border-border/80 bg-surface/80 overflow-hidden flex items-center justify-center shadow-inner">
-          <div id="hero-globe-3d" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
-          <div class="pointer-events-none absolute bottom-2 right-3 rounded-md bg-canvas/70 px-2 py-0.5 text-[9px] font-mono text-muted backdrop-blur">
-            Globe 3D interactif · rotation dynamique
-          </div>
+      <div class="grid grid-cols-3 gap-1.5 border-t border-white/10 bg-black/20 p-2">
+        <div class="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
+          <div class="font-mono text-[8.5px] uppercase tracking-[0.12em] text-slate-400">Pays</div>
+          <div class="stat-value text-[20px] text-cream">{countryCount}</div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-3 gap-2">
-          <div class="min-w-0 rounded-xl border border-border bg-canvas/50 px-3 py-2 flex flex-col justify-between">
-            <div class="text-[9px] font-bold uppercase tracking-wider text-muted">Pays</div>
-            <div class="font-display text-xl font-extrabold num text-ink">{countryCount}</div>
-          </div>
-          <div class="min-w-0 rounded-xl border border-border bg-canvas/50 px-3 py-2 flex flex-col justify-between">
-            <a href="/data/#catalogue" class="text-[9px] font-bold uppercase tracking-wider text-muted hover:text-cyan">Indicateurs</a>
-            <div class="font-display text-xl font-extrabold num text-ink">{indicatorCount}</div>
-          </div>
-          <div class="min-w-0 rounded-xl border border-border bg-canvas/50 px-3 py-2 flex flex-col justify-between">
-            <a href="/data/#sources" class="text-[9px] font-bold uppercase tracking-wider text-muted hover:text-cyan">Sources</a>
-            <div class="font-display text-xl font-extrabold num text-ink">{sourceCount}/{configuredSources.length}</div>
-          </div>
+        <div class="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
+          <a href="/marketplace/?tab=data#catalogue" class="font-mono text-[8.5px] uppercase tracking-[0.12em] text-slate-400 hover:text-amber-200">Indicateurs</a>
+          <div class="stat-value text-[20px] text-cream">{indicatorCount}</div>
+        </div>
+        <div class="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
+          <a href="/marketplace/?tab=data#sources" class="font-mono text-[8.5px] uppercase tracking-[0.12em] text-slate-400 hover:text-amber-200">Sources</a>
+          <div class="stat-value text-[20px] text-cream">{sourceCount}/{configuredSources.length}</div>
         </div>
       </div>
-    </div>
-  </section>
+    </Fragment>
+  </PageHero>
 
-
+  <SourceTicker />
 
   <!-- ============ CARTOGRAPHIE ============ -->
-  <section class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4">
-    <div class="lg:col-span-2 self-start rounded-2xl border border-border bg-surface overflow-hidden">
-      <div class="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5 border-b border-border/70">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="w-1.5 h-1.5 rounded-full bg-cyan"></span>
-            <h3 class="font-display text-[13.5px] font-semibold">Cartographie de l'Afrique</h3>
-          </div>
-          <p class="text-[11px] text-muted mt-0.5">Carte fixe · sélectionnez un pays pour l’explorer</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <label class="flex items-center gap-1.5 text-[10px] font-semibold text-muted cursor-pointer rounded-lg border border-border bg-surface-2/60 px-2.5 py-1.5">
-            <input id="map-bubble-toggle" type="checkbox" class="accent-cyan" />
-            Bulles
-          </label>
-          <select id="map-indicator" class="text-[11px] font-semibold rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 max-w-[230px]"></select>
-        </div>
-      </div>
-      <div class="relative">
-        <div id="map" class="w-full h-[340px] sm:h-[460px] bg-surface-2"></div>
-        <div class="absolute left-3 bottom-3 z-[500] rounded-xl border border-border bg-surface/90 px-3 py-2 backdrop-blur">
-          <div class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Légende</div>
-          <div id="map-legend-gradient" class="h-1.5 w-36 rounded-full mt-1.5"></div>
-          <div class="flex justify-between text-[9px] text-muted mt-1">
-            <span id="map-legend-min">—</span>
-            <span id="map-legend-max">—</span>
-          </div>
-        </div>
-      </div>
-      <div class="flex flex-wrap items-center gap-2 px-3">
-        <p id="map-country-preview" class="text-sm text-muted" aria-live="polite"></p>
-      </div>
-    </div>
-
-    <div class="flex flex-col gap-4 min-w-0">
-      <div class="rounded-2xl border border-border bg-surface p-4 sm:p-5 flex-1 min-h-0">
-        <div class="flex items-center justify-between">
-          <h3 class="font-display text-[13.5px] font-semibold">Palmarès</h3>
-          <span id="map-ranking-indicator" class="text-[10px] font-semibold text-cyan truncate max-w-[150px]">PIB</span>
-        </div>
-        <div id="map-ranking" class="mt-3 flex flex-col gap-1.5"></div>
-      </div>
-    </div>
+  <section id="map-section" class="min-w-0 scroll-mt-6">
+    <AfricaMap client:visible />
   </section>
 
-  <!-- ============ GRAPHIQUES PRINCIPAUX ============ -->
-  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-    <BentoCard title="PIB par pays (Top 10)" subtitle="Milliards US$ courants" bodyClass="h-[400px]">
-      <div class="w-full h-full pb-6">
-        <canvas id="chart-gdp-bar"></canvas>
-      </div>
-    </BentoCard>
-    <BentoCard title="Croissance du PIB dans le temps" subtitle="Moyenne Afrique, 2000–2024" bodyClass="h-[400px]">
-      <div class="w-full h-full pb-6">
-        <canvas id="chart-growth-line"></canvas>
-      </div>
-    </BentoCard>
-  </section>
+  <script>
+    const startGlobe = async () => {
+      const container = document.getElementById("hero-globe-3d");
+      if (!container) return;
+      try {
+        const { initHeroGlobe3D } = await import("../lib/globe3d");
+        initHeroGlobe3D("hero-globe-3d");
+      } catch (error) {
+        console.warn("Globe 3D indisponible", error);
+        container.innerHTML =
+          '<p class="p-4 text-center text-[11px] text-muted">Visualisation 3D indisponible sur cet appareil. Les indicateurs restent accessibles via la carte.</p>';
+      }
+    };
 
-  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-    <BentoCard title="Espérance de vie vs PIB/habitant" subtitle="Taille des points = population" bodyClass="h-[420px]">
-      <div class="w-full h-full pb-6">
-        <canvas id="chart-scatter"></canvas>
-      </div>
-    </BentoCard>
-    <BentoCard title="Croissance vs inflation" subtitle="Dernière année disponible" bodyClass="h-[420px]">
-      <div class="w-full h-full pb-6">
-        <canvas id="chart-growth-inflation"></canvas>
-      </div>
-    </BentoCard>
-  </section>
+    // three.js is heavy. The globe only mounts on large, precise-pointer
+    // screens that are not asking for reduced motion; everywhere else the
+    // static SVG poster (same art direction, zero JS) stays in place.
+    const wants3D =
+      window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-    <BentoCard title="Couverture des données" subtitle="Part observée par pôle">
-      <div id="coverage-bars" class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3"></div>
-    </BentoCard>
-    <BentoCard title="Qualité & provenance" subtitle="Ce que l'on sait de chaque valeur">
-      <div id="quality-mini" class="grid grid-cols-2 gap-2.5"></div>
-      <p class="text-[10.5px] text-muted mt-3 leading-relaxed">Les valeurs observées, imputées (ML) et projetées sont distinguées dans chaque écran et dans l'API.</p>
-    </BentoCard>
-  </section>
-
-
+    if (wants3D) {
+      const idle = window.requestIdleCallback;
+      if (typeof idle === "function") {
+        idle(startGlobe, { timeout: 2200 });
+      } else {
+        window.setTimeout(startGlobe, 220);
+      }
+    }
+  </script>
 </Layout>
-
-<style is:global>
-  #map .africa-country { transition: filter 180ms ease, translate 180ms ease; }
-  #map .africa-country:is(:hover, :focus-visible) {
-    filter: drop-shadow(1px 4px 2px rgb(15 23 42 / 0.35));
-    translate: 0 -2px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    #map .africa-country { transition: none; translate: none; }
-  }
-</style>
-
-<script>
-  import "../lib/home-app";
-</script>

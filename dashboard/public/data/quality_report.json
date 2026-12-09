@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-11-30T17:53:05.115624+00:00",
+  "last_run": "2026-12-08T17:34:13.972279+00:00",
   "dimensions": {
     "completeness": {
       "score": 80.1,
@@ -245,16 +245,16 @@
           "status": "pass"
         },
         {
-          "indicator": "NE.EXP.GNFS.ZS",
-          "name": "Exports of Goods and Services (% of GDP)",
+          "indicator": "NE.IMP.GNFS.ZS",
+          "name": "Imports of Goods and Services (% of GDP)",
           "total_records": 1404,
           "non_null": 1200,
           "completeness_pct": 85.5,
           "status": "pass"
         },
         {
-          "indicator": "NE.IMP.GNFS.ZS",
-          "name": "Imports of Goods and Services (% of GDP)",
+          "indicator": "NE.EXP.GNFS.ZS",
+          "name": "Exports of Goods and Services (% of GDP)",
           "total_records": 1404,
           "non_null": 1200,
           "completeness_pct": 85.5,
@@ -277,16 +277,16 @@
           "status": "pass"
         },
         {
-          "indicator": "SH.XPD.CHEX.GD.ZS",
-          "name": "Current Health Expenditure (% of GDP)",
+          "indicator": "SH.XPD.CHEX.PC.CD",
+          "name": "Health Expenditure per Capita (current US$)",
           "total_records": 1404,
           "non_null": 1256,
           "completeness_pct": 89.5,
           "status": "pass"
         },
         {
-          "indicator": "SH.XPD.CHEX.PC.CD",
-          "name": "Health Expenditure per Capita (current US$)",
+          "indicator": "SH.XPD.CHEX.GD.ZS",
+          "name": "Current Health Expenditure (% of GDP)",
           "total_records": 1404,
           "non_null": 1256,
           "completeness_pct": 89.5,
@@ -373,16 +373,16 @@
           "status": "pass"
         },
         {
-          "indicator": "SH.IMM.MEAS",
-          "name": "Immunization, Measles (% of children ages 12-23 months)",
+          "indicator": "SH.TBS.INCD",
+          "name": "Incidence of Tuberculosis (per 100,000 people)",
           "total_records": 1404,
           "non_null": 1339,
           "completeness_pct": 95.4,
           "status": "pass"
         },
         {
-          "indicator": "SH.TBS.INCD",
-          "name": "Incidence of Tuberculosis (per 100,000 people)",
+          "indicator": "SH.IMM.MEAS",
+          "name": "Immunization, Measles (% of children ages 12-23 months)",
           "total_records": 1404,
           "non_null": 1339,
           "completeness_pct": 95.4,
@@ -405,16 +405,16 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.IMRT.IN",
-          "name": "Infant Mortality Rate (per 1,000 live births)",
+          "indicator": "SP.DYN.TFRT.IN",
+          "name": "Fertility Rate, Total (births per woman)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
           "status": "pass"
         },
         {
-          "indicator": "SH.DYN.MORT",
-          "name": "Under-5 Mortality Rate (per 1,000 live births)",
+          "indicator": "SP.DYN.IMRT.IN",
+          "name": "Infant Mortality Rate (per 1,000 live births)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -429,27 +429,11 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.TFRT.IN",
-          "name": "Fertility Rate, Total (births per woman)",
+          "indicator": "SH.DYN.MORT",
+          "name": "Under-5 Mortality Rate (per 1,000 live births)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
-          "status": "pass"
-        },
-        {
-          "indicator": "IMF_NGDPDPC",
-          "name": "Gross domestic product per capita, current prices",
-          "total_records": 1405,
-          "non_null": 1353,
-          "completeness_pct": 96.3,
-          "status": "pass"
-        },
-        {
-          "indicator": "IMF_NGDP_RPCH",
-          "name": "Real GDP growth",
-          "total_records": 1424,
-          "non_null": 1372,
-          "completeness_pct": 96.3,
           "status": "pass"
         },
         {
@@ -469,11 +453,19 @@
           "status": "pass"
         },
         {
-          "indicator": "IMF_PCPIPCH",
-          "name": "Inflation, average consumer prices",
-          "total_records": 1425,
-          "non_null": 1373,
-          "completeness_pct": 96.4,
+          "indicator": "IMF_NGDP_RPCH",
+          "name": "Real GDP growth",
+          "total_records": 1424,
+          "non_null": 1372,
+          "completeness_pct": 96.3,
+          "status": "pass"
+        },
+        {
+          "indicator": "IMF_NGDPDPC",
+          "name": "Gross domestic product per capita, current prices",
+          "total_records": 1405,
+          "non_null": 1353,
+          "completeness_pct": 96.3,
           "status": "pass"
         },
         {
@@ -481,6 +473,14 @@
           "name": "Gross domestic product, current prices",
           "total_records": 1428,
           "non_null": 1376,
+          "completeness_pct": 96.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "IMF_PCPIPCH",
+          "name": "Inflation, average consumer prices",
+          "total_records": 1425,
+          "non_null": 1373,
           "completeness_pct": 96.4,
           "status": "pass"
         },
@@ -509,18 +509,18 @@
           "status": "pass"
         },
         {
-          "indicator": "IMF_LUR",
-          "name": "Unemployment rate",
-          "total_records": 261,
-          "non_null": 255,
-          "completeness_pct": 97.7,
-          "status": "pass"
-        },
-        {
           "indicator": "NY.GDP.MKTP.CD",
           "name": "GDP (current US$)",
           "total_records": 1404,
           "non_null": 1372,
+          "completeness_pct": 97.7,
+          "status": "pass"
+        },
+        {
+          "indicator": "IMF_LUR",
+          "name": "Unemployment rate",
+          "total_records": 261,
+          "non_null": 255,
           "completeness_pct": 97.7,
           "status": "pass"
         },
@@ -533,10 +533,154 @@
           "status": "pass"
         },
         {
+          "indicator": "ILOSTAT_YTH_NEET_SEX_RT",
+          "name": "Youth not in education, employment or training (NEET)",
+          "total_records": 308,
+          "non_null": 308,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "SP.POP.TOTL",
+          "name": "Population",
+          "total_records": 1404,
+          "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "UNICEF_NT_SNT_ST_MOD",
+          "name": "Stunting prevalence, moderate and severe",
+          "total_records": 399,
+          "non_null": 399,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "ILOSTAT_EAP_DWAP_SEX_AGE_RT",
+          "name": "Labour force participation rate",
+          "total_records": 619,
+          "non_null": 619,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_WHOSIS_000001",
+          "name": "Life expectancy at birth",
+          "total_records": 1296,
+          "non_null": 1296,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "ITU_INT_USERS",
+          "name": "Internet users (% of population)",
+          "total_records": 1299,
+          "non_null": 1299,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "ITU_BBD_SUB",
+          "name": "Fixed-broadband subscriptions",
+          "total_records": 992,
+          "non_null": 992,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "UNESCO_LR_AG15T24",
+          "name": "Youth literacy rate (15-24 years)",
+          "total_records": 291,
+          "non_null": 291,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
           "indicator": "WHO_GHED_CHE_GDP_SHA2011",
           "name": "Current health expenditure",
           "total_records": 1256,
           "non_null": 1256,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "UNICEF_CME_MRY0",
+          "name": "Infant mortality rate",
+          "total_records": 3627,
+          "non_null": 3627,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "COMTRADE_TOTAL_IMPORT",
+          "name": "Total Merchandise Imports",
+          "total_records": 112,
+          "non_null": 112,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "FAOSTAT_FS",
+          "name": "Prevalence of undernourishment (three-year average)",
+          "total_records": 1149,
+          "non_null": 1149,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "ILOSTAT_UNE_DEAP_SEX_AGE_RT",
+          "name": "Unemployment rate by sex and age",
+          "total_records": 552,
+          "non_null": 552,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "UNICEF_CME_MRY0T4",
+          "name": "Under-five mortality rate",
+          "total_records": 3652,
+          "non_null": 3652,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "AFDB_IATI_ACTIVITY_STARTS",
+          "name": "AfDB-reported IATI activities started",
+          "total_records": 1825,
+          "non_null": 1825,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "COMTRADE_TOTAL_EXPORT",
+          "name": "Total Merchandise Exports",
+          "total_records": 112,
+          "non_null": 112,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "UNESCO_NER_1",
+          "name": "Net enrolment rate, primary education",
+          "total_records": 839,
+          "non_null": 839,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_HIV_0000000001",
+          "name": "Estimated number of people living with HIV",
+          "total_records": 1326,
+          "non_null": 1326,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "UNICEF_WS_PPL_W-SM",
+          "name": "Proportion of population using safely managed drinking water services",
+          "total_records": 747,
+          "non_null": 747,
           "completeness_pct": 100.0,
           "status": "pass"
         },
@@ -559,150 +703,6 @@
         {
           "indicator": "COMTRADE_TRADE_BALANCE",
           "name": "Trade Balance",
-          "total_records": 112,
-          "non_null": 112,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "UNICEF_WS_PPL_W-SM",
-          "name": "Proportion of population using safely managed drinking water services",
-          "total_records": 747,
-          "non_null": 747,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "COMTRADE_TOTAL_EXPORT",
-          "name": "Total Merchandise Exports",
-          "total_records": 112,
-          "non_null": 112,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "UNICEF_CME_MRY0",
-          "name": "Infant mortality rate",
-          "total_records": 3627,
-          "non_null": 3627,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "ILOSTAT_YTH_NEET_SEX_RT",
-          "name": "Youth not in education, employment or training (NEET)",
-          "total_records": 308,
-          "non_null": 308,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "WHO_HIV_0000000001",
-          "name": "Estimated number of people living with HIV",
-          "total_records": 1326,
-          "non_null": 1326,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "UNESCO_LR_AG15T24",
-          "name": "Youth literacy rate (15-24 years)",
-          "total_records": 291,
-          "non_null": 291,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "ITU_BBD_SUB",
-          "name": "Fixed-broadband subscriptions",
-          "total_records": 992,
-          "non_null": 992,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "ITU_INT_USERS",
-          "name": "Internet users (% of population)",
-          "total_records": 1299,
-          "non_null": 1299,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "WHO_WHOSIS_000001",
-          "name": "Life expectancy at birth",
-          "total_records": 1296,
-          "non_null": 1296,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "ILOSTAT_EAP_DWAP_SEX_AGE_RT",
-          "name": "Labour force participation rate",
-          "total_records": 619,
-          "non_null": 619,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "UNICEF_NT_SNT_ST_MOD",
-          "name": "Stunting prevalence, moderate and severe",
-          "total_records": 399,
-          "non_null": 399,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "SP.POP.TOTL",
-          "name": "Population",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "AFDB_IATI_ACTIVITY_STARTS",
-          "name": "AfDB-reported IATI activities started",
-          "total_records": 1825,
-          "non_null": 1825,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "UNESCO_NER_1",
-          "name": "Net enrolment rate, primary education",
-          "total_records": 839,
-          "non_null": 839,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "UNICEF_CME_MRY0T4",
-          "name": "Under-five mortality rate",
-          "total_records": 3652,
-          "non_null": 3652,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "ILOSTAT_UNE_DEAP_SEX_AGE_RT",
-          "name": "Unemployment rate by sex and age",
-          "total_records": 552,
-          "non_null": 552,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "FAOSTAT_FS",
-          "name": "Prevalence of undernourishment (three-year average)",
-          "total_records": 1149,
-          "non_null": 1149,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "COMTRADE_TOTAL_IMPORT",
-          "name": "Total Merchandise Imports",
           "total_records": 112,
           "non_null": 112,
           "completeness_pct": 100.0,

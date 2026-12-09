@@ -26,7 +26,7 @@ const topCountries = (countries as { iso3: string; name: string }[])
       placeholder="Rechercher un pays : Kenya, Sénégal, Égypte…"
       class="flex-1 min-w-0 bg-transparent px-1.5 py-2 text-[13px] outline-none placeholder:text-muted/80"
     />
-    <button type="submit" class="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-[11.5px] font-bold text-white hover:bg-brand-light transition-colors shrink-0">
+    <button type="submit" class="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-[12px] font-bold text-white hover:bg-brand-light transition-colors shrink-0">
       Ouvrir
       <svg width="12" height="12" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
     </button>
@@ -38,7 +38,7 @@ const topCountries = (countries as { iso3: string; name: string }[])
   <div id="country-search-results" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-2xl border border-border bg-surface shadow-xl overflow-hidden" role="listbox" aria-label="Pays correspondants"></div>
   <p id="country-search-status" class="sr-only" aria-live="polite"></p>
   <noscript>
-    <ul class="mt-2 flex flex-wrap gap-1.5 text-[11px] text-muted">
+    <ul class="mt-2 flex flex-wrap gap-1.5 text-[11.5px] text-muted">
       {topCountries.map((name) => <li>{name}</li>)}
     </ul>
   </noscript>
@@ -109,7 +109,7 @@ const topCountries = (countries as { iso3: string; name: string }[])
           name.className = "font-semibold text-slate-800 truncate";
           name.textContent = country.name;
           const meta = document.createElement("span");
-          meta.className = "text-[11px] text-slate-500 shrink-0";
+          meta.className = "text-[11.5px] text-slate-500 shrink-0";
           meta.textContent = `${country.iso3} · ${country.region}`;
           option.append(name, meta);
           option.addEventListener("mousedown", (event) => event.preventDefault());

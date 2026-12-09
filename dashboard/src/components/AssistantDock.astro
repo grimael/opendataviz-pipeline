@@ -20,19 +20,19 @@ import { countryCount, indicatorCount } from "../lib/published-data";
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <h2 id="copilot-title" class="truncate text-[13px] font-bold text-white">Copilote ODIP</h2>
-            <span id="assistant-status" class="inline-flex items-center gap-1 border border-white/15 bg-white/5 px-1.5 py-0.5 text-[9px] font-bold text-slate-400" role="status">
-              <span id="assistant-status-dot" class="h-1.5 w-1.5 bg-slate-500" aria-hidden="true"></span>
+            <span id="assistant-status" class="inline-flex items-center gap-1 border border-white/25 bg-white/15 px-1.5 py-0.5 text-[11px] font-bold text-white" role="status">
+              <span id="assistant-status-dot" class="h-1.5 w-1.5 bg-emerald-300" aria-hidden="true"></span>
               <span id="assistant-status-label">En attente</span>
             </span>
           </div>
-          <p class="mt-0.5 truncate text-[10px] text-slate-400">{countryCount} pays · {indicatorCount} indicateurs · sources citées</p>
+          <p class="mt-0.5 truncate text-[11px] text-blue-100">{countryCount} pays · {indicatorCount} indicateurs · sources citées</p>
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-1">
         <button
           type="button"
           id="chat-reset"
-          class="grid h-7 w-7 place-items-center text-slate-400 transition-colors hover:text-white"
+          class="grid h-7 w-7 place-items-center text-blue-100 transition-colors hover:text-white"
           title="Réinitialiser la conversation"
           aria-label="Réinitialiser la conversation"
         >
@@ -41,7 +41,7 @@ import { countryCount, indicatorCount } from "../lib/published-data";
         <button
           type="button"
           id="copilot-close"
-          class="grid h-7 w-7 place-items-center text-slate-400 transition-colors hover:text-white"
+          class="grid h-7 w-7 place-items-center text-blue-100 transition-colors hover:text-white"
           aria-label="Fermer le copilote"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -53,7 +53,7 @@ import { countryCount, indicatorCount } from "../lib/published-data";
       <div id="chat-empty" class="flex flex-col gap-3">
         <p class="copilot-eyebrow">Intelligence conversationnelle</p>
         <h3 class="copilot-empty-title">Une question, une trajectoire, une comparaison.</h3>
-        <p class="text-[11.5px] leading-relaxed text-slate-500">
+        <p class="text-[12px] leading-relaxed text-slate-500">
           Le copilote interroge l’entrepôt et cite ses sources. Il n’invente pas de chiffre.
         </p>
         <div class="mt-1 grid grid-cols-1 gap-1.5">
@@ -89,7 +89,7 @@ import { countryCount, indicatorCount } from "../lib/published-data";
           </svg>
         </button>
       </form>
-      <p class="mt-1.5 px-1 text-[9.5px] text-slate-400">Données OpenDataViz · provenance affichée · Entrée pour envoyer</p>
+      <p class="mt-1.5 px-1 text-[11px] text-slate-400">Données OpenDataViz · provenance affichée · Entrée pour envoyer</p>
     </footer>
   </section>
 
@@ -99,8 +99,14 @@ import { countryCount, indicatorCount } from "../lib/published-data";
     class="copilot-toggle"
     aria-controls="copilot-panel"
     aria-expanded="false"
-    aria-label="Ouvrir le copilote IA"
+    aria-label="Ouvrir ou déplacer le copilote IA"
+    title="Cliquer pour ouvrir · Glisser pour déplacer"
   >
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" class="opacity-65" aria-hidden="true">
+      <circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" />
+      <circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" />
+      <circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" />
+    </svg>
     <svg width="20" height="20" aria-hidden="true"><use href="#ic-spark" /></svg>
     <span class="copilot-toggle-label">Copilote</span>
   </button>
@@ -112,14 +118,125 @@ import { countryCount, indicatorCount } from "../lib/published-data";
 <script>
   import "../lib/assistant-app";
 
-  const dock = document.getElementById("copilot-dock");
+  const POS_KEY = "odv-copilot-pos";
+  const dock = document.getElementById("copilot-dock") as HTMLElement | null;
   const panel = document.getElementById("copilot-panel") as HTMLElement | null;
-  const toggle = document.getElementById("copilot-toggle");
+  const toggle = document.getElementById("copilot-toggle") as HTMLElement | null;
   const close = document.getElementById("copilot-close");
   const input = document.getElementById("chat-input") as HTMLTextAreaElement | null;
 
+  const clampPosition = (left: number, top: number) => {
+    if (!toggle) return { left, top };
+    const rect = toggle.getBoundingClientRect();
+    const w = rect.width || 110;
+    const h = rect.height || 44;
+    const margin = 8;
+    return {
+      left: Math.min(Math.max(margin, left), Math.max(margin, window.innerWidth - w - margin)),
+      top: Math.min(Math.max(margin, top), Math.max(margin, window.innerHeight - h - margin)),
+    };
+  };
+
+  const applyDockPosition = (left: number, top: number) => {
+    if (!dock) return;
+    const clamped = clampPosition(left, top);
+    dock.style.left = `${clamped.left}px`;
+    dock.style.top = `${clamped.top}px`;
+    dock.style.right = "auto";
+    dock.style.bottom = "auto";
+  };
+
+  const updatePanelPlacement = () => {
+    if (!panel || !toggle) return;
+    const rect = toggle.getBoundingClientRect();
+    const openUp = rect.top > window.innerHeight / 2;
+    const alignRight = rect.left + rect.width / 2 > window.innerWidth / 2;
+    panel.style.top = openUp ? "auto" : "calc(100% + 0.75rem)";
+    panel.style.bottom = openUp ? "calc(100% + 0.75rem)" : "auto";
+    panel.style.right = alignRight ? "0" : "auto";
+    panel.style.left = alignRight ? "auto" : "0";
+  };
+
+  try {
+    const saved = localStorage.getItem(POS_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved) as { left?: number; top?: number };
+      if (typeof parsed.left === "number" && typeof parsed.top === "number") {
+        applyDockPosition(parsed.left, parsed.top);
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  let dragActive = false;
+  let moved = false;
+  let suppressClick = false;
+  let startX = 0;
+  let startY = 0;
+  let startLeft = 0;
+  let startTop = 0;
+
+  toggle?.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    if (!dock) return;
+    const rect = toggle.getBoundingClientRect();
+    dragActive = true;
+    moved = false;
+    startX = event.clientX;
+    startY = event.clientY;
+    startLeft = rect.left;
+    startTop = rect.top;
+    toggle.setPointerCapture(event.pointerId);
+  });
+
+  toggle?.addEventListener("pointermove", (event) => {
+    if (!dragActive) return;
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    if (!moved && Math.hypot(dx, dy) > 5) {
+      moved = true;
+    }
+    if (moved) {
+      applyDockPosition(startLeft + dx, startTop + dy);
+      if (panel && !panel.hidden) updatePanelPlacement();
+    }
+  });
+
+  const finishDrag = (event: PointerEvent) => {
+    if (!dragActive) return;
+    dragActive = false;
+    if (toggle?.hasPointerCapture(event.pointerId)) {
+      toggle.releasePointerCapture(event.pointerId);
+    }
+    if (moved && dock) {
+      suppressClick = true;
+      window.setTimeout(() => {
+        suppressClick = false;
+      }, 0);
+      const rect = toggle?.getBoundingClientRect();
+      if (rect) {
+        try {
+          localStorage.setItem(POS_KEY, JSON.stringify({ left: rect.left, top: rect.top }));
+        } catch {
+          // Ignore storage errors
+        }
+      }
+    }
+  };
+
+  toggle?.addEventListener("pointerup", finishDrag);
+  toggle?.addEventListener("pointercancel", finishDrag);
+
+  window.addEventListener("resize", () => {
+    if (!dock || dock.style.left === "" || dock.style.top === "") return;
+    applyDockPosition(parseFloat(dock.style.left), parseFloat(dock.style.top));
+    if (panel && !panel.hidden) updatePanelPlacement();
+  });
+
   const setOpen = (open: boolean) => {
     if (!panel || !toggle) return;
+    if (open) updatePanelPlacement();
     panel.hidden = !open;
     dock?.classList.toggle("is-open", open);
     toggle.setAttribute("aria-expanded", String(open));
@@ -129,7 +246,10 @@ import { countryCount, indicatorCount } from "../lib/published-data";
     }
   };
 
-  toggle?.addEventListener("click", () => setOpen(panel?.hidden ?? true));
+  toggle?.addEventListener("click", () => {
+    if (suppressClick) return;
+    setOpen(panel?.hidden ?? true);
+  });
   close?.addEventListener("click", () => {
     setOpen(false);
     toggle?.focus();

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import duckdb
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path as ApiPath, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from ..db import get_connection
@@ -23,11 +23,29 @@ _MEDIA_TYPES = {
     "parquet": "application/octet-stream",
 }
 
+# Spreadsheet applications execute cells that start with these characters.
+# Country names and imputation labels come from the warehouse (not request
+# input), but a compromised upstream source should not be able to turn an
+# export into a formula payload. Prefixing with an apostrophe neutralises it.
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(value: object) -> object:
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+def _sanitize_rows(rows: list[tuple], columns: list[str]) -> list[tuple]:
+    return [tuple(_csv_safe(value) for value in row) for row in rows]
+
+
 
 @router.get("/export/bundle")
-@limiter.limit("10/minute")
+@limiter.limit("6/minute;40/hour")
 def export_bundle(
     request: Request,
+    response: Response,
     indicators: str = Query(..., description="Comma-separated indicator codes"),
     format: str = Query("csv", pattern="^(csv|xlsx|parquet)$"),
     scope: str = Query("all", pattern="^(all|observed)$"),
@@ -83,10 +101,11 @@ def export_bundle(
         buf = io.StringIO()
         writer = csv.writer(buf)
         writer.writerow(columns)
-        writer.writerows(rows)
+        writer.writerows(_sanitize_rows(rows, columns))
         return StreamingResponse(iter([buf.getvalue()]), media_type=media_type, headers=headers)
 
-    df = pd.DataFrame(rows, columns=columns)
+    safe_rows = _sanitize_rows(rows, columns)
+    df = pd.DataFrame(safe_rows, columns=columns)
     buf = io.BytesIO()
     if format == "xlsx":
         df.to_excel(buf, index=False, sheet_name="bundle")
@@ -100,7 +119,8 @@ def export_bundle(
 @limiter.limit("20/minute")
 def export_indicator(
     request: Request,
-    indicator_code: str,
+    response: Response,
+    indicator_code: str = ApiPath(min_length=1, max_length=64),
     format: str = Query("csv", pattern="^(csv|xlsx|dta|sav|parquet)$"),
     scope: str = Query("all", pattern="^(all|observed)$", description="'observed' = published observations only, 'all' = includes imputed values"),
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
@@ -134,10 +154,10 @@ def export_indicator(
         buf = io.StringIO()
         writer = csv.writer(buf)
         writer.writerow(_COLUMNS)
-        writer.writerows(rows)
+        writer.writerows(_sanitize_rows(rows, _COLUMNS))
         return StreamingResponse(iter([buf.getvalue()]), media_type=media_type, headers=headers)
 
-    df = pd.DataFrame(rows, columns=_COLUMNS)
+    df = pd.DataFrame(_sanitize_rows(rows, _COLUMNS), columns=_COLUMNS)
 
     if format == "parquet":
         buf = io.BytesIO()

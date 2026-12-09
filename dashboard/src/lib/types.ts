@@ -2,6 +2,7 @@ export interface IndicatorMeta {
   code: string;
   short_name: string;
   name: string;
+  label_fr?: string;
   unit: string;
   source?: string;
 }

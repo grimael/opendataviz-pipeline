@@ -20,17 +20,16 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
 >
   <PageHero
     id="hero"
-    kicker="Africa Intelligence Terminal · données live"
+    kicker="Africa Intelligence Terminal · données publiées"
     title="L'Afrique en chiffres,"
     accent="en clair."
     lede={`${overview} Des données observées, imputées et projetées — avec la provenance, la couverture et l'incertitude affichées à chaque étape. Aucun chiffre ne parle sans sa source.`}
     badges={[
-      { label: "Données live", tone: "live" },
+      { label: "Données publiées" },
       { label: "2000 – 2024" },
       { label: "Provenance affichée" },
     ]}
     footnotes={[
-      "Licence ouverte · attribution requise",
       "Mise à jour quotidienne",
       "Provenance affichée à chaque valeur",
     ]}
@@ -40,11 +39,11 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
         <CountrySearch />
       </div>
       <div class="mt-4 flex flex-wrap items-center gap-2">
-        <a href="#map-section" data-magnetic class="inline-flex items-center gap-1.5 rounded-xl bg-cream px-3.5 py-2 text-[11px] font-bold text-slate-900 shadow-[0_10px_24px_-14px_rgba(248,244,234,0.8)] transition-transform hover:-translate-y-0.5">
+        <a href="#map-section" data-magnetic class="inline-flex items-center gap-1.5 rounded-xl bg-cream px-3.5 py-2 text-[11.5px] font-bold text-slate-900 shadow-[0_10px_24px_-14px_rgba(248,244,234,0.8)] transition-transform hover:-translate-y-0.5">
           Explorer la carte
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </a>
-        <a href="/marketplace/" class="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-white/30 hover:text-white">API v1 →</a>
+        <a href="/marketplace/" class="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-[11.5px] font-semibold text-white transition-colors hover:border-white/45 hover:bg-white/20">API v1 →</a>
       </div>
     </Fragment>
 
@@ -54,9 +53,9 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
           <svg class="globe-poster" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
             <defs>
               <radialGradient id="globe-sphere" cx="38%" cy="30%" r="74%">
-                <stop offset="0%" stop-color="#2563eb" stop-opacity="0.55" />
-                <stop offset="55%" stop-color="#0b1a33" stop-opacity="0.95" />
-                <stop offset="100%" stop-color="#050b18" />
+                <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.7" />
+                <stop offset="55%" stop-color="#1d4ed8" stop-opacity="0.95" />
+                <stop offset="100%" stop-color="#1e3a8a" />
               </radialGradient>
               <radialGradient id="globe-glow" cx="50%" cy="50%" r="50%">
                 <stop offset="55%" stop-color="#0ea5e9" stop-opacity="0.16" />
@@ -89,22 +88,22 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
             </g>
           </svg>
         </div>
-        <div class="pointer-events-none absolute bottom-2 left-3 rounded-md border border-white/10 bg-black/40 px-2 py-0.5 font-mono text-[9px] text-slate-300 backdrop-blur">
+        <div class="pointer-events-none absolute bottom-2 left-3 rounded-md border border-white/20 bg-blue-900/70 px-2 py-0.5 font-mono text-[11px] text-white backdrop-blur">
           Globe 3D · rotation dynamique
         </div>
       </div>
-      <div class="grid grid-cols-3 gap-1.5 border-t border-white/10 bg-black/20 p-2">
-        <div class="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
-          <div class="font-mono text-[8.5px] uppercase tracking-[0.12em] text-slate-400">Pays</div>
-          <div class="stat-value text-[20px] text-cream">{countryCount}</div>
+      <div class="grid grid-cols-3 gap-1.5 border-t border-white/20 bg-blue-950/25 p-2">
+        <div class="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5">
+          <div class="font-mono text-[11px] uppercase tracking-[0.12em] text-blue-100">Pays</div>
+          <div class="stat-value text-[20px] text-white">{countryCount}</div>
         </div>
-        <div class="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
-          <a href="/marketplace/?tab=data#catalogue" class="font-mono text-[8.5px] uppercase tracking-[0.12em] text-slate-400 hover:text-amber-200">Indicateurs</a>
-          <div class="stat-value text-[20px] text-cream">{indicatorCount}</div>
+        <div class="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5">
+          <a href="/marketplace/?tab=data#catalogue" class="font-mono text-[11px] uppercase tracking-[0.12em] text-blue-100 hover:text-amber-200">Indicateurs</a>
+          <div class="stat-value text-[20px] text-white">{indicatorCount}</div>
         </div>
-        <div class="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5">
-          <a href="/marketplace/?tab=data#sources" class="font-mono text-[8.5px] uppercase tracking-[0.12em] text-slate-400 hover:text-amber-200">Sources</a>
-          <div class="stat-value text-[20px] text-cream">{sourceCount}/{configuredSources.length}</div>
+        <div class="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5">
+          <a href="/marketplace/?tab=data#sources" class="font-mono text-[11px] uppercase tracking-[0.12em] text-blue-100 hover:text-amber-200">Sources</a>
+          <div class="stat-value text-[20px] text-white">{sourceCount}/{configuredSources.length}</div>
         </div>
       </div>
     </Fragment>
@@ -114,7 +113,7 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
 
   <!-- ============ CARTOGRAPHIE ============ -->
   <section id="map-section" class="min-w-0 scroll-mt-6">
-    <AfricaMap client:visible />
+    <AfricaMap client:load />
   </section>
 
   <script>
@@ -127,7 +126,7 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
       } catch (error) {
         console.warn("Globe 3D indisponible", error);
         container.innerHTML =
-          '<p class="p-4 text-center text-[11px] text-muted">Visualisation 3D indisponible sur cet appareil. Les indicateurs restent accessibles via la carte.</p>';
+          '<p class="p-4 text-center text-[11.5px] text-muted">Visualisation 3D indisponible sur cet appareil. Les indicateurs restent accessibles via la carte.</p>';
       }
     };
 

@@ -19,15 +19,15 @@ const navItems = [
   class="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 backdrop-blur-2xl transition-[box-shadow,background-color] duration-300"
 >
   <div class="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-    <a href="/" class="group flex min-w-0 items-center gap-2.5" aria-label="OpenDataViz, accueil">
-      <span class="relative grid h-8 w-8 place-items-center bg-gradient-to-br from-blue-700 via-blue-600 to-amber-500 text-[10px] font-black tracking-tight text-white shadow-[0_6px_16px_-8px_rgba(29,78,216,0.8)] transition-transform duration-300 group-hover:-rotate-3">
+    <a href="/" class="group flex min-w-0 items-center gap-2.5" aria-label="OpenDataViz Africa Intelligence — accueil">
+      <span class="relative grid h-8 w-8 place-items-center bg-blue-700 text-[11px] font-black tracking-tight text-white shadow-[0_6px_16px_-8px_rgba(29,78,216,0.75)] transition-transform duration-300 group-hover:-rotate-3">
         OV
       </span>
       <span class="min-w-0 leading-none">
         <span class="block truncate text-[15px] font-extrabold tracking-tight text-slate-900">
           Open<span class="text-blue-700">Data</span>Viz
         </span>
-        <span class="mt-1 block font-mono text-[8px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+        <span class="mt-1 block font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
           Africa Intelligence
         </span>
       </span>
@@ -81,7 +81,7 @@ const navItems = [
             aria-label="Rechercher un pays"
             class="w-full min-w-0 bg-transparent text-[12.5px] font-medium text-slate-800 outline-none placeholder:text-slate-500"
           />
-          <kbd class="hidden h-5 items-center gap-0.5 border border-slate-200 bg-white px-1.5 text-[10px] font-mono font-medium text-slate-500 shadow-2xs xl:inline-flex" aria-hidden="true">
+          <kbd class="hidden h-5 items-center gap-0.5 border border-slate-200 bg-white px-1.5 text-[11px] font-mono font-medium text-slate-500 shadow-2xs xl:inline-flex" aria-hidden="true">
             <Command class="h-2.5 w-2.5" />K
           </kbd>
         </div>
@@ -91,7 +91,7 @@ const navItems = [
 
       <a
         href="/marketplace/"
-        class="hidden items-center gap-1.5 bg-slate-900 px-3.5 py-2 text-[11.5px] font-bold text-white transition-colors hover:bg-blue-700 md:inline-flex"
+        class="hidden items-center gap-1.5 bg-blue-700 px-3.5 py-2 text-[12px] font-bold text-white transition-colors hover:bg-blue-800 md:inline-flex"
       >
         API v1
         <ArrowUpRight class="h-3.5 w-3.5" aria-hidden="true" />
@@ -105,7 +105,7 @@ const navItems = [
         href={item.href}
         aria-current={active === item.key ? "page" : undefined}
         class:list={[
-          "shrink-0 border-b-2 px-4 py-2.5 text-[11.5px] font-semibold whitespace-nowrap transition-colors",
+          "flex-1 border-b-2 px-1.5 py-2.5 text-center text-[11px] font-semibold whitespace-nowrap transition-colors sm:px-3",
           active === item.key
             ? "border-brand text-brand shadow-[0_2px_12px_-6px_rgba(29,78,216,0.8)]"
             : "border-transparent text-slate-500",

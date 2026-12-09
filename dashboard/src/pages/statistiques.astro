@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import Layout from "../layouts/Layout.astro";
 import PageHero from "../components/PageHero.astro";
+import ScenePoster from "../components/ScenePoster.astro";
 import { POLE_META, POLES } from "../lib/types";
 import type { IndicatorMeta, Pole } from "../lib/types";
 
@@ -63,7 +64,7 @@ const PRESETS = [
     chart: "bubble",
     size: "population",
     icon: "ic-coin",
-    year: 2024,
+    year: 2025,
     region: "all",
     income: "all",
     includeImputed: true,
@@ -91,7 +92,7 @@ const PRESETS = [
     chart: "scatter",
     size: "population",
     icon: "ic-cap",
-    year: 2024,
+    year: 2025,
     region: "all",
     income: "Lower middle income",
     includeImputed: true,
@@ -113,13 +114,13 @@ const PRESETS = [
   {
     id: "aire-esperance-vie",
     label: "Aire — Espérance de vie",
-    hint: "Moyenne Afrique 2000→2024",
+    hint: "Moyenne Afrique 2000–2025",
     x: "gdp_per_capita_ppp",
     y: "life_expectancy",
     chart: "area",
     size: "population",
     icon: "ic-trend",
-    year: 2024,
+    year: 2025,
     region: "all",
     income: "all",
     includeImputed: true,
@@ -133,7 +134,7 @@ const PRESETS = [
     chart: "groupedBar",
     size: "population",
     icon: "ic-bars",
-    year: 2024,
+    year: 2025,
     region: "all",
     income: "Upper middle income",
     includeImputed: true,
@@ -147,7 +148,7 @@ const PRESETS = [
     chart: "heatmap",
     size: "population",
     icon: "ic-grid",
-    year: 2024,
+    year: 2025,
     region: "all",
     income: "all",
     includeImputed: true,
@@ -168,7 +169,7 @@ const PRESETS = [
   },
 ];
 
-const YEARS = Array.from({ length: 25 }, (_, i) => 2024 - i);
+const YEARS = Array.from({ length: 26 }, (_, i) => 2025 - i);
 
 const REGIONS = [
   { value: "Central Africa", label: "Afrique centrale" },
@@ -185,15 +186,15 @@ const INCOMES = [
   { value: "High income", label: "Revenu élevé" },
 ];
 
-const labelClass = "text-[9px] font-bold uppercase tracking-[0.14em] text-muted";
+const labelClass = "text-[11px] font-bold uppercase tracking-[0.14em] text-muted";
 const toolSelect =
-  "rounded-lg border border-border bg-surface-2/70 px-2 py-1.5 text-[11px] font-semibold text-ink outline-none transition-colors hover:border-border/80 focus:border-cyan/60";
+  "rounded-lg border border-border bg-surface-2/70 px-2 py-1.5 text-[11.5px] font-semibold text-ink outline-none transition-colors hover:border-border/80 focus:border-cyan/60";
 const drawerSelect =
   "w-full min-w-0 rounded-lg border border-border bg-surface-2/70 px-2.5 py-2 text-[12px] font-semibold text-ink outline-none transition-colors hover:border-border/80 focus:border-cyan/60 disabled:cursor-not-allowed disabled:opacity-40";
 const btnSecondary =
-  "inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[11px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan disabled:cursor-not-allowed disabled:opacity-40";
 const btnPrimary =
-  "inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3 py-2 text-[11px] font-extrabold text-white transition-colors hover:bg-cyan-deep disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-lg bg-cyan px-3 py-2 text-[11.5px] font-extrabold text-white transition-colors hover:bg-cyan-deep disabled:cursor-not-allowed disabled:opacity-50";
 ---
 
 {/* L'app shell clippe l'overflow horizontal (overflow-x: hidden), ce qui casse
@@ -216,7 +217,7 @@ const btnPrimary =
 >
   <PageHero
     class="mb-4"
-    kicker="Atelier multivarié · 13 visualisations · 2000–2024"
+    kicker="Atelier multivarié · 13 visualisations · 2000–2025"
     title="Croisez les trajectoires,"
     accent="révélez les corrélations."
     lede={`Combinez librement <strong>13 modèles graphiques</strong> et <strong>${indicatorCount} indicateurs</strong>. Isolez une sous-région, une cohorte de revenu ou une fenêtre temporelle, panneau par panneau, sans jamais perdre la provenance des points.`}
@@ -236,7 +237,9 @@ const btnPrimary =
   >
     <Fragment slot="visual">
       <div class="relative h-48 w-full sm:h-52">
-        <div id="studio-cube-3d" class="h-full w-full cursor-grab active:cursor-grabbing"></div>
+        <div id="studio-cube-3d" class="h-full w-full cursor-grab active:cursor-grabbing">
+          <ScenePoster variant="studio" label="Tenseur pays × indicateurs" meta="Scène 3D sur grand écran" />
+        </div>
       </div>
     </Fragment>
   </PageHero>
@@ -252,7 +255,7 @@ const btnPrimary =
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2 p-2.5 sm:p-3">
         <div class="flex min-w-0 items-center gap-2.5">
           <span class="rule-label !gap-2">Studio</span>
-          <p id="studio-status" class="truncate text-[10px] font-medium text-slate-500" aria-live="polite">Chargement des données…</p>
+          <p id="studio-status" class="truncate text-[11px] font-medium text-slate-500" aria-live="polite">Chargement des données…</p>
         </div>
 
         <div class="ml-auto flex flex-wrap items-center gap-1.5">
@@ -264,20 +267,20 @@ const btnPrimary =
           </button>
 
           <details id="defaults-menu" class="relative shrink-0">
-            <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 border border-border bg-white px-2.5 py-2 text-[10.5px] font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
+            <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 border border-border bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
               Réglages
-              <span id="defaults-label" class="hidden align-middle font-mono text-[9px] font-semibold text-slate-400 sm:inline">2024 · toutes régions</span>
+              <span id="defaults-label" class="hidden align-middle font-mono text-[11px] font-semibold text-slate-400 sm:inline">2025 · toutes régions</span>
               <svg width="10" height="10" aria-hidden="true"><use href="#ic-chevron" /></svg>
             </summary>
             <div class="absolute right-0 top-[calc(100%+6px)] z-40 w-[336px] max-w-[calc(100vw-2rem)] border border-border bg-white p-3 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)]">
-              <p class="text-[8.5px] font-bold uppercase tracking-[0.16em] text-slate-500">Défauts des nouveaux panneaux</p>
-              <p class="mt-1 text-[9px] leading-snug text-slate-400">Ces valeurs ne modifient jamais les panneaux existants.</p>
+              <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">Défauts des nouveaux panneaux</p>
+              <p class="mt-1 text-[11px] leading-snug text-slate-400">Ces valeurs ne modifient jamais les panneaux existants.</p>
               <div class="mt-2.5 grid grid-cols-2 gap-2">
                 <div class="flex min-w-0 flex-col gap-1">
                   <label for="flt-year" class={labelClass}>Année</label>
                   <select id="flt-year" class={toolSelect} aria-label="Année par défaut">
                     {YEARS.map((year) => (
-                      <option value={year} selected={year === 2024}>{year}</option>
+                      <option value={year} selected={year === 2025}>{year}</option>
                     ))}
                   </select>
                 </div>
@@ -300,7 +303,7 @@ const btnPrimary =
                   </select>
                 </div>
               </div>
-              <label class="mt-2 flex cursor-pointer items-center gap-2 border border-border bg-slate-50 px-2 py-1.5 text-[10px] font-semibold text-slate-700">
+              <label class="mt-2 flex cursor-pointer items-center gap-2 border border-border bg-slate-50 px-2 py-1.5 text-[11px] font-semibold text-slate-700">
                 <input id="flt-imputed" type="checkbox" checked class="h-3.5 w-3.5 shrink-0 accent-blue-700" />
                 Inclure les imputées
               </label>
@@ -308,12 +311,12 @@ const btnPrimary =
           </details>
 
           <details id="preset-menu" class="relative shrink-0">
-            <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 border border-border bg-white px-2.5 py-2 text-[10.5px] font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
+            <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 border border-border bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
               Modèles
               <svg width="11" height="11" class="text-slate-400" aria-hidden="true"><use href="#ic-chevron" /></svg>
             </summary>
             <div class="absolute right-0 top-[calc(100%+6px)] z-40 max-h-[min(70vh,520px)] w-[310px] max-w-[calc(100vw-2rem)] overflow-y-auto border border-border bg-white p-1.5 shadow-[0_24px_60px_-24px_rgba(15,23,42,0.45)]">
-              <p class="px-2 py-1.5 text-[8.5px] font-bold uppercase tracking-[0.16em] text-slate-500">Ajouter un panneau prêt à l'emploi</p>
+              <p class="px-2 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">Ajouter un panneau prêt à l'emploi</p>
               {PRESETS.map((preset) => (
                 <button
                   type="button"
@@ -332,8 +335,8 @@ const btnPrimary =
                     <svg width="11" height="11"><use href={`#${preset.icon}`} /></svg>
                   </span>
                   <span class="min-w-0">
-                    <span class="block truncate text-[11px] font-bold leading-tight text-slate-900">{preset.label}</span>
-                    <span class="mt-0.5 block text-[9px] leading-tight text-slate-500">{preset.hint}</span>
+                    <span class="block text-[12px] font-bold leading-snug text-slate-900">{preset.label}</span>
+                    <span class="mt-0.5 block text-[11px] leading-tight text-slate-500">{preset.hint}</span>
                   </span>
                 </button>
               ))}
@@ -341,7 +344,7 @@ const btnPrimary =
           </details>
 
           <details id="studio-more" class="relative shrink-0">
-            <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 border border-border bg-white px-2.5 py-2 text-[10.5px] font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
+            <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 border border-border bg-white px-2.5 py-2 text-[11px] font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 [&::-webkit-details-marker]:hidden">
               Actions
               <svg width="10" height="10" aria-hidden="true"><use href="#ic-chevron" /></svg>
             </summary>
@@ -370,8 +373,8 @@ const btnPrimary =
               <button
                 id="btn-reset"
                 type="button"
-                class="inline-flex items-center gap-1.5 px-2 py-2 text-[10.5px] font-bold text-slate-500 transition-colors hover:text-slate-900"
-                title="Revenir aux deux graphiques par défaut"
+                class="inline-flex items-center gap-1.5 px-2 py-2 text-[11px] font-bold text-slate-500 transition-colors hover:text-slate-900"
+                title="Vider les graphiques du studio"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M4 4v5h5" />
@@ -390,16 +393,15 @@ const btnPrimary =
 
     <div
       id="studio-empty"
-      class="flex min-h-[280px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-surface/40 px-6 py-12 text-center"
-      style="display:none"
+      class="flex min-h-[300px] flex-col items-center justify-center gap-4 border border-dashed border-border bg-surface/60 px-6 py-12 text-center"
     >
-      <span class="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-2/60 text-cyan">
+      <span class="flex h-12 w-12 items-center justify-center border border-blue-200 bg-blue-50 text-blue-700">
         <svg width="22" height="22"><use href="#ic-bars" /></svg>
       </span>
       <div>
-        <p class="font-display text-[14px] font-bold text-ink">Composez votre studio</p>
-        <p class="mt-1 max-w-md text-[11px] leading-relaxed text-muted">
-          13 types de graphiques, jusqu'à 6 variables Y par panneau. Chaque carte possède son propre périmètre, se configure, se duplique, se déplace, se redimensionne et s'exporte indépendamment.
+        <p class="font-display text-[15px] font-bold text-ink">Aucun graphique dans le studio</p>
+        <p class="mt-1 max-w-lg text-[12px] leading-relaxed text-muted">
+          Ajoutez un graphique pour le configurer selon vos besoins (13 types, jusqu'à 6 variables Y, périmètre par année, région et revenu), ou démarrez à partir d'un modèle ci-dessous.
         </p>
       </div>
       <div class="flex flex-wrap items-center justify-center gap-2">
@@ -407,7 +409,7 @@ const btnPrimary =
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
             <path d="M12 5v14M5 12h14" />
           </svg>
-          Ajouter un graphique
+          Ajouter et configurer un graphique
         </button>
         {PRESETS.slice(0, 4).map((preset) => (
           <button
@@ -421,7 +423,7 @@ const btnPrimary =
                   data-region={preset.region}
                   data-income={preset.income}
                   data-imputed={preset.includeImputed}
-            class="rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[10.5px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan"
+            class="rounded-lg border border-border bg-surface-2/60 px-2.5 py-2 text-[11px] font-bold text-ink transition-colors hover:border-cyan/50 hover:text-cyan"
           >
             {preset.label}
           </button>
@@ -429,7 +431,7 @@ const btnPrimary =
       </div>
     </div>
 
-    <p class="px-1 text-[9.5px] leading-relaxed text-muted/70">
+    <p class="px-1 text-[11px] leading-relaxed text-muted/70">
       Studio local : chaque panneau possède son propre périmètre (année, région, revenu, imputées) ; corrélations de Pearson sur valeurs communes (suppression par paire), boîtes à moustaches min/q1/médiane/q3/max.
       Sources : Banque mondiale et API OpenDataViz (données observées, imputées et projetées). Aucune donnée ne quitte votre navigateur.
     </p>
@@ -441,7 +443,7 @@ const btnPrimary =
     <aside class="absolute inset-y-0 right-0 flex w-full max-w-[520px] flex-col border-l border-border bg-surface shadow-[-24px_0_60px_rgba(0,0,0,0.55)]">
       <header class="flex items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
         <div class="min-w-0">
-          <p class="text-[8.5px] font-bold uppercase tracking-[0.16em] text-cyan/90">Configuration</p>
+          <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan/90">Configuration</p>
           <h2 id="drawer-title" class="mt-0.5 font-display text-[15px] font-bold tracking-tight text-ink">Personnaliser le panneau</h2>
         </div>
         <button
@@ -475,20 +477,20 @@ const btnPrimary =
                   type="button"
                   data-cfg-type={type.id}
                   data-active="false"
-                  class="flex flex-col items-center gap-1 rounded-lg border border-border bg-surface-2/50 px-1 py-2 text-[8.5px] font-bold text-muted transition-colors hover:border-cyan/40 hover:text-ink data-[active=true]:border-cyan/70 data-[active=true]:bg-cyan/10 data-[active=true]:text-cyan"
+                  class="flex flex-col items-center gap-1 rounded-lg border border-border bg-surface-2/50 px-1 py-2 text-[11px] font-bold text-muted transition-colors hover:border-cyan/40 hover:text-ink data-[active=true]:border-cyan/70 data-[active=true]:bg-cyan/10 data-[active=true]:text-cyan"
                 >
                   <span set:html={TYPE_ICONS[type.id]} />
                   {type.label}
                 </button>
               ))}
             </div>
-            <p id="cfg-type-hint" class="text-[9.5px] leading-snug text-muted/80">—</p>
+            <p id="cfg-type-hint" class="text-[11px] leading-snug text-muted/80">—</p>
           </div>
 
           <div class="flex flex-col gap-1">
             <div class="flex items-baseline justify-between gap-2">
               <label for="cfg-x" class={labelClass}>Variable X (unique)</label>
-              <span id="hint-x" class="text-[8.5px] text-muted/80">axe horizontal</span>
+              <span id="hint-x" class="text-[11px] text-muted/80">axe horizontal</span>
             </div>
             <select id="cfg-x" class={drawerSelect} aria-label="Variable X">
               {indicatorPoles.map((pole) => (
@@ -504,7 +506,7 @@ const btnPrimary =
           <div class="flex flex-col gap-1.5">
             <div class="flex items-baseline justify-between gap-2">
               <span class={labelClass}>Variables Y <span class="text-muted/70">(multi)</span></span>
-              <span id="cfg-y-count" class="rounded-md border border-border bg-surface-2/60 px-1.5 py-0.5 font-mono text-[9px] font-bold text-cyan">0/6</span>
+              <span id="cfg-y-count" class="rounded-md border border-border bg-surface-2/60 px-1.5 py-0.5 font-mono text-[11px] font-bold text-cyan">0/6</span>
             </div>
             <div class="relative">
               <svg width="12" height="12" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"><use href="#ic-search" /></svg>
@@ -513,20 +515,20 @@ const btnPrimary =
                 type="search"
                 placeholder="Rechercher un indicateur…"
                 autocomplete="off"
-                class="w-full rounded-lg border border-border bg-surface-2/70 py-2 pl-8 pr-2.5 text-[11px] font-medium text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-cyan/60"
+                class="w-full rounded-lg border border-border bg-surface-2/70 py-2 pl-8 pr-2.5 text-[11.5px] font-medium text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-cyan/60"
               />
             </div>
             <div id="cfg-y-list" class="max-h-[220px] overflow-y-auto rounded-xl border border-border bg-surface-2/25 p-1.5">
-              <p class="px-2 py-3 text-[10px] text-muted">Chargement des variables…</p>
+              <p class="px-2 py-3 text-[11px] text-muted">Chargement des variables…</p>
             </div>
-            <p id="hint-y" class="text-[8.5px] leading-snug text-muted/80">Jusqu'à 6 variables Y ; certains types n'utilisent que la première.</p>
+            <p id="hint-y" class="text-[11px] leading-snug text-muted/80">Jusqu'à 6 variables Y ; certains types n'utilisent que la première.</p>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
             <div id="cfg-size-field" class="flex min-w-0 flex-col gap-1">
               <div class="flex items-baseline justify-between gap-1">
                 <label for="cfg-size" class={labelClass}>Taille</label>
-                <span id="hint-size" class="truncate text-[8.5px] text-muted/80">bulles</span>
+                <span id="hint-size" class="truncate text-[11px] text-muted/80">bulles</span>
               </div>
               <select id="cfg-size" class={drawerSelect} aria-label="Variable de taille">
                 <option value="none">Aucune — rayon fixe</option>
@@ -552,14 +554,14 @@ const btnPrimary =
                     <div class="flex flex-col gap-2 rounded-xl border border-cyan/20 bg-cyan/[0.035] p-3">
             <div class="flex items-center justify-between gap-2">
               <span class={labelClass}>Périmètre du panneau</span>
-              <span class="rounded border border-cyan/25 bg-cyan/[0.08] px-1.5 py-0.5 font-mono text-[8px] font-bold uppercase tracking-wide text-cyan/90">indépendant</span>
+              <span class="rounded border border-cyan/25 bg-cyan/[0.08] px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wide text-cyan/90">indépendant</span>
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               <div class="flex min-w-0 flex-col gap-1">
                 <label for="cfg-year" class={labelClass}>Année</label>
                 <select id="cfg-year" class={drawerSelect} aria-label="Année du panneau">
                   {YEARS.map((year) => (
-                    <option value={year} selected={year === 2024}>{year}</option>
+                    <option value={year} selected={year === 2025}>{year}</option>
                   ))}
                 </select>
               </div>
@@ -582,14 +584,14 @@ const btnPrimary =
                 </select>
               </div>
             </div>
-            <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-2/40 px-2 py-1.5 text-[10px] font-semibold text-ink">
+            <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-2/40 px-2 py-1.5 text-[11px] font-semibold text-ink">
               <input id="cfg-imputed" type="checkbox" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
               Inclure les valeurs imputées (ML)
             </label>
-            <p class="text-[9px] leading-snug text-muted/80">Ce périmètre ne s'applique qu'à ce panneau ; les autres gardent le leur.</p>
+            <p class="text-[11px] leading-snug text-muted/80">Ce périmètre ne s'applique qu'à ce panneau ; les autres gardent le leur.</p>
           </div>
 
-<div class="rounded-xl border border-border/70 bg-surface-2/30 px-3 py-2.5 text-[10px] leading-relaxed text-muted">
+<div class="rounded-xl border border-border/70 bg-surface-2/30 px-3 py-2.5 text-[11px] leading-relaxed text-muted">
             <p id="cfg-note">Le périmètre (année, région, revenu, imputées) est propre à ce panneau ; les autres ne bougent pas.</p>
           </div>
         </div>
@@ -598,7 +600,7 @@ const btnPrimary =
           <button
             id="cfg-delete"
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-[10.5px] font-bold text-muted transition-colors hover:text-error"
+            class="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-[11px] font-bold text-muted transition-colors hover:text-error"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13" />
@@ -622,9 +624,9 @@ const btnPrimary =
     >
       <header class="flex items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5">
         <div class="min-w-0">
-          <p class="text-[8.5px] font-bold uppercase tracking-[0.16em] text-cyan/90">Sélecteur de variables</p>
+          <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-cyan/90">Sélecteur de variables</p>
           <h2 id="picker-title" class="mt-0.5 font-display text-[15px] font-bold tracking-tight text-ink">Variables du panneau actif</h2>
-          <p id="picker-subtitle" class="mt-0.5 truncate text-[10px] text-muted">—</p>
+          <p id="picker-subtitle" class="mt-0.5 truncate text-[11px] text-muted">—</p>
         </div>
         <button
           type="button"
@@ -645,22 +647,22 @@ const btnPrimary =
               type="search"
               placeholder="Rechercher un indicateur…"
               autocomplete="off"
-              class="w-full rounded-lg border border-border bg-surface-2/70 py-2 pl-8 pr-2.5 text-[11px] font-medium text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-cyan/60"
+              class="w-full rounded-lg border border-border bg-surface-2/70 py-2 pl-8 pr-2.5 text-[11.5px] font-medium text-ink outline-none transition-colors placeholder:text-muted/60 focus:border-cyan/60"
             />
           </div>
-          <span id="picker-count" class="rounded-md border border-border bg-surface-2/60 px-2 py-1 font-mono text-[9.5px] font-bold text-cyan">0/6 Y</span>
+          <span id="picker-count" class="rounded-md border border-border bg-surface-2/60 px-2 py-1 font-mono text-[11px] font-bold text-cyan">0/6 Y</span>
         </div>
-        <p class="text-[9px] leading-snug text-muted">
+        <p class="text-[11px] leading-snug text-muted">
           <span class="font-bold text-muted">X</span> = variable horizontal (unique) ·
           <span class="font-bold text-muted">Y</span> = variables verticales (jusqu'à 6).
         </p>
         <div id="picker-list" class="min-h-[180px] flex-1 overflow-y-auto rounded-xl border border-border bg-surface-2/25 p-1.5">
-          <p class="px-2 py-3 text-[10px] text-muted">Chargement des variables…</p>
+          <p class="px-2 py-3 text-[11px] text-muted">Chargement des variables…</p>
         </div>
       </div>
 
       <footer class="flex items-center justify-between gap-2 border-t border-border px-4 py-3 sm:px-5">
-        <p class="text-[9.5px] text-muted">Appliqué au panneau actif.</p>
+        <p class="text-[11px] text-muted">Appliqué au panneau actif.</p>
         <div class="flex items-center gap-1.5">
           <button type="button" data-close-picker class={btnSecondary}>Annuler</button>
           <button id="btn-picker-apply" type="button" class={btnPrimary} disabled>Appliquer les variables</button>
@@ -672,15 +674,19 @@ const btnPrimary =
   <div
     id="studio-toast"
     role="status"
-    class="pointer-events-none fixed bottom-6 left-1/2 z-[60] hidden -translate-x-1/2 rounded-xl border border-cyan/40 bg-surface px-3.5 py-2 text-[11px] font-semibold text-ink shadow-[0_18px_40px_rgba(0,0,0,0.5)]"
+    class="pointer-events-none fixed bottom-6 left-1/2 z-[60] hidden -translate-x-1/2 rounded-xl border border-cyan/40 bg-surface px-3.5 py-2 text-[11.5px] font-semibold text-ink shadow-[0_18px_40px_rgba(0,0,0,0.5)]"
   ></div>
 
 <script>
   import "../lib/statistics-app";
-  import { initStatStudio3D } from "../lib/pipeline3d";
+  import { canRender3D, whenIdle } from "../lib/render-mode";
 
   document.addEventListener("DOMContentLoaded", () => {
-    initStatStudio3D("studio-cube-3d");
+    if (!canRender3D()) return;
+    whenIdle(async () => {
+      const { initStatStudio3D } = await import("../lib/pipeline3d");
+      initStatStudio3D("studio-cube-3d");
+    });
   });
 </script>
 </Layout>

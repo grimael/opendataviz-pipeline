@@ -9,13 +9,14 @@ from typing import Literal
 
 import duckdb
 import openai
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from ..agent_tools import TOOL_SCHEMAS, execute_tool
 from ..db import get_connection
 from ..limiter import limiter
 from ..llm import get_llm
+from ..security import require_site_origin
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 logger = logging.getLogger(__name__)
@@ -79,9 +80,13 @@ def _friendly_llm_error(e: Exception) -> tuple[int, str]:
     return 502, "Le fournisseur IA a renvoyé une erreur inattendue. Réessaie, ou vérifie les logs de l'API pour le détail technique."
 
 
-@router.post("/chat", response_model=ChatResponse)
-@limiter.limit("10/minute")
-def chat(request: Request, req: ChatRequest, conn: duckdb.DuckDBPyConnection = Depends(get_connection)):
+@router.post(
+    "/chat",
+    response_model=ChatResponse,
+    dependencies=[Depends(require_site_origin)],
+)
+@limiter.limit("6/minute;40/hour")
+def chat(request: Request, response: Response, req: ChatRequest, conn: duckdb.DuckDBPyConnection = Depends(get_connection)):
     client, model = get_llm()
 
     messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -98,6 +103,9 @@ def chat(request: Request, req: ChatRequest, conn: duckdb.DuckDBPyConnection = D
                 tools=TOOL_SCHEMAS,
                 tool_choice="auto",
                 temperature=0.2,
+                # Bound generation cost per call; the system prompt asks for
+                # short answers, this is the hard ceiling.
+                max_tokens=700,
             )
         except Exception as e:
             logger.exception("LLM call failed")

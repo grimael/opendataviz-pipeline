@@ -14,7 +14,7 @@ const buttonVariants = cva(
         command: "border border-white/10 bg-white/[0.06] text-white/80 hover:bg-white/[0.12] hover:text-white",
       },
       size: {
-        sm: "h-8 px-2.5 text-[11px]",
+        sm: "h-8 px-2.5 text-[11.5px]",
         default: "h-9 px-3.5 text-xs",
         lg: "h-11 px-5 text-sm",
         icon: "h-9 w-9",

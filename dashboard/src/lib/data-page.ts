@@ -45,9 +45,9 @@ const POLE_BADGE: Record<string, string> = {
   Infrastructure: "bg-infrastructure-soft text-infrastructure",
 };
 const BADGE_BASE =
-  "inline-flex items-center rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] ";
+  "inline-flex items-center rounded-none px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.1em] ";
 const META_CHIP =
-  "inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2/60 px-2.5 py-1 text-[10.5px] font-semibold text-muted";
+  "inline-flex items-center gap-1.5 rounded-none border border-border bg-surface-2/60 px-2.5 py-1 text-[11px] font-semibold text-muted";
 
 const fmtInt = new Intl.NumberFormat("fr-FR");
 const formatCount = (value: number) => fmtInt.format(value);
@@ -437,7 +437,7 @@ function renderMulti(entries: CatalogueEntry[]): void {
           </span>
           <span class="min-w-0">
             <span class="block break-words font-display text-[12.5px] font-semibold leading-snug text-ink">${escapeHtml(entry.name)}</span>
-            <span class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-muted">
+            <span class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted">
               <span class="break-all">${escapeHtml(entry.code)}</span>
               <span class="text-border">·</span>
               <span>${periodOf(entry)}</span>
@@ -447,7 +447,7 @@ function renderMulti(entries: CatalogueEntry[]): void {
           </span>
         </span>
         <span class="flex shrink-0 items-center gap-2 sm:pl-3">
-          <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[0.1em] ${badge}">${escapeHtml(entry.poleLabel)}</span>
+          <span class="inline-flex items-center rounded-none px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.1em] ${badge}">${escapeHtml(entry.poleLabel)}</span>
           <button
             type="button"
             data-remove="${escapeHtml(entry.short_name)}"
@@ -683,12 +683,16 @@ let currentPreviewRows: {
   isImputed: boolean;
   delta: number | null;
 }[] = [];
+let availablePreviewYears: number[] = [];
 
 function bindPreviewModal(): void {
   const modal = document.getElementById("data-preview-modal");
   const closeBtn = document.getElementById("modal-close-btn");
   const bottomCloseBtn = document.getElementById("modal-bottom-close");
   const filterInput = document.getElementById("modal-filter-country") as HTMLInputElement | null;
+  const yearStartEl = document.getElementById("modal-year-start") as HTMLSelectElement | null;
+  const yearEndEl = document.getElementById("modal-year-end") as HTMLSelectElement | null;
+  const yearResetBtn = document.getElementById("modal-year-reset");
   const exportBtn = document.getElementById("modal-export-btn");
 
   const closeModal = () => {
@@ -707,8 +711,14 @@ function bindPreviewModal(): void {
     }
   });
 
-  filterInput?.addEventListener("input", () => {
-    renderPreviewTable(filterInput.value.trim().toLowerCase());
+  filterInput?.addEventListener("input", () => renderPreviewTable());
+  yearStartEl?.addEventListener("change", () => renderPreviewTable());
+  yearEndEl?.addEventListener("change", () => renderPreviewTable());
+  yearResetBtn?.addEventListener("click", () => {
+    if (!availablePreviewYears.length) return;
+    if (yearStartEl) yearStartEl.value = String(availablePreviewYears[0]);
+    if (yearEndEl) yearEndEl.value = String(availablePreviewYears[availablePreviewYears.length - 1]);
+    renderPreviewTable();
   });
 
   exportBtn?.addEventListener("click", exportPreviewCSV);
@@ -739,44 +749,63 @@ async function openPreviewModal(entry: CatalogueEntry): Promise<void> {
   setText("modal-indicator-pole", entry.poleLabel);
   const poleEl = document.getElementById("modal-indicator-pole");
   if (poleEl) {
-    poleEl.className = `px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${POLE_BADGE[entry.pole] || "bg-blue-100 text-blue-700"}`;
+    poleEl.className = `px-2 py-0.5 rounded-none text-[11px] font-bold uppercase tracking-wider ${POLE_BADGE[entry.pole] || "bg-blue-100 text-blue-700"}`;
   }
 
   const tbody = document.getElementById("modal-table-body");
   if (tbody) {
-    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-muted">Chargement des 54 pays africains...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-muted">Chargement des séries historiques...</td></tr>`;
   }
 
   const data = await ensureData();
   const rows: typeof currentPreviewRows = [];
+  const yearsSet = new Set<number>();
 
   for (const [iso3, profile] of Object.entries(data.profiles)) {
-    const trends = profile.trends?.[entry.short_name] || [];
-    const validPoints = trends.filter((p) => p.value != null);
-    const lastPoint = validPoints[validPoints.length - 1];
-    const prevPoint = validPoints.length > 1 ? validPoints[validPoints.length - 2] : null;
+    const trends = (profile.trends?.[entry.short_name] || [])
+      .filter((p) => p.value != null)
+      .sort((a, b) => a.year - b.year);
 
-    let delta: number | null = null;
-    const lastValue = lastPoint?.value ?? null;
-    const prevValue = prevPoint?.value ?? null;
-    if (lastValue != null && prevValue != null && prevValue !== 0) {
-      delta = ((lastValue - prevValue) / Math.abs(prevValue)) * 100;
+    for (let i = 0; i < trends.length; i += 1) {
+      const point = trends[i];
+      const prevPoint = i > 0 ? trends[i - 1] : null;
+      let delta: number | null = null;
+      if (point.value != null && prevPoint?.value != null && prevPoint.value !== 0) {
+        delta = ((point.value - prevPoint.value) / Math.abs(prevPoint.value)) * 100;
+      }
+      yearsSet.add(point.year);
+      rows.push({
+        country: profile.name,
+        iso3,
+        region: profile.region || "Afrique",
+        value: point.value,
+        year: point.year,
+        isImputed: Boolean(point.is_imputed),
+        delta,
+      });
     }
-
-    rows.push({
-      country: profile.name,
-      iso3,
-      region: profile.region || "Afrique",
-      value: lastPoint ? lastPoint.value : null,
-      year: lastPoint ? lastPoint.year : null,
-      isImputed: lastPoint ? Boolean(lastPoint.is_imputed) : false,
-      delta,
-    });
   }
 
-  // Sort by country name
-  rows.sort((a, b) => a.country.localeCompare(b.country));
+  // Sort by country name ascending, then year descending
+  rows.sort((a, b) => {
+    const cmp = a.country.localeCompare(b.country);
+    if (cmp !== 0) return cmp;
+    return (b.year ?? 0) - (a.year ?? 0);
+  });
   currentPreviewRows = rows;
+  availablePreviewYears = [...yearsSet].sort((a, b) => a - b);
+
+  const yearStartEl = document.getElementById("modal-year-start") as HTMLSelectElement | null;
+  const yearEndEl = document.getElementById("modal-year-end") as HTMLSelectElement | null;
+  const optionsHtml = availablePreviewYears.map((y) => `<option value="${y}">${y}</option>`).join("");
+  if (yearStartEl) {
+    yearStartEl.innerHTML = optionsHtml;
+    if (availablePreviewYears.length) yearStartEl.value = String(availablePreviewYears[0]);
+  }
+  if (yearEndEl) {
+    yearEndEl.innerHTML = optionsHtml;
+    if (availablePreviewYears.length) yearEndEl.value = String(availablePreviewYears[availablePreviewYears.length - 1]);
+  }
 
   const filterInput = document.getElementById("modal-filter-country") as HTMLInputElement | null;
   if (filterInput) filterInput.value = "";
@@ -784,29 +813,53 @@ async function openPreviewModal(entry: CatalogueEntry): Promise<void> {
   renderPreviewTable();
 }
 
-function renderPreviewTable(filter = ""): void {
+function getPreviewFilters(): { query: string; startYear: number | null; endYear: number | null } {
+  const filterInput = document.getElementById("modal-filter-country") as HTMLInputElement | null;
+  const yearStartEl = document.getElementById("modal-year-start") as HTMLSelectElement | null;
+  const yearEndEl = document.getElementById("modal-year-end") as HTMLSelectElement | null;
+  const query = filterInput?.value.trim().toLowerCase() ?? "";
+  const rawStart = yearStartEl?.value ? Number(yearStartEl.value) : null;
+  const rawEnd = yearEndEl?.value ? Number(yearEndEl.value) : null;
+  if (rawStart != null && rawEnd != null && rawStart > rawEnd) {
+    return { query, startYear: rawEnd, endYear: rawStart };
+  }
+  return { query, startYear: rawStart, endYear: rawEnd };
+}
+
+function getFilteredPreviewRows() {
+  const { query, startYear, endYear } = getPreviewFilters();
+  return currentPreviewRows.filter((r) => {
+    if (query) {
+      const match =
+        r.country.toLowerCase().includes(query) ||
+        r.iso3.toLowerCase().includes(query) ||
+        r.region.toLowerCase().includes(query);
+      if (!match) return false;
+    }
+    if (startYear != null && (r.year == null || r.year < startYear)) return false;
+    if (endYear != null && (r.year == null || r.year > endYear)) return false;
+    return true;
+  });
+}
+
+function renderPreviewTable(): void {
   const tbody = document.getElementById("modal-table-body");
   if (!tbody || !activePreviewIndicator) return;
 
-  const filtered = currentPreviewRows.filter((r) => {
-    if (!filter) return true;
-    return (
-      r.country.toLowerCase().includes(filter) ||
-      r.iso3.toLowerCase().includes(filter) ||
-      r.region.toLowerCase().includes(filter)
-    );
-  });
-
+  const filtered = getFilteredPreviewRows();
   const validValues = filtered.filter((r) => r.value !== null).map((r) => r.value as number);
+  const countrySet = new Set(filtered.map((r) => r.iso3));
   const avg = validValues.length ? validValues.reduce((a, b) => a + b, 0) / validValues.length : null;
+  const { startYear, endYear } = getPreviewFilters();
+  const periodLabel = startYear != null && endYear != null ? `${startYear}–${endYear}` : "toutes années";
 
   setText(
     "modal-stats-summary",
-    `${validValues.length} pays avec données · Moyenne : ${avg !== null ? formatValue(avg, activePreviewIndicator.short_name) : "—"}`
+    `${formatCount(validValues.length)} valeurs · ${countrySet.size} pays (${periodLabel}) · Moy. : ${avg !== null ? formatValue(avg, activePreviewIndicator.short_name) : "—"}`
   );
 
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-muted">Aucun pays ne correspond au filtre.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-muted">Aucune donnée ne correspond aux filtres sélectionnés.</td></tr>`;
     return;
   }
 
@@ -817,8 +870,8 @@ function renderPreviewTable(filter = ""): void {
       const statusBadge = row.value == null
         ? '<span class="text-muted">N/A</span>'
         : row.isImputed
-        ? '<span class="inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20">Imputée (ML)</span>'
-        : '<span class="inline-flex px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">Observée</span>';
+        ? '<span class="inline-flex px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20">Imputée (ML)</span>'
+        : '<span class="inline-flex px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">Observée</span>';
 
       let deltaStr = '<span class="text-muted">—</span>';
       if (row.delta != null) {
@@ -830,10 +883,10 @@ function renderPreviewTable(filter = ""): void {
       return `<tr class="hover:bg-surface-2/40 transition-colors">
         <td data-label="Pays (ISO3)" class="py-2.5 px-4">
           <div class="font-bold text-slate-800">${row.country}</div>
-          <div class="font-mono text-[10px] text-muted">${row.iso3}</div>
+          <div class="font-mono text-[11px] text-muted">${row.iso3}</div>
         </td>
         <td data-label="Région" class="py-2.5 px-3 text-muted">${row.region}</td>
-        <td data-label="Dernière valeur" class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${valStr}</td>
+        <td data-label="Valeur" class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${valStr}</td>
         <td data-label="Année" class="py-2.5 px-3 text-right font-mono text-muted">${yearStr}</td>
         <td data-label="Statut" class="py-2.5 px-3 text-right">${statusBadge}</td>
         <td data-label="Évolution" class="py-2.5 px-4 text-right">${deltaStr}</td>
@@ -843,11 +896,14 @@ function renderPreviewTable(filter = ""): void {
 }
 
 function exportPreviewCSV(): void {
-  if (!activePreviewIndicator || !currentPreviewRows.length) return;
+  const rows = getFilteredPreviewRows();
+  if (!activePreviewIndicator || !rows.length) return;
+  const { startYear, endYear } = getPreviewFilters();
+  const suffix = startYear != null && endYear != null ? `-${startYear}-${endYear}` : "";
   const headers = ["Pays", "ISO3", "Region", "Indicateur", "Valeur", "Annee", "Statut"];
   const lines = [
     headers.join(","),
-    ...currentPreviewRows.map((r) =>
+    ...rows.map((r) =>
       [
         `"${r.country}"`,
         r.iso3,
@@ -864,7 +920,7 @@ function exportPreviewCSV(): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `preview-${activePreviewIndicator.short_name}.csv`;
+  a.download = `opendataviz-${activePreviewIndicator.short_name}${suffix}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();

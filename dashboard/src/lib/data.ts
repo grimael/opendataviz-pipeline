@@ -57,6 +57,6 @@ export function allIndicatorsFlat(byPole: IndicatorsByPole): IndicatorMeta[] {
 
 export function buildIndicatorLabelMap(byPole: IndicatorsByPole): Record<string, string> {
   const map: Record<string, string> = {};
-  for (const i of allIndicatorsFlat(byPole)) map[i.short_name] = i.name;
+  for (const i of allIndicatorsFlat(byPole)) map[i.short_name] = i.label_fr ?? i.name;
   return map;
 }

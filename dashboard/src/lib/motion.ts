@@ -143,7 +143,6 @@ function initSplitHeadlines() {
         span.className = "split-word";
         span.setAttribute("aria-hidden", "true");
         span.style.display = "inline-block";
-        span.style.opacity = "0";
         span.textContent = part;
         fragment.appendChild(span);
       });

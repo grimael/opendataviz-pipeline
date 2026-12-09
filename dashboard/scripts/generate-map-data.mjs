@@ -134,8 +134,8 @@ function buildMetrics() {
     for (const indicator of list) {
       all.push({
         key: indicator.short_name,
-        name: SHORT_LABELS[indicator.short_name] || indicator.name,
-        full_name: indicator.name,
+        name: SHORT_LABELS[indicator.short_name] || indicator.label_fr || indicator.name,
+        full_name: indicator.label_fr || indicator.name,
         unit: indicator.unit || "",
         source: indicator.source || "worldbank",
         pole,
@@ -165,16 +165,30 @@ function latestYear(profile, metric) {
 const metrics = buildMetrics();
 const metricKeys = metrics.map((metric) => metric.key);
 
+/** Historical series are only embedded for the default indicators, from 2000 on. */
+const SERIES_KEYS = new Set(metrics.filter((metric) => metric.default).map((metric) => metric.key));
+const SERIES_FROM = 2000;
+const SERIES_TO = new Date().getFullYear() + 1;
+
 const countries = Object.entries(profiles)
   .map(([iso3, profile]) => {
     const values = {};
     const years = {};
+    const imputed = {};
+    const series = {};
     for (const key of metricKeys) {
       const value = profile.latest?.[key];
       if (typeof value === "number" && Number.isFinite(value)) {
         values[key] = value;
         years[key] = latestYear(profile, key);
+        imputed[key] = Boolean(profile.latest_is_imputed?.[key]);
       }
+      if (!SERIES_KEYS.has(key)) continue;
+      const points = (profile.trends?.[key] || [])
+        .filter((point) => typeof point.value === "number" && Number.isFinite(point.value))
+        .filter((point) => point.year >= SERIES_FROM && point.year <= SERIES_TO)
+        .map((point) => [point.year, Number(point.value.toFixed(4))]);
+      if (points.length) series[key] = points;
     }
     return {
       iso3,
@@ -189,6 +203,8 @@ const countries = Object.entries(profiles)
       lng: profile.lng,
       values,
       years,
+      imputed,
+      series,
     };
   })
   .sort((a, b) => a.name.localeCompare(b.name, "fr"));

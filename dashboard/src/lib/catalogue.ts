@@ -1,22 +1,26 @@
 import type { IndicatorMeta } from "./types";
 
 const sourceNames: Record<string, string> = {
-  worldbank: "World Bank WDI",
-  imf: "IMF WEO",
+  worldbank: "Banque mondiale · WDI",
+  imf: "FMI · WEO",
   unicef: "UNICEF",
-  ilostat: "ILOSTAT",
+  ilostat: "BIT · ILOSTAT",
   faostat: "FAOSTAT",
   who: "OMS",
   itu: "UIT",
   unesco: "UNESCO",
   comtrade: "UN Comtrade",
-  afdb: "Banque africaine de développement",
+  afdb: "BAD",
 };
 
 export const configuredSources = Object.entries(sourceNames).map(([key, name]) => ({ key, name }));
 
 export function indicatorSource(indicator: IndicatorMeta): string {
   return indicator.source ?? "worldbank";
+}
+
+export function sourceLabel(key: string): string {
+  return sourceNames[key] ?? key;
 }
 
 export function catalogueSources(indicators: IndicatorMeta[]) {

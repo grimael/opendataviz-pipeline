@@ -92,14 +92,14 @@ if (input && results && panel) {
         const left = document.createElement("span");
         left.className = "min-w-0 flex items-center gap-2";
         const flag = document.createElement("span");
-        flag.className = "font-mono text-[10px] text-slate-500 bg-slate-100 rounded px-1.5 py-0.5";
+        flag.className = "font-mono text-[11px] text-slate-500 bg-slate-100 rounded px-1.5 py-0.5";
         flag.textContent = country.iso3;
         const name = document.createElement("span");
         name.className = "font-semibold text-slate-800 truncate";
         name.textContent = country.name;
         left.append(flag, name);
         const region = document.createElement("span");
-        region.className = "text-[11px] text-slate-500 shrink-0";
+        region.className = "text-[11.5px] text-slate-500 shrink-0";
         region.textContent = country.region;
         option.append(left, region);
         option.addEventListener("mousedown", (event) => event.preventDefault());

@@ -1,12 +1,13 @@
 """Versioned /v1 API routes for the MVP."""
 
 import duckdb
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from pipeline.export import indicator_source
 
 from ..copilot import run_copilot
 from ..db import get_connection
 from ..intelligence import compute_country_intelligence
+from ..limiter import limiter
 from ..models import (
     CopilotRequest,
     CopilotResponse,
@@ -76,7 +77,7 @@ def api_meta(conn: duckdb.DuckDBPyConnection = Depends(get_connection)):
     response_model=CountryIntelligenceOut,
 )
 def country_intelligence(
-    iso3: str,
+    iso3: str = Path(pattern=r"^[A-Za-z]{3}$", description="ISO3 country code"),
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):
     """Country digital twin: scores, coverage, headline values and forecasts."""
@@ -87,9 +88,12 @@ def country_intelligence(
 
 
 @router.post("/copilot/ask", response_model=CopilotResponse)
+@limiter.limit("20/minute")
 def copilot_ask(
-    request: CopilotRequest,
+    request: Request,
+    response: Response,
+    payload: CopilotRequest,
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):
     """Grounded copilot answer with citations and tool trace."""
-    return run_copilot(conn, request.question, request.country_iso3)
+    return run_copilot(conn, payload.question, payload.country_iso3)

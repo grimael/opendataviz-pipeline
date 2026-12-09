@@ -25,6 +25,8 @@ export interface MapCountry {
   lng: number;
   values: Record<string, number>;
   years: Record<string, number | null>;
+  imputed: Record<string, boolean>;
+  series: Record<string, Array<[number, number]>>;
 }
 
 export interface MapSource {

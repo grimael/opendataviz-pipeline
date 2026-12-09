@@ -203,35 +203,43 @@ def test_health(client):
     assert "llm_provider" in body
     assert "llm_configured" in body
     assert "llm_model" in body
+    # Anonymous callers never see the LLM stack fingerprint.
+    assert body["llm_provider"] is None
+    assert body["llm_model"] is None
 
 
 def test_health_reports_llm_configuration_without_network(
     client,
     monkeypatch,
 ):
+    import api.security as security
+
     fake_key = "test-key-never-sent"
 
     monkeypatch.setenv("LLM_PROVIDER", "groq")
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
+    security.configured_api_keys.cache_clear()
 
     unconfigured = client.get("/health")
 
     assert unconfigured.status_code == 200
     assert unconfigured.json()["status"] == "ok"
-    assert unconfigured.json()["llm_provider"] == "groq"
+    assert unconfigured.json()["llm_provider"] is None
     assert unconfigured.json()["llm_configured"] is False
-    assert (
-        unconfigured.json()["llm_model"]
-        == "openai/gpt-oss-120b"
-    )
+    assert unconfigured.json()["llm_model"] is None
     assert fake_key not in unconfigured.text
 
     monkeypatch.setenv("GROQ_API_KEY", fake_key)
     monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("API_KEYS", "test_key_0123456789abcdef")
+    security.configured_api_keys.cache_clear()
+    security.require_api_key_enabled.cache_clear()
 
-    configured = client.get("/health")
+    configured = client.get(
+        "/health", headers={"X-API-Key": "test_key_0123456789abcdef"}
+    )
 
     assert configured.status_code == 200
     assert configured.json()["status"] == "ok"
@@ -239,6 +247,11 @@ def test_health_reports_llm_configuration_without_network(
     assert configured.json()["llm_configured"] is True
     assert configured.json()["llm_model"] == "test-model"
     assert fake_key not in configured.text
+
+    # A keyed caller still must present a *valid* key to be trusted.
+    spoofed = client.get("/health", headers={"X-API-Key": "wrong_key_0123456789ab"})
+    assert spoofed.status_code == 200
+    assert spoofed.json()["llm_provider"] is None
 
 
 def test_agent_rejects_system_history_role_before_calling_llm(
@@ -260,6 +273,7 @@ def test_agent_rejects_system_history_role_before_calling_llm(
 
     response = client.post(
         "/agent/chat",
+        headers={"Origin": "https://opendataviz-dashboard.onrender.com"},
         json={
             "message": "Bonjour",
             "history": [
@@ -308,6 +322,7 @@ def test_agent_accepts_user_and_assistant_history_without_network(
 
     response = client.post(
         "/agent/chat",
+        headers={"Origin": "https://opendataviz-dashboard.onrender.com"},
         json={
             "message": "Question finale",
             "history": [
@@ -337,6 +352,20 @@ def test_agent_accepts_user_and_assistant_history_without_network(
         "assistant",
         "user",
     ]
+
+
+def test_rate_limit_headers_are_exposed(client):
+    response = client.get("/countries")
+    assert "x-ratelimit-limit" in response.headers
+
+    copilot = client.post(
+        "/v1/copilot/ask",
+        json={"question": "Bonjour"},
+    )
+    assert copilot.status_code == 200
+    # Decorated routes must expose their effective quota, not only the global
+    # middleware default.
+    assert "x-ratelimit-limit" in copilot.headers
 
 
 def test_countries(client):

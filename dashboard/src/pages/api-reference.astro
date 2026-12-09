@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import ApiSubnav from "../components/ApiSubnav.astro";
 import { API_BASE_URL, API_DOCS_URL, API_SCHEMA_URL } from "../lib/config";
 import { countryCount, indicatorCount, publishedSources } from "../lib/published-data";
 
@@ -154,13 +155,15 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
   pageTitle="Référence API"
 >
   <div class="mx-auto w-full max-w-6xl">
-    <nav class="mb-4 flex items-center gap-2 text-[11px] font-semibold text-slate-500" aria-label="Fil d'Ariane">
+    <nav class="mb-4 flex items-center gap-2 text-[11.5px] font-semibold text-slate-500" aria-label="Fil d'Ariane">
       <a href="/" class="hover:text-brand">Vue d'ensemble</a>
       <span aria-hidden="true">/</span>
       <a href="/marketplace/" class="hover:text-brand">API &amp; Data</a>
       <span aria-hidden="true">/</span>
       <span class="text-ink">Référence v1</span>
     </nav>
+
+    <ApiSubnav active="reference" />
 
     <section class="page-hero" aria-labelledby="api-title">
       <div class="page-hero-grid">
@@ -174,15 +177,15 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
             leurs projections. Réponses JSON typées, provenance explicite, erreurs normalisées et exports reproductibles.
           </p>
           <div class="hero-badges">
-            <span class="hero-badge hero-badge-live"><span class="h-1.5 w-1.5 rounded-full bg-emerald-300" aria-hidden="true"></span> API v1 stable</span>
+            <span class="hero-badge">Contrat v1 documenté</span>
             <span class="hero-badge">Lecture publique</span>
             <span class="hero-badge">Rate limit documenté</span>
           </div>
           <div class="mt-6 flex flex-wrap gap-2">
-            <a href={API_DOCS_URL} class="inline-flex items-center gap-1.5 bg-cream px-3.5 py-2 text-[11px] font-bold text-slate-900 transition-transform hover:-translate-y-0.5">
+            <a href={API_DOCS_URL} class="inline-flex items-center gap-1.5 bg-cream px-3.5 py-2 text-[11.5px] font-bold text-slate-900 transition-transform hover:-translate-y-0.5">
               Ouvrir Swagger UI ↗
             </a>
-            <a href={API_SCHEMA_URL} download class="inline-flex items-center gap-1.5 border border-white/15 bg-white/[0.05] px-3 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-white/30 hover:text-white">
+            <a href={API_SCHEMA_URL} download class="inline-flex items-center gap-1.5 border border-white/15 bg-white/[0.05] px-3 py-2 text-[11.5px] font-semibold text-slate-200 transition-colors hover:border-white/30 hover:text-white">
               openapi.json ↓
             </a>
           </div>
@@ -190,10 +193,10 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
 
         <div class="min-w-0">
           <div class="page-hero-visual">
-            <div class="p-4 font-mono text-[11px] leading-relaxed">
-              <div class="flex items-center justify-between border-b border-white/10 pb-2 text-[10px] uppercase tracking-[0.14em] text-slate-400">
+            <div class="p-4 font-mono text-[11.5px] leading-relaxed">
+              <div class="flex items-center justify-between border-b border-white/10 pb-2 text-[11px] uppercase tracking-[0.14em] text-slate-400">
                 <span>Base URL</span>
-                <span class="text-emerald-300">● 200 OK</span>
+                <span class="text-slate-300">Contrat OpenAPI 3.1</span>
               </div>
               <p class="mt-3 break-all text-amber-200">{API_BASE_URL}</p>
               <div class="mt-4 space-y-1.5 text-slate-300">
@@ -202,7 +205,7 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
                 <p><span class="text-amber-300">POST</span> /v1/copilot/ask</p>
                 <p><span class="text-emerald-300">GET</span> /data/&#123;indicator&#125;</p>
               </div>
-              <div class="mt-4 border-t border-white/10 pt-2 text-[10px] text-slate-400">
+              <div class="mt-4 border-t border-white/10 pt-2 text-[11px] text-slate-400">
                 Content-Type: application/json<br />
                 Auth: publique · clé sur demande
               </div>
@@ -222,12 +225,13 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
     <section class="mt-5 grid gap-4 lg:grid-cols-3" aria-labelledby="quickstart-title">
       <div class="card p-5">
         <p class="rule-label">01 · Authentification</p>
-        <h2 id="quickstart-title" class="mt-2 text-[15px] font-bold text-ink">Lecture publique, clé sur demande</h2>
+        <h2 id="quickstart-title" class="mt-2 text-[15px] font-bold text-ink">Lecture publique, clé pour les quotas</h2>
         <p class="mt-1.5 text-[12px] leading-relaxed text-muted">
-          Les routes de lecture sont ouvertes. Les quotas élevés, exports massifs et usages institutionnels utilisent un
-          jeton <code class="code-inline">Bearer</code> délivré par l'équipe.
+          Les routes de lecture sont ouvertes et plafonnées. Une clé
+          <code class="code-inline">X-API-Key</code> (ou <code class="code-inline">Bearer</code>) identifie votre client
+          et isole ses compteurs. Les clés sont provisionnées côté serveur et délivrées par l'équipe.
         </p>
-        <pre class="code-block mt-3"><code>Authorization: Bearer &lt;votre_clé&gt;</code></pre>
+        <pre class="code-block mt-3"><code>X-API-Key: &lt;votre_clé&gt;</code></pre>
       </div>
       <div class="card p-5">
         <p class="rule-label">02 · Versionnage</p>
@@ -242,8 +246,9 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
         <p class="rule-label">03 · Limites</p>
         <h2 class="mt-2 text-[15px] font-bold text-ink">Quotas explicites</h2>
         <p class="mt-1.5 text-[12px] leading-relaxed text-muted">
-          Export : 20 req/min · bundle : 10 req/min · agent : 10 req/min. Un <code class="code-inline">429</code>
-          renvoie un message lisible, jamais une page HTML.
+          Lecture : 120 req/min. Agent : 6/min et 40/h. Copilote : 20/min. Export unitaire : 20/min · groupé : 6/min.
+          Un <code class="code-inline">429</code> renvoie un message lisible et un <code class="code-inline">Retry-After</code>,
+          jamais une page HTML.
         </p>
         <pre class="code-block mt-3"><code>Retry-After: 60</code></pre>
       </div>
@@ -266,24 +271,24 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
             <div class="flex items-start justify-between gap-3">
               <div class="flex min-w-0 items-center gap-2">
                 <span class:list={["method-chip", endpoint.method === "GET" ? "method-get" : "method-post"]}>{endpoint.method}</span>
-                <code class="truncate font-mono text-[11.5px] font-semibold text-ink">{endpoint.path}</code>
+                <code class="truncate font-mono text-[12px] font-semibold text-ink">{endpoint.path}</code>
               </div>
-              <span class="shrink-0 border border-border bg-canvas px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-slate-500">{endpoint.tier}</span>
+              <span class="shrink-0 border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-500">{endpoint.tier}</span>
             </div>
             <h3 class="mt-3 text-[13px] font-bold text-ink">{endpoint.title}</h3>
-            <p class="mt-1 text-[11.5px] leading-relaxed text-muted">{endpoint.description}</p>
+            <p class="mt-1 text-[12px] leading-relaxed text-muted">{endpoint.description}</p>
 
             {endpoint.params.length > 0 && (
               <div class="mt-3">
-                <p class="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Paramètres</p>
+                <p class="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Paramètres</p>
                 <dl class="mt-1.5 divide-y divide-border-subtle border-y border-border-subtle">
                   {endpoint.params.map((param) => (
                     <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5">
-                      <dt class="font-mono text-[10.5px] font-semibold text-ink">
+                      <dt class="font-mono text-[11px] font-semibold text-ink">
                         {param.name}
-                        <span class="ml-1 font-mono text-[9px] font-normal text-slate-400">{param.in}{param.required ? " · requis" : ""}</span>
+                        <span class="ml-1 font-mono text-[11px] font-normal text-slate-400">{param.in}{param.required ? " · requis" : ""}</span>
                       </dt>
-                      <dd class="w-full text-[10.5px] leading-snug text-muted">{param.description}</dd>
+                      <dd class="w-full text-[11px] leading-snug text-muted">{param.description}</dd>
                     </div>
                   ))}
                 </dl>
@@ -292,7 +297,7 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
 
             <div class="mt-3 flex-1">
               <div class="flex items-center justify-between">
-                <p class="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-slate-500">Réponse</p>
+                <p class="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Réponse</p>
                 <button type="button" class="copy-btn" data-copy={endpoint.response} aria-label={`Copier l'exemple ${endpoint.path}`}>Copier</button>
               </div>
               <pre class="code-block mt-1.5 max-h-52 overflow-auto"><code>{endpoint.response}</code></pre>
@@ -309,14 +314,14 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
           <div>
             <p class="section-eyebrow">Console</p>
             <h2 id="try-title" class="mt-1 text-[15px] font-bold text-ink">Tester une route publique</h2>
-            <p class="mt-1 text-[11.5px] text-muted">Exécute une requête réelle vers <code class="code-inline">/v1/meta</code> et affiche le statut, la latence et le JSON.</p>
+            <p class="mt-1 text-[12px] text-muted">Exécute une requête réelle vers <code class="code-inline">/v1/meta</code> et affiche le statut, la latence et le JSON.</p>
           </div>
-          <button id="api-try" type="button" class="inline-flex items-center gap-2 bg-brand px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-brand-light">
+          <button id="api-try" type="button" class="inline-flex items-center gap-2 bg-brand px-3.5 py-2 text-[11.5px] font-bold text-white transition-colors hover:bg-brand-light">
             Exécuter
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>
         </div>
-        <div class="mt-3 flex flex-wrap items-center gap-2 font-mono text-[10px]">
+        <div class="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11px]">
           <span class="method-chip method-get">GET</span>
           <code class="text-ink">{API_BASE_URL}/v1/meta</code>
           <span id="api-try-status" class="ml-auto text-slate-500" role="status" aria-live="polite">En attente</span>
@@ -330,10 +335,10 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
         <dl class="mt-3 divide-y divide-border-subtle border-y border-border-subtle">
           {STATUS_CODES.map((item) => (
             <div class="flex items-start gap-3 py-2.5">
-              <dt class="w-10 shrink-0 font-mono text-[11px] font-bold text-ink">{item.code}</dt>
+              <dt class="w-10 shrink-0 font-mono text-[11.5px] font-bold text-ink">{item.code}</dt>
               <dd class="min-w-0">
-                <span class="block text-[11.5px] font-semibold text-ink">{item.label}</span>
-                <span class="block text-[10.5px] leading-snug text-muted">{item.detail}</span>
+                <span class="block text-[12px] font-semibold text-ink">{item.label}</span>
+                <span class="block text-[11px] leading-snug text-muted">{item.detail}</span>
               </dd>
             </div>
           ))}
@@ -353,14 +358,14 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
       <div class="mt-4 grid gap-4 lg:grid-cols-2">
         <div class="card p-5">
           <div class="flex items-center justify-between">
-            <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">cURL</p>
+            <p class="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">cURL</p>
             <button type="button" class="copy-btn" data-copy={curlExample} aria-label="Copier l'exemple cURL">Copier</button>
           </div>
           <pre class="code-block mt-2 overflow-x-auto"><code>{curlExample}</code></pre>
         </div>
         <div class="card p-5">
           <div class="flex items-center justify-between">
-            <p class="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Python · httpx</p>
+            <p class="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Python · httpx</p>
             <button type="button" class="copy-btn" data-copy={pythonExample} aria-label="Copier l'exemple Python">Copier</button>
           </div>
           <pre class="code-block mt-2 overflow-x-auto"><code>{pythonExample}</code></pre>
@@ -373,21 +378,21 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
       <div class="grid gap-5 md:grid-cols-3">
         <div>
           <h2 class="footer-heading">Conformité</h2>
-          <p class="mt-2 text-[11.5px] leading-relaxed text-muted">
+          <p class="mt-2 text-[12px] leading-relaxed text-muted">
             Spécification OpenAPI 3.1 générée par FastAPI, validation Pydantic, réponses JSON homogènes et erreurs
             structurées. Swagger UI et la référence statique servent le même document.
           </p>
         </div>
         <div>
           <h2 class="footer-heading">Sécurité</h2>
-          <p class="mt-2 text-[11.5px] leading-relaxed text-muted">
+          <p class="mt-2 text-[12px] leading-relaxed text-muted">
             CORS restreint aux origines déclarées, en-têtes <code class="code-inline">nosniff</code> et
             <code class="code-inline">Referrer-Policy</code>, quotas par route et validation stricte des formats d'export.
           </p>
         </div>
         <div>
           <h2 class="footer-heading">Support</h2>
-          <p class="mt-2 text-[11.5px] leading-relaxed text-muted">
+          <p class="mt-2 text-[12px] leading-relaxed text-muted">
             Une question d'intégration, un quota ou un connecteur : écrivez à
             <a href="mailto:contact@opendataviz.africa" class="font-semibold text-brand hover:underline">contact@opendataviz.africa</a>.
           </p>
@@ -407,13 +412,13 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
     color: var(--color-ink-2);
   }
   .code-block {
-    border: 1px solid #14213a;
-    background: #0a1224;
+    border: 1px solid #1e40af;
+    background: #1e3a8a;
     padding: 0.85rem 1rem;
     font-family: var(--font-mono);
     font-size: 10.5px;
     line-height: 1.7;
-    color: #dbe3ee;
+    color: #ffffff;
     overflow-x: auto;
     white-space: pre;
   }
@@ -424,7 +429,7 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
     padding: 0.12rem 0.4rem;
     border: 1px solid;
     font-family: var(--font-mono);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.06em;
   }
@@ -443,7 +448,7 @@ with httpx.Client(base_url="${API_BASE_URL}", timeout=30) as client:
     background: #fff;
     padding: 0.15rem 0.45rem;
     font-family: var(--font-mono);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 600;
     color: var(--color-muted);
     transition: border-color 160ms ease, color 160ms ease;

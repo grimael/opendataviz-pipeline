@@ -9,7 +9,7 @@ router = APIRouter(tags=["countries"])
 
 @router.get("/countries", response_model=list[CountryOut])
 def list_countries(
-    region: str | None = Query(None, description="Filter to one region, e.g. 'West Africa'"),
+    region: str | None = Query(None, max_length=64, description="Filter to one region, e.g. 'West Africa'"),
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):
     """List all 54 African countries with region and income-level metadata."""

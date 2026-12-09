@@ -19,7 +19,7 @@ async function loadMeta() {
       return;
     }
     const meta = await response.json();
-    setStatus(true, "Opérationnelle");
+    setStatus(true, "Joignable");
     if (version) version.textContent = `v${meta.version} · ${meta.status}`;
   } catch {
     setStatus(false, "Indisponible");

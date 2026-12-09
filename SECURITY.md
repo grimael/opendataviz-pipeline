@@ -1,51 +1,135 @@
 # Security
 
-This document records the security review of OpenDataViz's backend and frontend, what it found, what was changed as a result, and how to configure the hardening for a real deployment. It's meant to be read by whoever runs this API next — including future-you.
+This document is the operational security guide for OpenDataViz: the threat
+model, the controls that are actually implemented, how to configure them, and
+what is deliberately left to the hosting platform. The full audit — findings,
+evidence, severity and verification — lives in
+[`audit/SECURITY-AUDIT-2026-12.md`](audit/SECURITY-AUDIT-2026-12.md).
 
-## Scope
+## Threat model in one paragraph
 
-Reviewed: every route under `api/`, the DuckDB access layer, the LLM/agent integration, the export pipeline, the pipeline's outbound World Bank API calls, the dependency manifest, and every dynamic-HTML call site in the dashboard's TypeScript (`innerHTML` usage across `home-app.ts`, `pole-app.ts`, `data-page.ts`, `statistics-app.ts`, `assistant-app.ts`, `countrySearch.ts`).
+The API serves **public, read-only data**. There is nothing confidential to
+exfiltrate. The assets to protect are therefore (1) the **paid LLM quota**
+behind `/agent/chat`, (2) the **CPU/memory of the DuckDB/pandas process** behind
+the read and export routes, and (3) the **integrity of the dashboard's HTML**
+against script injection. Anyone can read the data; nobody should be able to
+turn a public API into a cost or availability incident.
 
-Not in scope: the hosting platform's own security (Vercel, wherever the API ends up deployed), the World Bank's API itself, and the LLM providers' (Groq/Gemini) own infrastructure.
+## Endpoint matrix (defaults)
 
-## What was already solid
-
-- **SQL injection**: every query in `api/routes/*.py` and `api/agent_tools.py` is parameterized. The only string-building that happens is constructing `?`-placeholder skeletons (`",".join("?" for _ in items)`) for `IN (...)` clauses — never a request value spliced into SQL text.
-- **Read-only DB access**: `api/db.py` opens a fresh, read-only DuckDB connection per request and closes it immediately, so the API process can never corrupt the warehouse or collide with the nightly ETL write.
-- **Secrets hygiene**: `.env` (the only place real LLM keys live) is gitignored; `.env.example` ships empty. Verified via `git check-ignore -v .env` and `git status --porcelain` that neither has ever been tracked.
-- **XSS**: the one place LLM/user-influenced content reaches the DOM (`dashboard/src/lib/assistant-app.ts`) escapes all HTML first (`escapeHtml()`) before re-introducing a restricted, hand-parsed Markdown subset (`**bold**`, `- ` bullets). Every other `innerHTML` assignment across the dashboard interpolates only static, build-time JSON (indicator names, country names, region labels) — never a raw user-typed string. No `eval`, `Function()`, `document.write`, or `dangerouslySetInnerHTML` anywhere in the codebase.
-- **Outbound requests** (`pipeline/extract.py`): every World Bank API call has an explicit 60s timeout and bounded exponential-backoff retries (max 3 attempts) — no unbounded hang, no retry storm.
-- **Export format/scope validation**: `format` and `scope` on `GET /export/{indicator}` are constrained by FastAPI `Query(pattern=...)` regexes before anything touches pandas — an invalid value is rejected with 422 before any file is built.
-- **CSV/formula-injection risk on export**: reviewed and judged negligible. The only string field in an export (`country_name`) comes from a fixed, 54-row dimension table populated entirely by the ETL pipeline — never from request input — so a leading `=`/`+`/`-`/`@` can't be injected by a caller. No sanitization was added; there was nothing to sanitize.
-
-## What was found and fixed
-
-| # | Finding | Severity | Fix |
+| Endpoint | Public quota (per IP) | Origin guard | Notes |
 |---|---|---|---|
-| 1 | CORS allowed every origin (`allow_origins=["*"]`) on an API with two costly endpoints — `/agent/chat` (paid LLM call) and `/export/*` (per-request file generation) | High | Restricted to an explicit allow-list, configurable via `ALLOWED_ORIGINS` (comma-separated) in `.env`; defaults to the local dashboard dev origin only. See `api/main.py`. |
-| 2 | No rate limiting anywhere — a single client could hammer `/agent/chat` (burns LLM quota/cost) or `/export/*` (repeated file generation) with no limit | High | Added `slowapi`, limited to 10 requests/minute on `POST /agent/chat` and 20/minute on `GET /export/{indicator}`, per client IP. Exceeding it returns a clean `429` instead of the default handler's stack-trace-shaped body. |
-| 3 | No size limit on `/agent/chat` request bodies — an arbitrarily long `message` or `history` gets forwarded straight into the LLM prompt, at the caller's leisure and the project owner's expense | Medium | `ChatRequest.message` capped at 2000 chars, `history` capped at 12 messages of 2000 chars each, enforced by Pydantic `Field(max_length=...)` — rejected with `422` before any LLM call is made. |
-| 4 | Raw Python exception text returned to the client: `api/db.py`'s 503 handler interpolated the DuckDB exception directly into `detail`; `api/agent_tools.py`'s `execute_tool()` did the same into a dict the LLM (and transitively the chat reply) could surface | Low–Medium | Both now log the full exception server-side (`logger.exception(...)`) and return a short, generic, non-leaking message to the caller. |
-| 5 | No request timeout on the LLM client — a hung provider connection could tie up a request/worker indefinitely | Low | `OpenAI(...)` client in `api/llm.py` now sets `timeout=30.0, max_retries=1`. |
-| 6 | Missing baseline security response headers | Low | Added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` via a small middleware in `api/main.py`. |
-| 7 | Unpinned dependency floors (`>=` everywhere in `requirements.txt`/`pyproject.toml`) — a future transitive release could silently change behavior or introduce a vulnerability with no review | Low | Documented here rather than blind-pinned (pinning without testing each exact version against this codebase would trade one risk for another). **Recommendation**: before a production deploy, generate and commit a lockfile (`pip freeze > requirements.lock.txt` from a known-good environment, or migrate to `uv`/`pip-tools`) and add `pip-audit` or GitHub's Dependabot to CI. |
+| `GET /data/{indicator}` | 120/min | — | Parameterised DuckDB query, read-only |
+| `GET /indicators`, `/countries`, `/projections/{indicator}` | 120/min | — | Read-only |
+| `GET /v1/meta`, `/v1/countries/{iso3}/intelligence` | 120/min | — | ISO3 validated |
+| `GET /health` | 120/min | — | LLM provider/model only for keyed callers |
+| `POST /v1/copilot/ask` | 20/min | — | Deterministic graph, no LLM spend |
+| `POST /agent/chat` | 6/min · 40/h | ✅ browser origin or API key | `max_tokens=700`, body ≤ 64 KiB |
+| `GET /export/{indicator}` | 20/min | — | CSV/XLSX/DTA/SAV/Parquet |
+| `GET /export/bundle` | 6/min · 40/h | — | ≤ 60 indicators, ≤ 64 KiB body |
 
-No authentication/authorization layer exists on any route, by design — every route is read-only public data (or, for `/agent/chat`, a read-only query interface over that same data). If this API is ever extended with write operations or non-public data, it needs real auth before that ships; nothing here should be read as "the API doesn't need auth" as a general rule, only as "it doesn't currently expose anything that requires it."
+Quotas are enforced by `slowapi`. Every response carries `Retry-After` and a
+JSON `429` on exhaustion, never an HTML error page. The global default runs in
+`GlobalRateLimitMiddleware` (not slowapi's bundled middleware) because FastAPI
+0.141 wraps included routers in a structure slowapi cannot inspect — the global
+quota was silently skipped before. Expensive routes add their own decorator on
+top of the global bucket.
 
-## Configuring the hardening
+## API keys
 
-**CORS** — set `ALLOWED_ORIGINS` in `.env` to your real deployed dashboard origin(s) before going to production:
+Keys are **provisioned server-side**, never generated by the browser:
 
 ```bash
-ALLOWED_ORIGINS=https://your-dashboard.vercel.app
+python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Never set it back to `*` in production — `/agent/chat` and `/export/*` both do real, costly work per request.
+Put them in `API_KEYS` (comma-separated, at least 16 characters each). Clients
+send either header:
 
-**Rate limits** — defined inline as decorators (`@limiter.limit("10/minute")` on `/agent/chat`, `@limiter.limit("20/minute")` on `/export/{indicator}`, in `api/routes/agent.py` / `api/routes/export.py`). Adjust there if real traffic patterns need different numbers. The limiter (`api/limiter.py`) keys on client IP and stores counters in-process — fine for a single-instance deployment; if this ever runs behind a load balancer with multiple workers, point `slowapi`/`limits` at a shared Redis backend instead, or the per-instance counters will under-count.
+```http
+X-API-Key: <key>
+Authorization: Bearer <key>
+```
 
-**Message/history caps** — `MAX_MESSAGE_LENGTH` and `MAX_HISTORY_MESSAGES` at the top of `api/routes/agent.py`.
+A valid key gets its own quota bucket. An **invalid** key falls back to the IP
+bucket — rotating junk keys cannot reset a counter. `REQUIRE_API_KEY=1` makes a
+valid key mandatory on every API route (docs and `/` stay public); leave it at
+`0` for the public site.
 
-## Reporting an issue
+> **Do not ship a production key in the dashboard bundle.** A static site
+> cannot keep a secret. If you enable mandatory keys, either issue a dedicated
+> low-quota public key that you are willing to rotate, or put a small server-side
+> proxy (BFF) in front of the API. The browser-side assistant and the API & Data
+> page work anonymously by design.
 
-This is a personal/small-team project without a formal bug-bounty program. If you find a security issue, open a GitHub issue with enough detail to reproduce it, or reach out directly if it's sensitive enough that it shouldn't be public before a fix ships.
+The API & Data page (`/marketplace/`) lets a developer paste a key into
+`sessionStorage` to generate correct cURL commands. It never generates, logs or
+transmits a key anywhere except the API origin.
+
+## Rate limiting behind a proxy
+
+`X-Forwarded-For` is a chain. With one trusted proxy (Render), the **right-most**
+entry is the address that proxy observed; left-most entries are client-supplied.
+`api/security.py` therefore reads the right-most entry and validates it with
+`ipaddress`. Set `TRUST_PROXY_HEADERS=0` if the container is directly reachable,
+otherwise a client can spoof its IP. Use `RATE_LIMIT_STORAGE_URI=redis://...`
+as soon as you run more than one worker or instance; the default `memory://`
+counters are per-process.
+
+## Transport and headers
+
+**API** (`api/main.py`): `nosniff`, `X-Frame-Options: DENY`,
+`Referrer-Policy`, `Permissions-Policy`, `COOP`, `CORP`, `HSTS`, CSP (strict for
+JSON, Swagger-compatible for `/docs`), `X-Request-ID`, `no-store` on agent and
+copilot responses. CORS is an explicit allow-list; `*` is refused unless
+`ALLOW_WILDCARD_CORS=1`, and credentials are disabled (the API uses headers, not
+cookies).
+
+**Dashboard** (`dashboard/public/_headers`): CSP with `frame-ancestors 'none'`,
+`object-src 'none'`, `connect-src` limited to the API origin,
+`script-src 'self' 'unsafe-inline'` (Astro emits inline scripts; removing it
+requires build-time hashes/nonces), HSTS, `X-Frame-Options: DENY`, CORP.
+
+## Container and CI
+
+`api/Dockerfile` runs as the unprivileged `app` user, uses
+`--proxy-headers --forwarded-allow-ips=*`, removes the server header, caps
+concurrency and exposes a `HEALTHCHECK`. CI has a `security` job running
+`pip-audit` and `npm audit --omit=dev`, and Dependabot watches pip, npm and
+GitHub Actions.
+
+## What was found and fixed (summary)
+
+| # | Finding | Before | After |
+|---|---|---|---|
+| 1 | Vulnerable front-end toolchain (Astro 5 XSS/SSRF/RCE, devalue, esbuild) | 13 advisories, 1 critical | Astro 7.4.14, `npm audit` = 0 |
+| 2 | Rate-limit identity behind proxy | Global bucket / spoofable XFF | Right-most XFF validated, keyed buckets |
+| 3 | No global quota on read routes | Unbounded DuckDB scans | 120/min global middleware + per-route quotas |
+| 4 | LLM cost DoS | 10/min, no token cap, open to scripts | 6/min · 40/h, `max_tokens=700`, origin guard, body cap |
+| 5 | No way to identify/revoke a client | None | `API_KEYS`, `REQUIRE_API_KEY`, constant-time compare |
+| 6 | Missing CSP/HSTS on the site | Partial headers | Full CSP, HSTS, `frame-ancestors 'none'` |
+| 7 | Root container, no proxy headers | Root uvicorn | Non-root, proxy headers, healthcheck |
+| 8 | `/health` leaked LLM stack | Provider/model public | Disclosed only with a valid key |
+| 9 | CSV formula injection (defence in depth) | Raw cells | `=`/`+`/`-`/`@` neutralised |
+| 10 | No dependency audit in CI | None | `pip-audit`, `npm audit`, Dependabot |
+
+## What remains (and why)
+
+- **A public anonymous API is inherently abusable.** Per-IP quotas raise the
+  cost; they do not stop a botnet. For a serious public launch, put Cloudflare
+  or a WAF in front, set a provider-side LLM spend cap, and rate-limit by ASN.
+- **In-memory counters** multiply quotas across workers; use Redis.
+- **Origin guard is not authentication.** `Origin` is forgeable outside a
+  browser; the key is the real boundary for scripts.
+- **No per-key scopes or audit log yet.** Add scopes (`read`, `export`, `agent`)
+  and structured request logs before onboarding partners.
+- **`public/__qa.html`** is still served (noindex, no-store). Move it out of
+  `public/` before a public production launch.
+- **Python dependencies use `>=` floors.** Dependabot and `pip-audit` alert, but
+  a lockfile (`uv lock` / `pip-tools`) is the reproducibility guarantee.
+
+## Reporting
+
+This is a personal/small-team project without a bug bounty. Report a suspected
+vulnerability privately to the maintainer rather than opening a public issue
+with reproduction details.

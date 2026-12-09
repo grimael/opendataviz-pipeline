@@ -292,7 +292,7 @@ const SHORT_LABELS: Record<string, string> = {
 };
 
 const DEFAULT_SCOPE: PanelScope = {
-  year: 2024,
+  year: 2025,
   region: "all",
   income: "all",
   includeImputed: true,
@@ -370,16 +370,22 @@ function poleOf(short: string): Pole {
   return poleByIndicator.get(short) ?? "Economy";
 }
 
+function indicatorLabel(short: string): string {
+  const meta = indicator(short);
+  return meta.label_fr || meta.name;
+}
+
 function shortLabel(short: string): string {
   const override = SHORT_LABELS[short];
   if (override) return override;
-  const name = indicator(short).name.replace(/\([^)]*\)/g, "").split(",")[0].trim();
+  const name = indicatorLabel(short).replace(/\([^)]*\)/g, "").split(",")[0].trim();
   return name.length > 24 ? `${name.slice(0, 23)}…` : name;
 }
 
 function axisTitle(short: string): string {
   const meta = indicator(short);
-  return meta.unit ? `${meta.name} (${meta.unit})` : meta.name;
+  const name = indicatorLabel(short);
+  return meta.unit ? `${name} (${meta.unit})` : name;
 }
 
 function groupDimensionName(group: GroupKind): string {
@@ -589,7 +595,7 @@ function defaultPanels(): PanelModel[] {
       y: [DEFAULT_Y],
       size: "population",
       group: "region",
-      year: 2024,
+      year: 2025,
       region: "all",
       income: "all",
       includeImputed: true,
@@ -1065,7 +1071,7 @@ function buildScatter(panel: PanelModel): BuildResult {
 
   const xMeta = indicator(panel.x);
   const yMeta = indicator(yShort);
-  const sizeName = isBubble && panel.size !== "none" ? indicator(panel.size).name : null;
+  const sizeName = isBubble && panel.size !== "none" ? indicatorLabel(panel.size) : null;
 
   return {
     config: {
@@ -1814,7 +1820,7 @@ function insightHtml(panel: PanelModel): string {
             ? "axes"
             : "pays";
   const parts = [
-    `<span class="inline-flex items-baseline gap-1"><b class="num text-[11px] font-bold text-ink">${insight.n}</b>${unit}</span>`,
+    `<span class="inline-flex items-baseline gap-1"><b class="num text-[11.5px] font-bold text-ink">${insight.n}</b>${unit}</span>`,
   ];
   if (insight.r != null) {
     const tone = insight.r >= 0 ? "text-cyan" : "text-error";
@@ -1827,7 +1833,7 @@ function insightHtml(panel: PanelModel): string {
 }
 
 function scopeChipHtml(label: string, title: string): string {
-  return `<button type="button" data-action="config" title="${esc(title)}" class="max-w-[148px] truncate rounded border border-cyan/25 bg-cyan/[0.06] px-1.5 py-[1px] font-mono text-[8px] font-semibold text-cyan/90 transition-colors hover:border-cyan/50 hover:text-cyan">${esc(label)}</button>`;
+  return `<button type="button" data-action="config" title="${esc(title)}" class="max-w-[148px] truncate rounded border border-cyan/25 bg-cyan/[0.06] px-1.5 py-[1px] font-mono text-[11px] font-semibold text-cyan/90 transition-colors hover:border-cyan/50 hover:text-cyan">${esc(label)}</button>`;
 }
 
 function chipsHtml(panel: PanelModel): string {
@@ -1836,10 +1842,10 @@ function chipsHtml(panel: PanelModel): string {
   const chips = shown
     .map(
       (short) =>
-        `<button type="button" data-action="config" title="${esc(indicator(short).name)} — configurer les variables" class="max-w-[124px] truncate rounded border border-border/80 bg-surface-2/50 px-1.5 py-[1px] font-mono text-[8px] font-semibold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${esc(shortLabel(short))}</button>`
+        `<button type="button" data-action="config" title="${esc(indicator(short).name)} — configurer les variables" class="max-w-[124px] truncate rounded border border-border/80 bg-surface-2/50 px-1.5 py-[1px] font-mono text-[11px] font-semibold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${esc(shortLabel(short))}</button>`
     )
     .join("");
-  const more = ys.length > shown.length ? `<span class="font-mono text-[8px] text-muted/70">+${ys.length - shown.length}</span>` : "";
+  const more = ys.length > shown.length ? `<span class="font-mono text-[11px] text-muted/70">+${ys.length - shown.length}</span>` : "";
   const region = panel.region === "all" ? "Toutes régions" : REGION_LABELS[panel.region] ?? panel.region;
   const income = panel.income === "all" ? "Tous revenus" : INCOME_LABELS[panel.income] ?? panel.income;
   const scopeChips = [
@@ -1873,7 +1879,7 @@ function panelCardHtml(panel: PanelModel, index: number, total: number): string 
               <span class="truncate font-display text-[12.5px] font-bold tracking-tight text-ink">${esc(title)}</span>
               <span class="shrink-0 rounded border border-border bg-surface-2/60 px-1 py-[1px] font-mono text-[7.5px] font-bold uppercase tracking-wide text-muted">${CHART_LABELS[panel.chart]}</span>
             </span>
-            <span class="mt-0.5 block truncate text-[9.5px] font-medium text-muted">${esc(subtitle)}</span>
+            <span class="mt-0.5 block truncate text-[11px] font-medium text-muted">${esc(subtitle)}</span>
           </span>
         </button>
         <div class="mt-1 min-w-0 pl-3.5">${chipsHtml(panel)}</div>
@@ -1883,24 +1889,24 @@ function panelCardHtml(panel: PanelModel, index: number, total: number): string 
         ${iconButton("duplicate", "Dupliquer", ICONS.duplicate)}
         ${iconButton("up", "Monter", ICONS.up, { disabled: index === 0 })}
         ${iconButton("down", "Descendre", ICONS.down, { disabled: index === total - 1 })}
-        <button type="button" data-action="width" title="${panel.width === 1 ? `Élargir sur 2 colonnes (${panel.width}c)` : `Réduire à 1 colonne (${panel.width}c)`}" aria-label="${panel.width === 1 ? `Élargir sur 2 colonnes (${panel.width}c)` : `Réduire à 1 colonne (${panel.width}c)`}" class="flex h-6 shrink-0 items-center justify-center gap-0.5 rounded-md px-1 text-muted transition-colors hover:bg-surface-2 hover:text-cyan">${ICONS.width}<span class="font-mono text-[8px] font-bold">${panel.width}c</span></button>
+        <button type="button" data-action="width" title="${panel.width === 1 ? `Élargir sur 2 colonnes (${panel.width}c)` : `Réduire à 1 colonne (${panel.width}c)`}" aria-label="${panel.width === 1 ? `Élargir sur 2 colonnes (${panel.width}c)` : `Réduire à 1 colonne (${panel.width}c)`}" class="flex h-6 shrink-0 items-center justify-center gap-0.5 rounded-md px-1 text-muted transition-colors hover:bg-surface-2 hover:text-cyan">${ICONS.width}<span class="font-mono text-[11px] font-bold">${panel.width}c</span></button>
         ${iconButton("remove", "Supprimer le panneau", ICONS.trash)}
       </div>
     </header>
     <div class="relative min-w-0 ${heightClass} px-1.5 pb-1 pt-2">
       <canvas role="img" aria-label="${esc(title)} — ${esc(subtitle)}"></canvas>
       <div data-panel-custom class="absolute inset-1.5 hidden overflow-hidden rounded-lg"></div>
-      <div data-panel-message class="absolute inset-2 hidden flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/70 bg-surface/85 px-4 text-center text-[10.5px] leading-snug text-muted"></div>
+      <div data-panel-message class="absolute inset-2 hidden flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/70 bg-surface/85 px-4 text-center text-[11px] leading-snug text-muted"></div>
     </div>
     <footer class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/70 px-3 py-1.5">
-      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[9.5px] font-medium text-muted">${insightHtml(panel)}</div>
+      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-muted">${insightHtml(panel)}</div>
       <div class="flex shrink-0 items-center gap-1">
         ${
           custom
-            ? `<button type="button" data-action="svg" title="Exporter ce graphique SVG" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[9px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.svg}SVG</button>`
+            ? `<button type="button" data-action="svg" title="Exporter ce graphique SVG" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[11px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.svg}SVG</button>`
             : ""
         }
-        <button type="button" data-action="csv" title="Exporter les données de ce panneau en CSV" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[9px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.csv}CSV</button>
+        <button type="button" data-action="csv" title="Exporter les données de ce panneau en CSV" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[11px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.csv}CSV</button>
       </div>
     </footer>
   </article>`;
@@ -2029,7 +2035,7 @@ function setActivePanel(id: string | null): void {
 
 // ── Actions structurelles ───────────────────────────────────────────────────
 
-function addPanel(seed: Partial<PanelModel> = {}, options: { silent?: boolean } = {}): void {
+function addPanel(seed: Partial<PanelModel> = {}, options: { silent?: boolean; openConfig?: boolean } = {}): void {
   const panel = makePanel(seed);
   panels.push(panel);
   activePanelId = panel.id;
@@ -2037,7 +2043,11 @@ function addPanel(seed: Partial<PanelModel> = {}, options: { silent?: boolean } 
   requestAnimationFrame(() => {
     document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   });
-  if (!options.silent) showToast("Panneau ajouté.");
+  if (options.openConfig) {
+    openDrawer(panel);
+  } else if (!options.silent) {
+    showToast("Panneau ajouté.");
+  }
 }
 
 function duplicatePanel(id: string): void {
@@ -2104,20 +2114,20 @@ function variableRow(short: string, mode: "drawer" | "picker"): string {
     return `<label data-var-row data-search="${esc(search)}" class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-2/70">
       <input type="checkbox" data-y-key="${short}" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[10.5px] font-semibold text-ink">${esc(meta.name)}</span>
-        <span class="block font-mono text-[8px] text-muted/80">${short}</span>
+        <span class="block truncate text-[11px] font-semibold text-ink">${esc(meta.name)}</span>
+        <span class="block font-mono text-[11px] text-muted/80">${short}</span>
       </span>
     </label>`;
   }
   return `<div data-var-row data-search="${esc(search)}" class="flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-surface-2/70">
-    <label class="flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border/70 bg-surface-2/50 px-1 py-0.5 font-mono text-[8px] font-bold text-muted transition-colors hover:text-cyan" title="Définir comme variable X">
+    <label class="flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border/70 bg-surface-2/50 px-1 py-0.5 font-mono text-[11px] font-bold text-muted transition-colors hover:text-cyan" title="Définir comme variable X">
       <input type="radio" name="picker-x" data-picker-x value="${short}" class="h-3 w-3 accent-cyan" />X
     </label>
     <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
       <input type="checkbox" data-picker-y value="${short}" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
       <span class="min-w-0">
-        <span class="block truncate text-[10.5px] font-semibold text-ink">${esc(meta.name)}</span>
-        <span class="block font-mono text-[8px] text-muted/80">${short}</span>
+        <span class="block truncate text-[11px] font-semibold text-ink">${esc(meta.name)}</span>
+        <span class="block font-mono text-[11px] text-muted/80">${short}</span>
       </span>
     </label>
   </div>`;
@@ -2134,7 +2144,7 @@ function renderVariableLists(): void {
         .map((meta) => variableRow(meta.short_name, mode))
         .join("");
       return `<div data-var-group>
-          <p class="sticky top-0 z-[1] bg-surface/95 px-2 py-1 text-[8px] font-bold uppercase tracking-[0.14em] text-muted/80 backdrop-blur-sm">${poleLabel(pole)}</p>
+          <p class="sticky top-0 z-[1] bg-surface/95 px-2 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-muted/80 backdrop-blur-sm">${poleLabel(pole)}</p>
           <div class="pb-1">${rows}</div>
         </div>`;
     }).join("");
@@ -2312,7 +2322,7 @@ function applyDrawer(): void {
   panel.y = ys.slice(0, MAX_Y);
   panel.size = cfgSize().value;
   panel.group = cfgGroup().value as GroupKind;
-  panel.year = Number(cfgYear().value) || 2024;
+  panel.year = Number(cfgYear().value) || 2025;
   panel.region = cfgRegion().value;
   panel.income = cfgIncome().value;
   panel.includeImputed = cfgImputed().checked;
@@ -2793,12 +2803,12 @@ function updateDefaultsLabel(): void {
 }
 
 function resetStudio(): void {
-  panels = defaultPanels();
-  activePanelId = panels[0]?.id ?? null;
+  panels = [];
+  activePanelId = null;
   Object.assign(defaultScope, DEFAULT_SCOPE);
   syncDefaultControls();
   renderGrid();
-  showToast("Studio réinitialisé (périmètres par défaut).");
+  showToast("Studio réinitialisé.");
 }
 
 // ── Toast ───────────────────────────────────────────────────────────────────
@@ -2861,7 +2871,7 @@ function bindGrid(): void {
 
 function bindToolbar(): void {
   byId<HTMLSelectElement>("flt-year").addEventListener("change", (event) => {
-    defaultScope.year = Number((event.target as HTMLSelectElement).value) || 2024;
+    defaultScope.year = Number((event.target as HTMLSelectElement).value) || 2025;
     updateDefaultsLabel();
   });
   byId<HTMLSelectElement>("flt-region").addEventListener("change", (event) => {
@@ -2877,7 +2887,7 @@ function bindToolbar(): void {
     updateDefaultsLabel();
   });
 
-  byId("btn-add-panel").addEventListener("click", () => addPanel());
+  byId("btn-add-panel").addEventListener("click", () => addPanel({}, { openConfig: true }));
   byId("btn-export-png").addEventListener("click", exportActivePanel);
   byId("btn-export-csv").addEventListener("click", () => {
     const panel = activePanel();
@@ -2908,7 +2918,7 @@ function bindToolbar(): void {
       });
       return;
     }
-    if (target.closest("[data-empty-add]")) addPanel();
+    if (target.closest("[data-empty-add]")) addPanel({}, { openConfig: true });
   });
 }
 
@@ -3003,8 +3013,8 @@ function updateVariablesButton(): void {
 // ── Bootstrap ───────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
-  panels = defaultPanels();
-  activePanelId = panels[0]?.id ?? null;
+  panels = [];
+  activePanelId = null;
 
   bindGrid();
   bindToolbar();
@@ -3029,7 +3039,7 @@ async function main(): Promise<void> {
   renderVariableLists();
   updateVariablesButton();
   renderGrid();
-  showToast("Studio prêt — 13 types disponibles, cliquez un panneau pour l'activer.");
+  showToast("Studio prêt — ajoutez un graphique pour le configurer.");
 }
 
 main().catch((error) => {
@@ -3038,7 +3048,7 @@ main().catch((error) => {
   if (status) status.textContent = "Impossible de charger /data/*.json — vérifiez les fichiers publics.";
   const grid = document.getElementById("studio-grid");
   if (grid) {
-    grid.innerHTML = `<div class="rounded-2xl border border-dashed border-error/40 bg-error/[0.04] px-5 py-10 text-center text-[11px] leading-relaxed text-muted">
+    grid.innerHTML = `<div class="rounded-2xl border border-dashed border-error/40 bg-error/[0.04] px-5 py-10 text-center text-[11.5px] leading-relaxed text-muted">
       Les données n'ont pas pu être chargées. Vérifiez que le pipeline a généré <span class="font-mono text-ink">public/data/</span> (pays, indicateurs, séries).
     </div>`;
   }

@@ -1,0 +1,143 @@
+---
+/**
+ * Static poster shown inside a WebGL container before (or instead of) the 3D
+ * scene. It keeps the hero visual meaningful on phones, on reduced motion and
+ * during the idle delay before three.js loads.
+ */
+interface Props {
+  variant?: "pipeline" | "gateway" | "vault" | "studio" | "country";
+  label?: string;
+  meta?: string;
+  code?: string;
+}
+
+const {
+  variant = "pipeline",
+  label = "Vue 3D activée sur grand écran",
+  meta = "Aperçu statique",
+  code,
+} = Astro.props;
+---
+
+<div class="scene-poster" data-scene-poster>
+  <svg class="scene-poster-art" viewBox="0 0 320 170" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id={`poster-line-${variant}`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#7d9fe8" />
+        <stop offset="1" stop-color="#e3b04b" />
+      </linearGradient>
+    </defs>
+
+    {variant === "pipeline" && (
+      <g stroke={`url(#poster-line-${variant})`} stroke-width="1.5">
+        <path d="M28 116 H292" stroke-dasharray="2 6" opacity="0.5" />
+        {[44, 102, 160, 218, 276].map((x, i) => (
+          <g>
+            <circle cx={x} cy="86" r={i === 2 ? 15 : 11} fill="rgba(29,78,216,0.18)" />
+            <circle cx={x} cy="86" r={i === 2 ? 8 : 5} fill="#0b1528" stroke="#e3b04b" />
+            <path d={`M${x} 75 V64`} opacity="0.45" />
+          </g>
+        ))}
+      </g>
+    )}
+
+    {variant === "gateway" && (
+      <g stroke={`url(#poster-line-${variant})`} stroke-width="1.5">
+        <path d="M54 58 L38 85 L54 112" stroke-linecap="square" />
+        <path d="M266 58 L282 85 L266 112" stroke-linecap="square" />
+        <rect x="96" y="61" width="128" height="48" fill="rgba(29,78,216,0.14)" />
+        <path d="M112 78 H208 M112 90 H184 M112 102 H160" opacity="0.7" />
+        <circle cx="112" cy="78" r="2" fill="#e3b04b" stroke="none" />
+        <circle cx="112" cy="90" r="2" fill="#e3b04b" stroke="none" />
+      </g>
+    )}
+
+    {variant === "vault" && (
+      <g stroke={`url(#poster-line-${variant})`} stroke-width="1.5">
+        {[0, 1, 2].map((i) => (
+          <path
+            d={`M160 ${44 + i * 22} L226 ${78 + i * 22} L160 ${112 + i * 22} L94 ${78 + i * 22} Z`}
+            fill={i === 1 ? "rgba(227,176,75,0.12)" : "rgba(29,78,216,0.12)"}
+            opacity={1 - i * 0.2}
+          />
+        ))}
+      </g>
+    )}
+
+    {variant === "studio" && (
+      <g stroke={`url(#poster-line-${variant})`} stroke-width="1.5">
+        <path d="M48 128 H284 M48 128 V36" opacity="0.6" />
+        <path d="M74 112 V92 M108 112 V74 M142 112 V84 M176 112 V58 M210 112 V70 M244 112 V48" stroke-width="7" opacity="0.7" />
+        <path d="M74 102 L108 84 L142 92 L176 66 L210 78 L244 56" stroke="#e3b04b" stroke-width="2" />
+      </g>
+    )}
+
+    {variant === "country" && (
+      <g stroke={`url(#poster-line-${variant})`} stroke-width="1.5">
+        <path
+          d="M160 38 L205 56 L220 92 L198 126 L152 136 L116 112 L106 74 L128 50 Z"
+          fill="rgba(29,78,216,0.16)"
+        />
+        <path d="M160 38 V136 M106 74 L220 92 M128 50 L198 126" opacity="0.35" />
+        <circle cx="160" cy="86" r="20" stroke="#e3b04b" opacity="0.8" />
+        <path d="M160 72 V86 L170 92" stroke="#e3b04b" />
+      </g>
+    )}
+  </svg>
+
+  <div class="scene-poster-text">
+    <span class="scene-poster-label">{label}</span>
+    <span class="scene-poster-meta">
+      {code ? `${code} · ` : ""}{meta}
+    </span>
+  </div>
+</div>
+
+<style>
+  .scene-poster {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1rem;
+    background:
+      radial-gradient(70% 80% at 50% 0%, rgb(29 78 216 / 0.22), transparent 72%),
+      linear-gradient(180deg, rgb(7 13 26 / 0.2), rgb(7 13 26 / 0.72));
+  }
+  .scene-poster::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgb(226 232 240 / 0.14) 0.6px, transparent 0.6px);
+    background-size: 14px 14px;
+    mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.75), transparent 78%);
+    pointer-events: none;
+  }
+  .scene-poster-art {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    opacity: 0.9;
+    filter: drop-shadow(0 12px 24px rgb(3 7 18 / 0.45));
+  }
+  .scene-poster-text {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    font-family: var(--font-mono);
+  }
+  .scene-poster-label {
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #f0cf8f;
+  }
+  .scene-poster-meta {
+    font-size: 0.5625rem;
+    color: rgb(203 213 225 / 0.75);
+  }
+</style>

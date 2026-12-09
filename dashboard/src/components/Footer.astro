@@ -1,7 +1,14 @@
 ---
 import { countryCount, indicatorCount, publishedSources, sourceCatalogueUrl } from "../lib/published-data";
 import { sourceLogo, sourceShortName } from "../lib/source-logos";
-import { API_DOCS_URL, API_REFERENCE_URL, API_SCHEMA_URL } from "../lib/config";
+import { API_DOCS_URL, API_SCHEMA_URL } from "../lib/config";
+import quality from "../../public/data/quality_report.json";
+
+const lastAudit = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+}).format(new Date(quality.last_run));
 
 const platformLinks = [
   { href: "/", label: "Vue d'ensemble" },
@@ -19,7 +26,6 @@ const dataLinks = [
 
 const devLinks = [
   { href: API_DOCS_URL, label: "Swagger UI" },
-  { href: API_REFERENCE_URL, label: "Référence API" },
   { href: API_SCHEMA_URL, label: "Schéma OpenAPI" },
   { href: "https://github.com/grimael/opendataviz-pipeline", label: "GitHub", external: true },
 ];
@@ -30,6 +36,7 @@ const sources = publishedSources.map((source) => ({
   short: sourceShortName(source.key, source.name),
   href: sourceCatalogueUrl(source.key),
 }));
+const sourceLoop = [...sources, ...sources];
 ---
 
 <footer class="mt-auto border-t border-border/70 bg-white/60 text-[12px] text-muted">
@@ -37,18 +44,18 @@ const sources = publishedSources.map((source) => ({
     <div class="grid gap-9 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
       <!-- Brand -->
       <div class="min-w-0 sm:col-span-2 lg:col-span-1">
-        <a href="/" class="group inline-flex items-center gap-2.5" aria-label="OpenDataViz, accueil">
-          <span class="grid h-9 w-9 place-items-center bg-gradient-to-br from-blue-700 via-blue-600 to-amber-500 text-[11px] font-black tracking-tight text-white">OV</span>
+        <a href="/" class="group inline-flex items-center gap-2.5" aria-label="OpenDataViz Africa Intelligence — accueil">
+          <span class="grid h-9 w-9 place-items-center bg-blue-700 text-[11.5px] font-black tracking-tight text-white">OV</span>
           <span class="leading-none">
             <span class="block text-[15px] font-extrabold tracking-tight text-ink">Open<span class="text-brand">Data</span>Viz</span>
-            <span class="mt-1 block font-mono text-[8px] font-semibold uppercase tracking-[0.2em] text-slate-400">Africa Intelligence</span>
+            <span class="mt-1 block font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">Africa Intelligence</span>
           </span>
         </a>
         <p class="mt-4 max-w-sm leading-relaxed">
           Observatoire économique africain. {countryCount} pays, {indicatorCount} indicateurs et {publishedSources.length} sources officielles —
           provenance, couverture et incertitude affichées à chaque étape.
         </p>
-        <p class="mt-4 inline-flex items-center gap-2 border border-border bg-canvas px-2.5 py-1.5 font-mono text-[10px] font-semibold text-ink">
+        <p class="mt-4 inline-flex items-center gap-2 border border-border bg-canvas px-2.5 py-1.5 font-mono text-[11px] font-semibold text-ink">
           <span class="relative flex h-1.5 w-1.5" aria-hidden="true">
             <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"></span>
             <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
@@ -99,38 +106,47 @@ const sources = publishedSources.map((source) => ({
     <div class="mt-10 flex flex-col gap-3 border-t border-border/70 pt-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="footer-heading">Sources officielles</h2>
-        <a href="/marketplace/?tab=data#sources" class="footer-link font-mono !text-[10px] uppercase tracking-[0.12em]">
+        <a href="/marketplace/?tab=data#sources" class="footer-link font-mono !text-[11px] uppercase tracking-[0.12em]">
           Voir le catalogue →
         </a>
       </div>
-      <ul class="flex flex-wrap items-center gap-1.5">
-        {sources.map((source) => (
-          <li>
-            <a
-              href={source.href}
-              class="footer-source"
-              title={source.name}
-              aria-label={`${source.name} — voir le catalogue`}
-            >
-              {source.logo ? (
-                <img src={source.logo} alt="" width="92" height="22" loading="lazy" decoding="async" />
-              ) : null}
-              <span class="footer-source-name">{source.short}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <div class="footer-source-terminal">
+        <span class="footer-source-terminal-label">
+          <span class="footer-source-terminal-dot" aria-hidden="true"></span>
+          Sources
+          <span class="footer-source-terminal-count">{sources.length}</span>
+        </span>
+        <div class="footer-source-viewport">
+          <div class="footer-source-track">
+            {sourceLoop.map((source, index) => (
+              <a
+                href={source.href}
+                class="footer-source"
+                title={source.name}
+                tabindex={index >= sources.length ? -1 : undefined}
+                aria-hidden={index >= sources.length ? "true" : undefined}
+              >
+                {source.logo ? (
+                  <img src={source.logo} alt="" width="92" height="22" loading="lazy" decoding="async" />
+                ) : null}
+                <span class="footer-source-name">{source.short}</span>
+                <span class="sr-only"> — voir le catalogue</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Legal bar -->
-    <div class="mt-6 flex flex-col gap-2 border-t border-border/70 pt-5 text-[10.5px] sm:flex-row sm:items-center sm:justify-between">
-      <p>© {new Date().getFullYear()} OpenDataViz · Créé par <span class="font-semibold text-ink">Grimael</span> · Licence ouverte, attribution requise.</p>
+    <div class="mt-6 flex flex-col gap-2 border-t border-border/70 pt-5 text-[11px] sm:flex-row sm:items-center sm:justify-between">
+      <p>© {new Date().getFullYear()} OpenDataViz</p>
       <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono uppercase tracking-[0.1em]">
         <a href="/resources/" class="hover:text-brand">Méthodologie</a>
         <span class="text-border">/</span>
         <a href="/marketplace/" class="hover:text-brand">Conditions d'usage</a>
         <span class="text-border">/</span>
-        <span>{publishedSources.length} sources · v1.0</span>
+        <span>Audit du {lastAudit} · {publishedSources.length} sources · API v1.0</span>
       </div>
     </div>
   </div>

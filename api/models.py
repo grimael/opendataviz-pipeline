@@ -59,9 +59,9 @@ class HealthStatus(BaseModel):
     total_imputed: int
     total_projections: int
     total_reliable_projections: int
-    llm_provider: str
+    llm_provider: str | None = None
     llm_configured: bool
-    llm_model: str
+    llm_model: str | None = None
     last_quality_score: float | None = None
     last_quality_run: str | None = None
 

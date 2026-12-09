@@ -2,91 +2,82 @@
 import { countryCount, indicatorCount, publishedSources, sourceCatalogueUrl } from "../lib/published-data";
 import Layout from "../layouts/Layout.astro";
 import PageHero from "../components/PageHero.astro";
+import ScenePoster from "../components/ScenePoster.astro";
 import { API_DOCS_URL } from "../lib/config";
 
 const pipelineSteps = [
   {
-    icon: "ic-node",
     badge: "01",
-    stickerBg: "from-blue-500 to-blue-600 shadow-blue-500/25",
-    accent: "infrastructure",
-    title: "Extraction Automatisée",
+    title: "Extraction automatisée",
     tech: "Python · DuckDB · API World Bank",
-    text: "Collecte quotidienne depuis les API officielles et dépôts certifiés. Normalisation stricte des codes ISO 3166-1 alpha-3, des années civiles et harmonisation dimensionnelle.",
+    status: "Quotidien",
+    metric: "24 h",
+    text: "Collecte quotidienne depuis les API officielles et les dépôts certifiés. Normalisation stricte des codes ISO 3166-1 alpha-3, des années civiles et des unités avant tout stockage.",
+    outputs: ["Codes ISO 3166-1", "Années civiles", "Métadonnées source"],
   },
   {
-    icon: "ic-grid",
     badge: "02",
-    stickerBg: "from-blue-700 to-blue-600 shadow-blue-500/25",
-    accent: "economy",
-    title: "Schéma en Étoile DuckDB",
-    tech: "Star Schema · Parquet columnar",
-    text: "Stockage analytique orienté colonnes (pays × indicateur × année). Chaque point conserve sa traçabilité d'origine, son horodatage et ses métadonnées de publication.",
+    title: "Schéma en étoile",
+    tech: "Star schema · Parquet columnar",
+    status: "Versionné",
+    metric: "1 table de faits",
+    text: "Stockage analytique orienté colonnes (pays × indicateur × année). Chaque point conserve sa provenance, son horodatage de publication et son statut d'observation.",
+    outputs: ["Table de faits", "Dimensions pays", "Statut d'observation"],
   },
   {
-    icon: "ic-filter",
     badge: "03",
-    stickerBg: "from-amber-500 to-amber-600 shadow-amber-500/25",
-    accent: "health",
-    title: "Imputation Machine Learning",
-    tech: "Iterative Imputer · KNN k=5 · Scikit-Learn",
-    text: "Comblement rigoureux des trous historiques par pôle thématique et similarité régionale. Aucune observation réelle n'est jamais écrasée. Drapeau binaire is_imputed systématique.",
+    title: "Imputation ML",
+    tech: "Iterative Imputer · KNN k=5",
+    status: "Tracée",
+    metric: "is_imputed",
+    text: "Comblement des trous historiques par pôle thématique et similarité régionale. Aucune observation réelle n'est écrasée : chaque valeur reconstituée porte un drapeau binaire explicite.",
+    outputs: ["Drapeau is_imputed", "Pôle thématique", "Similarité régionale"],
   },
   {
-    icon: "ic-trend",
     badge: "04",
-    stickerBg: "from-amber-500 to-orange-600 shadow-amber-500/25",
-    accent: "education",
-    title: "Projections Déterministes à 5 ans",
-    tech: "Rolling-Origin Backtest · Horizon 2025-2029",
-    text: "Quatre algorithmes en compétition continue. Rétention uniquement des modèles surpassant la référence naïve de 5%, sous contrainte stricte de plausibilité physique (facteur max x3).",
+    title: "Projections à 5 ans",
+    tech: "Rolling-origin backtest · 2025–2029",
+    status: "Backtesté",
+    metric: "> référence naïve +5 %",
+    text: "Quatre algorithmes en compétition continue. Seuls les modèles qui battent la référence naïve de 5 % sont conservés, sous contrainte de plausibilité physique (facteur maximal ×3).",
+    outputs: ["Horizon 2025–2029", "Référence naïve", "Borne ×3"],
   },
   {
-    icon: "ic-check",
     badge: "05",
-    stickerBg: "from-slate-700 to-slate-900 shadow-slate-500/25",
-    accent: "infrastructure",
-    title: "Triple Contrôle Qualité",
+    title: "Contrôle qualité",
     tech: "Complétude · Validité · Fraîcheur",
-    text: "Audit automatique post-ingestion attribuant un score sur 100 par pays et par pôle. Les indicateurs aberrants sont filtrés et l'historique de fiabilité est auditable en direct.",
+    status: "Audité",
+    metric: "Score /100",
+    text: "Audit automatique après chaque ingestion : score sur 100 par pays et par pôle. Les valeurs aberrantes sont écartées et l'historique de fiabilité reste consultable.",
+    outputs: ["Score par pays", "Score par pôle", "Historique auditable"],
   },
 ];
 
 const glossary = [
-  { 
-    term: "Donnée Observée", 
+  {
+    term: "Donnée observée",
     tag: "Source brute",
-    icon: "ic-check",
-    color: "emerald",
-    def: "Valeur directement collectée auprès d'organismes certifiés (Banque Mondiale, OMS, UNESCO) sans altération." 
+    def: "Valeur directement collectée auprès d'organismes certifiés (Banque mondiale, OMS, UNESCO) sans altération.",
   },
-  { 
-    term: "Donnée Imputée (ML)", 
+  {
+    term: "Donnée imputée (ML)",
     tag: "Scikit-Learn",
-    icon: "ic-filter",
-    color: "blue",
-    def: "Valeur manquante reconstituée par régression itérative multivariée ou plus proches voisins (KNN) au sein du même pôle continental." 
+    def: "Valeur manquante reconstituée par régression itérative multivariée ou plus proches voisins (KNN) au sein du même pôle continental.",
   },
-  { 
-    term: "Projection Prospective", 
+  {
+    term: "Projection prospective",
     tag: "Horizon +5 ans",
-    icon: "ic-trend",
-    color: "amber",
-    def: "Estimation future validée par rétro-test (backtest) garantissant une dérive bornée et une précision supérieure à l'approche naïve." 
+    def: "Estimation future validée par rétro-test, avec une dérive bornée et une précision supérieure à l'approche naïve.",
   },
-  { 
-    term: "Pôle d'Observation", 
+  {
+    term: "Pôle d'observation",
     tag: "Thématiques",
-    icon: "ic-grid",
-    color: "indigo",
-    def: "Classification des 60 indicateurs en 4 domaines clés : Économie, Santé, Éducation et Infrastructure (15 métriques spécialisées par pôle)." 
+    def: `Classification des ${indicatorCount} indicateurs en quatre domaines : économie, santé, éducation et infrastructure.`,
   },
-  { 
-    term: "Indice de Qualité Global", 
+  {
+    term: "Indice de qualité",
     tag: "Audit sur 100",
-    icon: "ic-shield",
-    color: "purple",
-    def: "Métrique composite mesurant la densité d'observation, la cohérence logique et l'ancienneté des données pour chaque pays." 
+    def: "Métrique composite mesurant la densité d'observation, la cohérence logique et l'ancienneté des données pour chaque pays.",
   },
 ];
 ---
@@ -99,14 +90,14 @@ const glossary = [
   pageTitle="Méthodologie"
 >
   <PageHero
-    class="mb-6"
+    class="mb-8"
     kicker="Traçabilité · Pipeline ETL · Backtest ouvert"
     title="Du brut au prédictif,"
     accent="sans boîte noire."
     lede={`OpenDataViz centralise, assainit et projette <strong>${indicatorCount} indicateurs</strong> sur <strong>${countryCount} nations</strong>. Chaque valeur conserve sa source, son horodatage et son statut d'observation. Les projections ne sont publiées qu'après avoir battu la référence naïve.`}
     badges={[
       { label: "100 % reproductible", tone: "live" },
-      { label: "Mise à jour 24 h" },
+      { label: "Fréquence quotidienne" },
       { label: "KNN · Scikit-Learn" },
       { label: `${publishedSources.length} sources officielles` },
     ]}
@@ -120,248 +111,210 @@ const glossary = [
   >
     <Fragment slot="visual">
       <div class="relative h-56 w-full sm:h-64">
-        <div id="pipeline-3d-canvas" class="h-full w-full cursor-grab active:cursor-grabbing"></div>
+        <div id="pipeline-3d-canvas" class="h-full w-full cursor-grab active:cursor-grabbing">
+          <ScenePoster variant="pipeline" label="Pipeline ETL — 5 étapes" meta="Scène 3D sur grand écran" />
+        </div>
       </div>
     </Fragment>
   </PageHero>
 
-  <!-- ============ PIPELINE STEPS AVEC STICKERS 3D ============ -->
-  <div class="mb-8">
-    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
+  <!-- ============ PIPELINE — TIMELINE VERTICALE ============ -->
+  <section class="mb-10" aria-labelledby="pipeline-title">
+    <div class="section-head mb-5">
       <div>
-        <h2 class="display-md text-foreground">Pipeline de Données de Bout en Bout</h2>
-        <p class="text-xs text-muted mt-1">Du téléchargement automatisé au calcul des intervalles de confiance prédictifs.</p>
+        <p class="rule-label">Chaîne de traitement</p>
+        <h2 id="pipeline-title" class="display-md mt-2 text-foreground">Du téléchargement au backtest</h2>
+        <p class="section-head-desc">
+          Cinq étapes séquentielles, chacune avec sa sortie vérifiable et son statut de contrôle.
+        </p>
       </div>
-      <span class="text-xs font-medium px-3 py-1 rounded-full bg-surface-2 border border-border text-muted">
-        Fréquence : quotidienne
-      </span>
+      <p class="inline-flex items-center gap-2 border border-border bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+        <span class="h-1.5 w-1.5 bg-brand" aria-hidden="true"></span>
+        Fréquence quotidienne
+      </p>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5">
-      {pipelineSteps.map((step) => (
-        <div class="card spotlight hover-lift bento-card-3d group relative flex flex-col justify-between p-4">
-          <div class="flex flex-col gap-3">
-            <div class="flex items-center justify-between">
-              <!-- Sticker 3D Pro -->
-              <div class={`w-11 h-11 rounded-2xl bg-gradient-to-br ${step.stickerBg} p-0.5 shadow-md flex items-center justify-center transform group-hover:scale-110 group-hover:rotate-3 transition-transform duration-300`}>
-                <div class="w-full h-full rounded-[14px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
-                  <svg width="20" height="20"><use href={`#${step.icon}`}/></svg>
-                </div>
-              </div>
-              <span class="font-mono text-xs font-black text-muted/60 tracking-wider">
-                {step.badge}
+    <ol class="pipeline-list card">
+      {pipelineSteps.map((step, index) => (
+        <li class="pipeline-step">
+          <div class="pipeline-step-mark" aria-hidden="true">
+            <span class="pipeline-step-index">{step.badge}</span>
+            {index < pipelineSteps.length - 1 && <span class="pipeline-step-line" />}
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h3 class="font-display text-[17px] font-bold leading-tight text-foreground">{step.title}</h3>
+              <span class="border border-brand/25 bg-brand-soft px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-brand">
+                {step.status}
               </span>
             </div>
-
-            <div>
-              <span class="text-[10px] font-semibold tracking-wider uppercase text-blue-400 font-mono">
-                {step.tech}
-              </span>
-              <h3 class="font-display font-bold text-[14.5px] text-foreground leading-snug mt-1">
-                {step.title}
-              </h3>
-            </div>
-
-            <p class="text-xs text-muted leading-relaxed">
-              {step.text}
-            </p>
-          </div>
-
-          <div class="mt-4 pt-3 border-t border-border/50 flex items-center justify-between text-[11px] text-muted">
-            <span class="inline-flex items-center gap-1 text-emerald-400 font-medium">
-              <svg width="11" height="11"><use href="#ic-check"/></svg> Validé
-            </span>
-            <span class="font-mono text-[10px]">DuckDB</span>
-          </div>
-        </div>
-      ))}
-    </div>
-  </div>
-
-  <!-- ============ GLOSSAIRE & SOURCES AVEC STICKERS ============ -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
-    <!-- Glossaire haute fidélité -->
-    <div class="card spotlight lg:col-span-7 p-6">
-      <div class="flex items-center justify-between mb-5">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-700 to-blue-500 p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center">
-            <div class="w-full h-full rounded-[10px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
-              <svg width="18" height="18"><use href="#ic-compass"/></svg>
-            </div>
-          </div>
-          <div>
-            <h2 class="font-display font-bold text-base text-foreground">Taxonomie & Terminologie Standard</h2>
-            <p class="text-xs text-muted">Définitions officielles régissant chaque point de métrique.</p>
-          </div>
-        </div>
-        <span class="text-[11px] font-mono text-muted uppercase tracking-wider bg-surface px-2.5 py-1 rounded-lg border border-border">5 concepts clés</span>
-      </div>
-
-      <div class="flex flex-col gap-3">
-        {glossary.map((item) => (
-          <div class="p-3.5 rounded-2xl bg-surface/70 hover:bg-surface border border-border/70 hover:border-blue-500/30 transition-colors flex items-start gap-3.5 group">
-            <div class="w-8 h-8 rounded-xl bg-surface-2 border border-border flex items-center justify-center shrink-0 mt-0.5 text-foreground group-hover:text-blue-600 transition-colors">
-              <svg width="15" height="15"><use href={`#${item.icon}`}/></svg>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="font-display font-bold text-xs sm:text-sm text-foreground">{item.term}</h3>
-                <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-surface-2 border border-border text-muted">
-                  {item.tag}
+            <p class="mt-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-brand">{step.tech}</p>
+            <p class="mt-2 max-w-[72ch] text-sm leading-relaxed text-muted">{step.text}</p>
+            <div class="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/70 pt-3 font-mono text-[11px] text-muted">
+              {step.outputs.map((output) => (
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="h-1 w-1 shrink-0 bg-gold" aria-hidden="true"></span>
+                  {output}
                 </span>
-              </div>
-              <p class="text-xs text-muted mt-1 leading-relaxed">{item.def}</p>
+              ))}
+              <span class="ml-auto font-semibold text-foreground">{step.metric}</span>
             </div>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <!-- ============ GLOSSAIRE & SOURCES ============ -->
+  <div class="mb-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <section class="card lg:col-span-7" aria-labelledby="glossary-title">
+      <div class="flex items-start justify-between gap-3 border-b border-border p-5 sm:p-6">
+        <div>
+          <p class="rule-label">Taxonomie</p>
+          <h2 id="glossary-title" class="display-md mt-2 text-foreground">Terminologie standard</h2>
+          <p class="mt-1.5 text-sm text-muted">Définitions appliquées à chaque point de métrique.</p>
+        </div>
+        <span class="hidden shrink-0 border border-border bg-surface-2 px-2.5 py-1 font-mono text-[11px] font-semibold text-muted sm:inline-block">
+          {glossary.length} concepts
+        </span>
+      </div>
+
+      <dl class="divide-y divide-border">
+        {glossary.map((item, index) => (
+          <div class="grid gap-1.5 px-5 py-4 sm:grid-cols-[190px_minmax(0,1fr)] sm:gap-5 sm:px-6">
+            <dt class="flex items-baseline gap-2.5">
+              <span class="font-mono text-[11px] font-bold text-brand" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              <span class="font-display text-sm font-bold leading-snug text-foreground">{item.term}</span>
+            </dt>
+            <dd class="text-sm leading-relaxed text-muted">
+              {item.def}
+              <span class="ml-1.5 inline-block border border-border bg-surface-2 px-1.5 py-0.5 align-middle font-mono text-[11px] font-semibold text-ink-3">{item.tag}</span>
+            </dd>
           </div>
         ))}
+      </dl>
+    </section>
+
+    <section class="card flex flex-col lg:col-span-5" aria-labelledby="sources-title">
+      <div class="border-b border-border p-5 sm:p-6">
+        <p class="rule-label">Provenance</p>
+        <h2 id="sources-title" class="display-md mt-2 text-foreground">Fournisseurs primaires</h2>
+        <p class="mt-1.5 text-sm text-muted">Dépôts ouverts et protocoles de confiance.</p>
       </div>
-    </div>
 
-    <!-- Sources & Garanties Officielles -->
-    <div class="lg:col-span-5 flex flex-col gap-6">
-      <div class="card spotlight flex flex-1 flex-col justify-between p-6">
-        <div>
-          <div class="flex items-center gap-3 mb-4">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-700 to-blue-500 p-0.5 shadow-md shadow-blue-500/20 flex items-center justify-center">
-              <div class="w-full h-full rounded-[10px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
-                <svg width="18" height="18"><use href="#ic-node"/></svg>
-              </div>
-            </div>
-            <div>
-              <h2 class="font-display font-bold text-base text-foreground">Fournisseurs Primaires</h2>
-              <p class="text-xs text-muted">Dépôts ouverts et protocoles de confiance.</p>
-            </div>
-          </div>
+      <ul class="divide-y divide-border">
+        {publishedSources.map((source) => (
+          <li>
+            <a
+              href={sourceCatalogueUrl(source.key)}
+              target="_blank"
+              rel="noopener"
+              class="group flex items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-surface-2 sm:px-6"
+            >
+              <span class="flex min-w-0 items-center gap-2.5">
+                <span class="h-1.5 w-1.5 shrink-0 bg-brand" aria-hidden="true"></span>
+                <span class="truncate text-sm font-semibold text-foreground group-hover:text-brand">{source.name}</span>
+              </span>
+              <svg width="13" height="13" class="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
+              <span class="sr-only">— voir le catalogue</span>
+            </a>
+          </li>
+        ))}
+      </ul>
 
-          <div class="flex flex-col gap-2.5">
-            {publishedSources.map((source) => (
-              <a 
-                href={sourceCatalogueUrl(source.key)} 
-                target="_blank" 
-                rel="noopener" 
-                class="flex items-center justify-between p-3 rounded-xl bg-surface/70 hover:bg-surface border border-border hover:border-blue-500/40 transition-colors group"
-              >
-                <div class="flex items-center gap-2.5">
-                  <span class="w-2 h-2 rounded-full bg-blue-400"></span>
-                  <span class="text-xs font-semibold text-foreground group-hover:text-blue-400 transition-colors">{source.name}</span>
-                </div>
-                <svg width="13" height="13" class="text-muted group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
-              </a>
-            ))}
-            
-            <div class="p-3 rounded-xl bg-surface/40 border border-border/60 text-xs text-muted leading-relaxed">
-              <strong class="text-foreground">Cartographie & Frontières :</strong> TopoJSON et GeoJSON continental conforme aux normes UN Cartographic Section (ISO-3166-1 alpha-3).
-            </div>
-          </div>
-        </div>
-
-        <div class="mt-4 pt-4 border-t border-border flex items-center justify-between">
-          <a href={API_DOCS_URL} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 text-xs font-semibold text-blue-400 hover:text-blue-300 transition-colors">
-            Documentation OpenAPI / Swagger <svg width="13" height="13"><use href="#ic-arrow-right"/></svg>
-          </a>
-          <span class="text-[10px] font-mono text-muted">v1.4.0</span>
-        </div>
+      <div class="px-5 py-4 sm:px-6">
+        <p class="border-l-2 border-gold bg-surface-2 px-3 py-2 text-sm leading-relaxed text-muted">
+          <strong class="font-semibold text-foreground">Cartographie :</strong> GeoJSON continental conforme à la nomenclature ISO 3166-1 alpha-3.
+        </p>
       </div>
-    </div>
+
+      <div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-4 sm:px-6">
+        <a href={API_DOCS_URL} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+          Documentation OpenAPI <svg width="13" height="13" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
+        </a>
+        <span class="font-mono text-[11px] text-muted">Référentiel v1.0</span>
+      </div>
+    </section>
   </div>
 
-  <!-- ============ TRIPLE CONTROLE QUALITE & EXPLORATION ============ -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-    <div class="card spotlight lg:col-span-8 p-6">
-      <div class="flex items-center gap-3 mb-5">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 p-0.5 shadow-md shadow-amber-500/20 flex items-center justify-center">
-          <div class="w-full h-full rounded-[10px] bg-surface/20 backdrop-blur-sm flex items-center justify-center text-white">
-            <svg width="18" height="18"><use href="#ic-check"/></svg>
-          </div>
-        </div>
-        <div>
-          <h2 class="font-display font-bold text-base text-foreground">Trois Dimensions de Rigueur Qualité</h2>
-          <p class="text-xs text-muted">Audit statistique automatique et recalcul des scores après chaque lot de données.</p>
-        </div>
+  <!-- ============ QUALITÉ & ACCÈS ============ -->
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <section class="card lg:col-span-8" aria-labelledby="quality-title">
+      <div class="border-b border-border p-5 sm:p-6">
+        <p class="rule-label">Contrôle</p>
+        <h2 id="quality-title" class="display-md mt-2 text-foreground">Trois dimensions de rigueur</h2>
+        <p class="mt-1.5 text-sm text-muted">Audit statistique automatique, recalculé après chaque lot de données.</p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div class="p-4 rounded-2xl bg-surface/70 border border-border flex flex-col gap-2">
-          <div class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-xs">
-            01
-          </div>
-          <h3 class="font-display font-bold text-sm text-foreground">Complétude Réelle</h3>
-          <p class="text-xs text-muted leading-relaxed">
-            Mesure la densité des points empiriques effectifs sur la matrice 54 pays × 60 indicateurs × 25 ans.
+      <div class="grid grid-cols-1 sm:grid-cols-3">
+        <div class="border-b border-border p-5 sm:border-b-0 sm:border-r sm:p-6">
+          <span class="font-mono text-[11px] font-bold text-brand">01</span>
+          <h3 class="mt-2 font-display text-base font-bold text-foreground">Complétude réelle</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-muted">
+            Densité des points empiriques sur la matrice {countryCount} pays × {indicatorCount} indicateurs × 25 ans.
           </p>
-          <span class="text-[10px] font-mono text-emerald-400 mt-auto">Indépendant du comblement ML</span>
+          <p class="mt-3 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Hors comblement ML</p>
         </div>
 
-        <div class="p-4 rounded-2xl bg-surface/70 border border-border flex flex-col gap-2">
-          <div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center font-bold text-xs">
-            02
-          </div>
-          <h3 class="font-display font-bold text-sm text-foreground">Bornes & Validité</h3>
-          <p class="text-xs text-muted leading-relaxed">
-            Vérification de domaine : les taux restent clippés à [0, 100%], les stocks monétaires et démographiques sont strictement positifs.
+        <div class="border-b border-border p-5 sm:border-b-0 sm:border-r sm:p-6">
+          <span class="font-mono text-[11px] font-bold text-brand">02</span>
+          <h3 class="mt-2 font-display text-base font-bold text-foreground">Bornes & validité</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-muted">
+            Les taux restent bornés à [0, 100 %] ; les stocks monétaires et démographiques sont strictement positifs.
           </p>
-          <span class="text-[10px] font-mono text-blue-400 mt-auto">Rejet des anomalies extrêmes</span>
+          <p class="mt-3 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Anomalies écartées</p>
         </div>
 
-        <div class="p-4 rounded-2xl bg-surface/70 border border-border flex flex-col gap-2">
-          <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold text-xs">
-            03
-          </div>
-          <h3 class="font-display font-bold text-sm text-foreground">Fraîcheur Temporelle</h3>
-          <p class="text-xs text-muted leading-relaxed">
-            Évaluation du délai médian d'actualisation de la dernière valeur observée. Aucune imputation ne rajeunit artificiellement une série.
+        <div class="p-5 sm:p-6">
+          <span class="font-mono text-[11px] font-bold text-brand">03</span>
+          <h3 class="mt-2 font-display text-base font-bold text-foreground">Fraîcheur temporelle</h3>
+          <p class="mt-1.5 text-sm leading-relaxed text-muted">
+            Délai médian d'actualisation de la dernière valeur observée. Une imputation ne rajeunit jamais une série.
           </p>
-          <span class="text-[10px] font-mono text-amber-400 mt-auto">Transparence du millésime</span>
+          <p class="mt-3 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Millésime transparent</p>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- Accès direct et navigation rapide -->
-    <div class="card spotlight lg:col-span-4 flex flex-col justify-between p-6">
-      <div>
-        <h2 class="font-display font-bold text-base text-foreground mb-1">Accès Opérationnel</h2>
-        <p class="text-xs text-muted mb-4">Passer de la théorie à l'analyse sur le terrain.</p>
-
-        <div class="flex flex-col gap-2.5">
-          <a href="/marketplace/" class="flex items-center justify-between p-3 rounded-2xl bg-surface/80 hover:bg-surface border border-border hover:border-brand/40 transition-colors group">
-            <div class="flex items-center gap-2.5">
-              <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand flex items-center justify-center">
-                <svg width="15" height="15"><use href="#ic-grid"/></svg>
-              </span>
-              <div>
-                <div class="text-xs font-bold text-foreground">Banque & API Data</div>
-                <div class="text-[11px] text-muted">Exports CSV, Parquet & JSON</div>
-              </div>
-            </div>
-            <svg width="14" height="14" class="text-muted group-hover:text-brand group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
-          </a>
-
-          <a href="/statistiques/" class="flex items-center justify-between p-3 rounded-2xl bg-surface/80 hover:bg-surface border border-border hover:border-blue-500/40 transition-colors group">
-            <div class="flex items-center gap-2.5">
-              <span class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
-                <svg width="15" height="15"><use href="#ic-dots"/></svg>
-              </span>
-              <div>
-                <div class="text-xs font-bold text-foreground">Studio d'Analyse</div>
-                <div class="text-[11px] text-muted">Corrélations, boxplots & nuages</div>
-              </div>
-            </div>
-            <svg width="14" height="14" class="text-muted group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all"><use href="#ic-arrow-right"/></svg>
-          </a>
-        </div>
+    <section class="card flex flex-col lg:col-span-4" aria-labelledby="access-title">
+      <div class="border-b border-border p-5 sm:p-6">
+        <p class="rule-label">Accès</p>
+        <h2 id="access-title" class="display-md mt-2 text-foreground">Passer à l'analyse</h2>
+        <p class="mt-1.5 text-sm text-muted">De la méthode aux données, puis au terrain.</p>
       </div>
 
-      <div class="mt-4 pt-3 border-t border-border/60 text-center">
-        <span class="text-[11px] text-muted">OpenDataViz Africa — Données d'intérêt public</span>
+      <div class="divide-y divide-border">
+        <a href="/marketplace/" class="group flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:px-6">
+          <span>
+            <span class="block text-sm font-bold text-foreground group-hover:text-brand">API & Data</span>
+            <span class="mt-0.5 block text-sm text-muted">Exports CSV, Parquet & JSON</span>
+          </span>
+          <svg width="14" height="14" class="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
+        </a>
+        <a href="/statistiques/" class="group flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:px-6">
+          <span>
+            <span class="block text-sm font-bold text-foreground group-hover:text-brand">Studio d'analyse</span>
+            <span class="mt-0.5 block text-sm text-muted">Corrélations, boxplots & nuages</span>
+          </span>
+          <svg width="14" height="14" class="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
+        </a>
       </div>
-    </div>
+
+      <p class="mt-auto border-t border-border px-5 py-4 font-mono text-[11px] text-muted sm:px-6">
+        OpenDataViz Africa — données d'intérêt public
+      </p>
+    </section>
   </div>
 
 <script>
-  import { initPipeline3D } from "../lib/pipeline3d";
+  import { canRender3D, whenIdle } from "../lib/render-mode";
 
   document.addEventListener("DOMContentLoaded", () => {
-    initPipeline3D("pipeline-3d-canvas");
+    if (!canRender3D()) return;
+    whenIdle(async () => {
+      const { initPipeline3D } = await import("../lib/pipeline3d");
+      initPipeline3D("pipeline-3d-canvas");
+    });
   });
 </script>
 </Layout>

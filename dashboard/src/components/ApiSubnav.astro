@@ -1,0 +1,37 @@
+---
+import { API_DOCS_URL, API_SCHEMA_URL } from "../lib/config";
+
+interface Props {
+  active: "reference" | "swagger" | "schema";
+}
+const { active } = Astro.props;
+
+const tabs = [
+  { key: "reference", label: "Référence", href: "/api-reference/", external: false },
+  { key: "swagger", label: "Swagger UI", href: API_DOCS_URL, external: true },
+  { key: "schema", label: "Schéma OpenAPI", href: API_SCHEMA_URL, external: true },
+] as const;
+---
+
+<nav class="mb-5 flex flex-wrap items-center gap-px border border-border bg-surface-2 p-px" aria-label="Documentation API">
+  {tabs.map((tab) => (
+    <a
+      href={tab.href}
+      target={tab.external ? "_blank" : undefined}
+      rel={tab.external ? "noopener noreferrer" : undefined}
+      aria-current={active === tab.key ? "page" : undefined}
+      class:list={[
+        "inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 text-[12px] font-semibold transition-colors",
+        active === tab.key
+          ? "bg-brand text-white"
+          : "text-ink-3 hover:bg-surface hover:text-brand",
+      ]}
+    >
+      {tab.label}
+      {tab.external && <span aria-hidden="true">↗</span>}
+    </a>
+  ))}
+  <a href="/marketplace/" class="ml-auto inline-flex min-h-10 items-center px-3.5 py-2 text-[12px] font-semibold text-muted transition-colors hover:text-brand">
+    ← API &amp; Data
+  </a>
+</nav>

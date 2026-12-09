@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import ApiSubnav from "../components/ApiSubnav.astro";
 import { API_BASE_URL, API_REFERENCE_URL, API_SCHEMA_URL } from "../lib/config";
 import { countryCount, indicatorCount, publishedSources } from "../lib/published-data";
 import "swagger-ui-dist/swagger-ui.css";
@@ -12,8 +13,8 @@ const standards = [
   },
   {
     label: "Authentification",
-    value: "Bearer optionnel",
-    detail: "Lecture publique ; jeton requis pour les quotas élevés et les exports massifs.",
+    value: "Clé API optionnelle",
+    detail: "Lecture publique plafonnée ; X-API-Key ou Bearer pour les quotas dédiés.",
   },
   {
     label: "Versionnage",
@@ -27,8 +28,8 @@ const standards = [
   },
   {
     label: "Quotas",
-    value: "20 req/min",
-    detail: "Export : 20/min · bundle : 10/min · agent : 10/min. `Retry-After` fourni.",
+    value: "120 req/min",
+    detail: "Agent : 6/min et 40/h · copilote : 20/min · export : 6–20/min. `Retry-After` fourni.",
   },
   {
     label: "Reproductibilité",
@@ -46,13 +47,15 @@ const standards = [
   pageTitle="Documentation API"
 >
   <div class="mx-auto w-full max-w-6xl">
-    <nav class="mb-4 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-500" aria-label="Fil d'Ariane">
+    <nav class="mb-4 flex flex-wrap items-center gap-2 text-[11.5px] font-semibold text-slate-500" aria-label="Fil d'Ariane">
       <a href="/" class="hover:text-brand">Vue d'ensemble</a>
       <span aria-hidden="true">/</span>
       <a href={API_REFERENCE_URL} class="hover:text-brand">Référence API</a>
       <span aria-hidden="true">/</span>
       <span class="text-ink">Swagger UI</span>
     </nav>
+
+    <ApiSubnav active="swagger" />
 
     <section class="page-hero" aria-labelledby="docs-title">
       <div class="page-hero-grid">
@@ -71,10 +74,10 @@ const standards = [
             <span class="hero-badge">{indicatorCount} indicateurs</span>
           </div>
           <div class="mt-6 flex flex-wrap gap-2">
-            <a href={API_REFERENCE_URL} class="inline-flex items-center gap-1.5 bg-cream px-3.5 py-2 text-[11px] font-bold text-slate-900 transition-transform hover:-translate-y-0.5">
+            <a href={API_REFERENCE_URL} class="inline-flex items-center gap-1.5 bg-cream px-3.5 py-2 text-[11.5px] font-bold text-slate-900 transition-transform hover:-translate-y-0.5">
               Référence lisible
             </a>
-            <a href={API_SCHEMA_URL} download class="inline-flex items-center gap-1.5 border border-white/15 bg-white/[0.05] px-3 py-2 text-[11px] font-semibold text-slate-200 transition-colors hover:border-white/30 hover:text-white">
+            <a href={API_SCHEMA_URL} download class="inline-flex items-center gap-1.5 border border-white/15 bg-white/[0.05] px-3 py-2 text-[11.5px] font-semibold text-slate-200 transition-colors hover:border-white/30 hover:text-white">
               Télécharger openapi.json
             </a>
           </div>
@@ -82,8 +85,8 @@ const standards = [
 
         <div class="min-w-0">
           <div class="page-hero-visual">
-            <div class="p-4 font-mono text-[11px] leading-relaxed">
-              <div class="flex items-center justify-between border-b border-white/10 pb-2 text-[10px] uppercase tracking-[0.14em] text-slate-400">
+            <div class="p-4 font-mono text-[11.5px] leading-relaxed">
+              <div class="flex items-center justify-between border-b border-white/10 pb-2 text-[11px] uppercase tracking-[0.14em] text-slate-400">
                 <span>Base URL</span>
                 <span id="api-status-badge" class="inline-flex items-center gap-1.5 text-slate-400">
                   <span class="h-1.5 w-1.5 rounded-full bg-slate-500" aria-hidden="true"></span>
@@ -97,7 +100,7 @@ const standards = [
                 <p><span class="text-emerald-300">GET</span> /v1/countries/&#123;iso3&#125;/intelligence</p>
                 <p><span class="text-amber-300">POST</span> /v1/copilot/ask</p>
               </div>
-              <div class="mt-4 border-t border-white/10 pt-2 text-[10px] text-slate-400">
+              <div class="mt-4 border-t border-white/10 pt-2 text-[11px] text-slate-400">
                 {publishedSources.length} sources officielles<br />
                 Content-Type : application/json
               </div>
@@ -122,7 +125,7 @@ const standards = [
             La spécification est embarquée dans le site. Lancez une vérification pour tester l'instance publique.
           </p>
         </div>
-        <div class="flex shrink-0 flex-wrap items-center gap-2 font-mono text-[10px]">
+        <div class="flex shrink-0 flex-wrap items-center gap-2 font-mono text-[11px]">
           <button id="api-status-retry" type="button" class="border border-border bg-canvas px-2.5 py-1.5 font-semibold text-ink transition-colors hover:border-brand hover:text-brand">
             Revérifier
           </button>
@@ -134,13 +137,13 @@ const standards = [
     </section>
 
     <!-- Swagger UI -->
-    <section class="mt-4 border border-border bg-white" aria-labelledby="swagger-title">
+    <section id="swagger-section" class="mt-4 border border-border bg-white" aria-labelledby="swagger-title">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-canvas/60 px-4 py-3">
         <div>
           <p class="section-eyebrow">Console interactive</p>
           <h2 id="swagger-title" class="mt-1 text-[15px] font-bold text-ink">Swagger UI</h2>
         </div>
-        <div class="flex flex-wrap items-center gap-2 font-mono text-[10px] text-slate-500">
+        <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-500">
           <span class="border border-border bg-white px-2 py-1">OpenAPI 3.1.0</span>
           <a href={API_SCHEMA_URL} class="border border-border bg-white px-2 py-1 font-semibold text-ink hover:border-brand hover:text-brand">openapi.json</a>
         </div>
@@ -149,7 +152,7 @@ const standards = [
       <div id="swagger-loading" class="flex min-h-[280px] flex-col items-center justify-center gap-3 p-8 text-center">
         <span class="h-6 w-6 animate-spin border-2 border-border border-t-brand" aria-hidden="true"></span>
         <p class="text-[12px] font-semibold text-ink">Chargement de la spécification…</p>
-        <p class="max-w-sm text-[11px] leading-relaxed text-muted">
+        <p class="max-w-sm text-[11.5px] leading-relaxed text-muted">
           Si rien ne s'affiche, la <a href={API_REFERENCE_URL} class="font-semibold text-brand hover:underline">référence statique</a>
           couvre les mêmes routes sans JavaScript.
         </p>
@@ -169,9 +172,9 @@ const standards = [
       <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {standards.map((item) => (
           <article class="card min-w-0 p-4">
-            <p class="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-slate-500">{item.label}</p>
+            <p class="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500">{item.label}</p>
             <p class="mt-1.5 text-[14px] font-bold text-ink">{item.value}</p>
-            <p class="mt-1 text-[11.5px] leading-relaxed text-muted">{item.detail}</p>
+            <p class="mt-1 text-[12px] leading-relaxed text-muted">{item.detail}</p>
           </article>
         ))}
       </div>
@@ -189,6 +192,7 @@ const standards = [
     color: var(--color-ink);
   }
   #swagger-ui .swagger-ui .topbar,
+  #swagger-ui .swagger-ui .information-container,
   #swagger-ui .swagger-ui .information-container .info__contact,
   #swagger-ui .swagger-ui .info .base-url {
     display: none;
@@ -265,6 +269,18 @@ const standards = [
     font-size: 11.5px;
     font-weight: 600;
     color: var(--color-ink);
+  }
+  #swagger-ui .swagger-ui .opblock-summary-path a.nostyle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    min-width: 24px;
+  }
+  #swagger-ui .swagger-ui .json-schema-2020-12-expand-deep-button {
+    color: var(--color-ink-3);
+  }
+  #swagger-ui .swagger-ui .json-schema-2020-12-expand-deep-button:hover {
+    color: var(--color-brand);
   }
   #swagger-ui .swagger-ui .opblock .opblock-summary-description {
     font-size: 11px;
@@ -381,6 +397,8 @@ const standards = [
 </script>
 
 <script>
+  import { whenIdle } from "../lib/render-mode";
+
   const badge = document.getElementById("api-status-badge");
   const text = document.getElementById("api-status-text");
   const retry = document.getElementById("api-status-retry");
@@ -447,21 +465,47 @@ const standards = [
         presets: [
           (SwaggerUIBundle as { presets: { apis: unknown } }).presets.apis,
         ],
+        onComplete: () => {
+          const servers = document.querySelector<HTMLSelectElement>("#swagger-ui select#servers");
+          if (servers && !servers.getAttribute("aria-label")) {
+            servers.setAttribute("aria-label", "Serveur API");
+          }
+        },
       });
       loading?.remove();
       mount.hidden = false;
+
+      // Swagger renders the server selector without a usable label. We add one
+      // as soon as it appears (and after any re-render) for screen readers.
+      const labelServers = () => {
+        mount.querySelectorAll<HTMLSelectElement>("select#servers").forEach((select) => {
+          if (!select.getAttribute("aria-label")) select.setAttribute("aria-label", "Serveur API");
+        });
+      };
+      labelServers();
+      const serverObserver = new MutationObserver(labelServers);
+      serverObserver.observe(mount, { childList: true, subtree: true });
+      window.setTimeout(() => serverObserver.disconnect(), 12000);
     } catch (error) {
       if (loading) {
         loading.innerHTML = `<p class="text-[12px] font-semibold text-ink">Impossible de charger Swagger UI.</p>
-          <p class="mt-1 max-w-sm text-[11px] leading-relaxed text-muted">Utilisez la <a class="font-semibold text-brand hover:underline" href="/api-reference/">référence statique</a> ou téléchargez le <a class="font-semibold text-brand hover:underline" href="/openapi.json">schéma OpenAPI</a>.</p>`;
+          <p class="mt-1 max-w-sm text-[11.5px] leading-relaxed text-muted">Utilisez la <a class="font-semibold text-brand hover:underline" href="/api-reference/">référence statique</a> ou téléchargez le <a class="font-semibold text-brand hover:underline" href="/openapi.json">schéma OpenAPI</a>.</p>`;
       }
       console.warn("Swagger UI indisponible", error);
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", mountSwagger, { once: true });
+  const section = document.getElementById("swagger-section");
+  if (section && "IntersectionObserver" in window) {
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      whenIdle(mountSwagger, 1200);
+    }, { rootMargin: "120px 0px" });
+    observer.observe(section);
+  } else if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => whenIdle(mountSwagger, 1200), { once: true });
   } else {
-    void mountSwagger();
+    whenIdle(mountSwagger, 1200);
   }
 </script>

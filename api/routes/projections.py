@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 import duckdb
 
 from ..db import get_connection
@@ -7,13 +7,15 @@ from ..utils import resolve_indicator_code
 
 router = APIRouter(tags=["projections"])
 
+MAX_COUNTRY_FILTERS = 54
+
 
 @router.get(
     "/projections/{indicator_code}",
     response_model=list[ProjectionPoint],
 )
 def get_indicator_projections(
-    indicator_code: str,
+    indicator_code: str = Path(min_length=1, max_length=64),
     country: list[str] | None = Query(
         None,
         description=(
@@ -28,6 +30,11 @@ def get_indicator_projections(
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):
     """Return available five-year forecasts for one indicator."""
+    if country and len(country) > MAX_COUNTRY_FILTERS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"At most {MAX_COUNTRY_FILTERS} country filters per request.",
+        )
     code = resolve_indicator_code(conn, indicator_code)
 
     query = """

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 import duckdb
 
 from ..db import get_connection
@@ -7,10 +7,12 @@ from ..utils import resolve_indicator_code
 
 router = APIRouter(tags=["data"])
 
+MAX_COUNTRY_FILTERS = 54
+
 
 @router.get("/data/{indicator_code}", response_model=list[DataPoint])
 def get_indicator_data(
-    indicator_code: str,
+    indicator_code: str = Path(min_length=1, max_length=64),
     country: list[str] | None = Query(None, description="ISO3 codes to filter, repeatable: ?country=KEN&country=NGA"),
     year_from: int | None = Query(None, ge=1900),
     year_to: int | None = Query(None, le=2100),
@@ -18,6 +20,14 @@ def get_indicator_data(
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):
     """Historical data for one published indicator, by catalogue code or short name."""
+    if country and len(country) > MAX_COUNTRY_FILTERS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"At most {MAX_COUNTRY_FILTERS} country filters per request.",
+        )
+    if year_from is not None and year_to is not None and year_from > year_to:
+        raise HTTPException(status_code=400, detail="year_from must be <= year_to.")
+
     code = resolve_indicator_code(conn, indicator_code)
 
     query = """

@@ -4,6 +4,7 @@ import path from "node:path";
 import Layout from "../../layouts/Layout.astro";
 import BentoCard from "../../components/BentoCard.astro";
 import KpiTile from "../../components/KpiTile.astro";
+import ScenePoster from "../../components/ScenePoster.astro";
 import type { CountryProfile } from "../../lib/types";
 
 export function getStaticPaths() {
@@ -42,11 +43,17 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
   eyebrow="Intelligence pays"
   pageTitle={profile.name}
 >
-  <section class="flex flex-wrap items-center gap-2.5 text-xs">
-    <a id="country-back" href="/" class="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-semibold text-brand transition-colors hover:border-brand/40">← Vue d'ensemble</a>
-    <a href="#analyse-pays" class="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 font-semibold text-brand transition-colors hover:border-brand/40">Filtres d’analyse ↓</a>
-    <span class="rule-label !gap-2">{regionFr} · {incomeFr} · {profile.capital_city || "—"}</span>
-  </section>
+  <nav aria-label="Fil d'Ariane" class="flex flex-wrap items-center gap-x-2 gap-y-2 font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
+    <a id="country-back" href="/" class="transition-colors hover:text-brand">Accueil</a>
+    <span aria-hidden="true">/</span>
+    <a href="/#map-section" class="transition-colors hover:text-brand">Afrique</a>
+    <span aria-hidden="true">/</span>
+    <span>{regionFr}</span>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page" class="font-semibold text-foreground">{profile.name}</span>
+    <a href="#analyse-pays" class="ml-auto inline-flex items-center gap-1 border border-border bg-surface px-2.5 py-1.5 font-sans text-xs font-semibold normal-case tracking-normal text-brand transition-colors hover:border-brand/40">Aller à l'analyse ↓</a>
+  </nav>
+  <p class="rule-label !gap-2">{regionFr} · {incomeFr} · {profile.capital_city || "—"}</p>
 
   <h2 class="sr-only">Vue d’ensemble de {profile.name}</h2>
 
@@ -77,15 +84,17 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
 
       <div class="min-w-0">
         <div class="page-hero-visual relative h-[280px] w-full sm:h-[320px]">
-          <div id="country-map-3d" class="absolute inset-0 cursor-grab active:cursor-grabbing"></div>
+          <div id="country-map-3d" class="absolute inset-0 cursor-grab active:cursor-grabbing">
+            <ScenePoster variant="country" label={profile.name} meta="Carte 3D sur grand écran" code={profile.iso3} />
+          </div>
           <div class="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-2">
-            <span id="country-map-badge" class="inline-flex items-center gap-1.5 border border-white/15 bg-[#070d1a]/70 px-2 py-1 font-mono text-[10px] font-bold text-amber-200 backdrop-blur">
+            <span id="country-map-badge" class="inline-flex items-center gap-1.5 border border-white/25 bg-blue-900/75 px-2 py-1 font-mono text-[11px] font-bold text-amber-200 backdrop-blur">
               {profile.iso3} · {profile.iso2 || "—"}
             </span>
-            <span id="country-map-coords" class="font-mono text-[10px] text-slate-300"></span>
+            <span id="country-map-coords" class="font-mono text-[11px] text-blue-100"></span>
           </div>
-          <div class="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2 border border-white/10 bg-[#070d1a]/75 px-2.5 py-1.5 text-[10px] text-slate-300 backdrop-blur">
-            <span class="flex items-center gap-1.5 font-semibold text-cream">
+          <div class="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2 border border-white/20 bg-blue-900/80 px-2.5 py-1.5 text-[11px] text-white backdrop-blur">
+            <span class="flex items-center gap-1.5 font-semibold text-white">
               <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
               Hologramme 3D interactif
             </span>
@@ -105,8 +114,15 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
     <KpiTile id="country-kpi-debt" label="Dette publique" icon="ic-grid" accent="economy" />
   </section>
 
-  <section class="mt-1">
+  <section class="mt-1 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
     <p id="country-coverage" class="text-xs text-muted text-center"></p>
+    <button
+      id="country-api-refresh"
+      type="button"
+      class="shrink-0 border border-border bg-surface px-2.5 py-1 font-mono text-[11px] font-semibold text-brand transition-colors hover:border-brand/40"
+    >
+      Enrichir via l'API
+    </button>
   </section>
 
   <section id="analyse-pays" class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4 scroll-mt-24">
@@ -138,7 +154,7 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
       <div class="table-wrap">
         <table class="table table-cards w-full text-sm">
           <thead>
-            <tr class="text-left text-muted text-[11px] font-bold uppercase tracking-wide">
+            <tr class="text-left text-muted text-[11.5px] font-bold uppercase tracking-wide">
               <th scope="col" class="py-2 pr-2">Indicateur</th>
               <th scope="col" class="py-2 pr-2 text-right">2029</th>
               <th scope="col" class="py-2 text-right">MASE</th>
@@ -155,7 +171,7 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
       <div class="table-wrap">
         <table class="table table-cards w-full text-sm">
           <thead>
-            <tr class="text-left text-muted text-[11px] font-bold uppercase tracking-wide">
+            <tr class="text-left text-muted text-[11.5px] font-bold uppercase tracking-wide">
               <th scope="col" class="py-2 pr-3">Indicateur</th>
               <th scope="col" class="py-2 pr-3 text-right">Valeur</th>
               <th scope="col" class="py-2 pr-3 text-right">Rang Afrique</th>

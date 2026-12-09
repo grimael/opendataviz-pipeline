@@ -8,8 +8,8 @@ import { COLORS, textColor, gridColor, compactNumber, radarOpts, chartAria } fro
 import { API_BASE_URL } from "./config";
 import type { DashboardData } from "./types";
 import { POLE_META } from "./types";
-import { configuredSources, indicatorSource } from "./catalogue";
-import { mountCountry3DMap } from "./countryFlag3d";
+import { configuredSources, indicatorSource, sourceLabel } from "./catalogue";
+import { canRender3D, whenIdle } from "./render-mode";
 
 declare global {
   interface Window {
@@ -304,12 +304,12 @@ function renderScores() {
     const band = c.score === null ? "N/A" : scoreBand(c.score);
     const partial = c.coverage < 0.5 ? " · partiel" : "";
     return `<div class="min-w-0 rounded-xl border border-border/70 bg-canvas/40 p-2.5">
-      <div class="text-[8.5px] font-bold uppercase tracking-[0.1em] ${accentText} truncate">${c.label}</div>
+      <div class="text-[11px] font-bold uppercase tracking-[0.1em] ${accentText} truncate">${c.label}</div>
       <div class="flex items-baseline gap-1 mt-1">
         <span class="font-display text-[20px] font-extrabold num leading-none">${value}</span>
-        <span class="text-[8px] text-muted">/100</span>
+        <span class="text-[11px] text-muted">/100</span>
       </div>
-      <div class="mt-1 text-[8.5px] text-muted truncate">Note ${band} · ${Math.round(c.coverage * 100)} % obs.${partial}</div>
+      <div class="mt-1 text-[11px] text-muted truncate">Note ${band} · ${Math.round(c.coverage * 100)} % obs.${partial}</div>
     </div>`;
   };
 
@@ -335,7 +335,7 @@ function renderScores() {
     : 0;
   setText(
     "country-coverage",
-    `Couverture observée moyenne des composantes : ${averageCoverage} %. Les valeurs imputées restent utilisées mais signalées · calcul local (API indisponible).`
+    `Couverture observée moyenne des composantes : ${averageCoverage} %. Les valeurs imputées restent utilisées mais signalées · calcul local, API non interrogée.`
   );
 }
 
@@ -351,6 +351,7 @@ function renderRadar() {
   const socScores = allScores.filter((s) => s.key === "social" || s.key === "education");
 
   if (canvasEco) {
+    Chart.getChart(canvasEco)?.destroy();
     chartAria(
       canvasEco,
       `Scores macroéconomiques et infrastructure de ${profileOf(ISO3).name} : ${ecoScores.map((s) => `${s.label} ${Math.round(s.score ?? 0)} sur 100`).join(", ")}`
@@ -381,6 +382,7 @@ function renderRadar() {
   }
 
   if (canvasSoc) {
+    Chart.getChart(canvasSoc)?.destroy();
     chartAria(
       canvasSoc,
       `Scores humains, santé et éducation de ${profileOf(ISO3).name} : ${socScores.map((s) => `${s.label} ${Math.round(s.score ?? 0)} sur 100`).join(", ")}`
@@ -476,7 +478,7 @@ function renderSummary() {
   flags.innerHTML = flagsText
     .map(
       (text) =>
-        `<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-surface-2 text-muted">${text}</span>`
+        `<span class="text-[11.5px] font-semibold px-2.5 py-1 rounded-none bg-surface-2 text-muted">${text}</span>`
     )
     .join("");
 }
@@ -534,7 +536,7 @@ function initChartControls() {
   function updateIndicators(initial?: string) {
     const items = available.filter((item) => !pole.value || item.category === pole.value);
     const prior = initial ?? select.value;
-    select.replaceChildren(...items.map((item) => new Option(item.name, item.short_name)));
+    select.replaceChildren(...items.map((item) => new Option(item.label_fr ?? item.name, item.short_name)));
     select.value = items.find((item) => item.short_name === prior)?.short_name
       ?? CHART_INDICATORS.find((short) => items.some((item) => item.short_name === short))
       ?? items[0]?.short_name ?? "";
@@ -764,6 +766,14 @@ function renderKpis() {
         ? `${formatValue(value, short)}${imputed ? " (est.)" : ""}`
         : "N/A"
     );
+    const meta = Object.values(DATA.indicators).flat().find((item) => item.short_name === short);
+    const year = [...(p.trends?.[short] ?? [])].reverse().find((point) => point.value != null)?.year;
+    const source = document.getElementById(`${id}-source`);
+    if (source) {
+      source.textContent = meta
+        ? `${sourceLabel(indicatorSource(meta))}${year ? ` · ${year}` : ""}${imputed ? " · estimé" : " · observé"}`
+        : "Provenance non renseignée";
+    }
   }
 }
 
@@ -778,14 +788,50 @@ async function renderCountryMap() {
   }
 
   if (container3d) {
-    try {
-      mountCountry3DMap(container3d, ISO3, profile.iso2 || "", profile);
-    } catch (error) {
-      console.warn("Carte 3D indisponible", error);
-      container3d.innerHTML =
-        '<p class="p-6 text-center text-xs text-muted">La carte 3D n\'est pas disponible sur cet appareil. Les indicateurs, scores et tableaux ci-dessous restent complets.</p>';
-    }
+    if (!canRender3D()) return;
+    whenIdle(async () => {
+      try {
+        const { mountCountry3DMap } = await import("./countryFlag3d");
+        mountCountry3DMap(container3d, ISO3, profile.iso2 || "", profile);
+      } catch (error) {
+        console.warn("Carte 3D indisponible", error);
+        container3d.innerHTML =
+          '<p class="p-6 text-center text-xs text-muted">La carte 3D n\'est pas disponible sur cet appareil. Les indicateurs, scores et tableaux ci-dessous restent complets.</p>';
+      }
+    });
   }
+}
+
+function initApiRefresh() {
+  const button = document.getElementById("country-api-refresh") as HTMLButtonElement | null;
+  if (!button) return;
+
+  button.addEventListener("click", async () => {
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = "Connexion…";
+    try {
+      const response = await fetch(`${API_BASE_URL}/v1/countries/${ISO3}/intelligence`, {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      API = (await response.json()) as ApiIntelligence;
+      renderKpis();
+      renderScores();
+      renderRadar();
+      renderSummary();
+      renderProjections();
+      renderRegional();
+      button.textContent = "API connectée ✓";
+    } catch {
+      button.textContent = "API indisponible";
+    } finally {
+      window.setTimeout(() => {
+        button.disabled = false;
+        button.textContent = original;
+      }, 2600);
+    }
+  });
 }
 
 async function main() {
@@ -793,14 +839,10 @@ async function main() {
   if (!DATA.profiles[ISO3]) return;
   initChartControls();
 
-  try {
-    const response = await fetch(`${API_BASE_URL}/v1/countries/${ISO3}/intelligence`);
-    if (response.ok) {
-      API = (await response.json()) as ApiIntelligence;
-    }
-  } catch {
-    API = null;
-  }
+  // The public instance is cross-origin and often asleep. We do not call it at
+  // load time: that produced a console CORS error and a needless request on
+  // every visit. The "Enrichir via l'API" button opts in explicitly.
+  API = null;
 
   renderKpis();
   renderScores();
@@ -809,6 +851,7 @@ async function main() {
   renderProjections();
   renderRegional();
   renderCountryMap();
+  initApiRefresh();
 }
 
 main();

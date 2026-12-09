@@ -35,7 +35,7 @@
 .africa-map-segment {
   border-radius: 0.45rem;
   padding: 0.3rem 0.55rem;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--color-muted);
   transition: background var(--duration-fast) ease, color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
@@ -65,7 +65,7 @@
   border: 1px solid var(--color-border);
   border-radius: 999px;
   padding: 0.24rem 0.55rem;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--color-muted);
   background: var(--color-surface);
@@ -150,7 +150,7 @@
   border-radius: 0.3rem;
   padding: 0.05rem 0.3rem;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 11px;
   color: var(--color-muted);
 }
 
@@ -283,7 +283,7 @@
   padding: 0.2rem 0.45rem;
   border-radius: 0.4rem;
   background: color-mix(in srgb, var(--color-canvas) 80%, transparent);
-  font-size: 8.5px;
+  font-size: 11px;
   line-height: 1.3;
   color: var(--color-muted);
   text-align: right;
@@ -303,7 +303,7 @@
   border-radius: 0.25rem;
   padding: 0 0.25rem;
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--color-muted);
   letter-spacing: 0.04em;
@@ -311,6 +311,81 @@
 
 .africa-map-panel {
   overflow-y: auto;
+}
+
+.africa-map-year {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: none;
+  border: 1px solid var(--color-border);
+  border-radius: 0.55rem;
+  background: var(--color-surface);
+  padding: 0.25rem 0.5rem;
+}
+
+.africa-map-year label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-muted);
+}
+
+.africa-map-year select {
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-ink);
+  outline: none;
+  cursor: pointer;
+}
+
+.africa-map-year select:disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.africa-map-legend-hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgb(15 23 42 / 0.55) 0,
+    rgb(15 23 42 / 0.55) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  background-color: var(--color-surface-3);
+}
+
+.africa-map-sheet-backdrop {
+  display: none;
+}
+
+@media (max-width: 1149px) {
+  .africa-map-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: rgb(15 23 42 / 0.4);
+    backdrop-filter: blur(2px);
+  }
+
+  .africa-map-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 80;
+    max-height: 78dvh;
+    overflow-y: auto;
+    border-top: 1px solid var(--color-border) !important;
+    border-radius: 0 !important;
+    background: var(--color-surface);
+    box-shadow: 0 -24px 60px -24px rgb(15 23 42 / 0.45);
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
 }
 
 .africa-map-profile-row {
@@ -378,11 +453,11 @@
     max-height: 380px;
   }
   .africa-map-legend {
-    width: 136px;
+    width: 160px;
     padding: 0.35rem 0.45rem;
   }
   .africa-map-hint {
     max-width: 38%;
-    font-size: 8px;
+    font-size: 11px;
   }
 }

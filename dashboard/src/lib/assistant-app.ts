@@ -83,14 +83,14 @@ async function checkApiStatus(): Promise<boolean> {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     statusLabel.textContent = "En ligne";
     statusEl.className =
-      "inline-flex items-center gap-1 border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300";
+      "inline-flex items-center gap-1 border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-0.5 text-[11px] font-bold text-emerald-300";
     statusDot.className = "h-1.5 w-1.5 bg-emerald-400";
     statusEl.title = "L'API OpenDataViz répond.";
     return true;
   } catch {
     statusLabel.textContent = "Hors ligne";
     statusEl.className =
-      "inline-flex items-center gap-1 border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-bold text-amber-300";
+      "inline-flex items-center gap-1 border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[11px] font-bold text-amber-300";
     statusDot.className = "h-1.5 w-1.5 bg-amber-400";
     statusEl.title = "L'API est injoignable : les réponses du copilote peuvent échouer.";
     return false;
@@ -225,13 +225,13 @@ function renderToolBadges(tools: ToolTrace[]): string {
     })
     .map((tool) => {
       const label = TOOL_LABELS[tool.name] ?? tool.name;
-      return `<span class="inline-flex items-center gap-1 rounded-full border border-cyan/20 bg-cyan/10 px-2 py-0.5 text-[9.5px] font-semibold text-cyan">
+      return `<span class="inline-flex items-center gap-1 rounded-none border border-cyan/20 bg-cyan/10 px-2 py-0.5 text-[11px] font-semibold text-cyan">
         <svg width="9" height="9"><use href="#ic-node"/></svg>${escapeHtml(label)}
       </span>`;
     })
     .join("");
   return `<div class="flex flex-wrap items-center gap-1.5">
-    <span class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Outils</span>${chips}
+    <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Outils</span>${chips}
   </div>`;
 }
 
@@ -244,16 +244,16 @@ function renderCitations(citations: Citation[]): string {
       const dotClass = citation.kind === "model" ? "bg-gold" : "bg-cyan";
       const body = `<span class="h-1 w-1 shrink-0 rounded-full ${dotClass}"></span>
         <span class="max-w-[16rem] truncate">${label}</span>
-        <span class="text-[8px] uppercase tracking-[0.1em] text-muted/60">${kind}</span>`;
+        <span class="text-[11px] uppercase tracking-[0.1em] text-muted/60">${kind}</span>`;
       if (url) {
-        return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${label} — ${kind}" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[10px] font-semibold text-muted transition-colors hover:border-cyan/40 hover:text-ink">${body}${ICON_EXTERNAL}</a>`;
+        return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${label} — ${kind}" class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-semibold text-muted transition-colors hover:border-cyan/40 hover:text-ink">${body}${ICON_EXTERNAL}</a>`;
       }
-      return `<span class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[10px] font-semibold text-muted">${body}</span>`;
+      return `<span class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-semibold text-muted">${body}</span>`;
     })
     .join("");
   if (!items) return "";
   return `<div class="flex flex-wrap items-center gap-1.5">
-    <span class="text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Sources</span>${items}
+    <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Sources</span>${items}
   </div>`;
 }
 
@@ -342,12 +342,12 @@ function appendAssistantMessage(text: string, tools: ToolTrace[], citations: Cit
   const followUps = buildFollowUps(intent);
   const followUpsHtml = followUps.length
     ? `<div class="mt-0.5 w-full rounded-xl border border-border/70 bg-surface/60 p-2">
-        <div class="px-1 pb-1 text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Continuer l'analyse</div>
+        <div class="px-1 pb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Continuer l'analyse</div>
         <div class="flex flex-col gap-0.5">
           ${followUps
             .map(
               (question) =>
-                `<button type="button" data-followup="${escapeHtml(question)}" class="group flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-[11.5px] font-medium text-ink/90 transition-colors hover:bg-surface-2">
+                `<button type="button" data-followup="${escapeHtml(question)}" class="group flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-[12px] font-medium text-ink/90 transition-colors hover:bg-surface-2">
                   ${ICON_ARROW}<span class="min-w-0 truncate">${escapeHtml(question)}</span>
                 </button>`
             )
@@ -368,7 +368,7 @@ function appendAssistantMessage(text: string, tools: ToolTrace[], citations: Cit
         </div>
         ${renderCitations(citations)}
         <div class="flex items-center gap-2">
-          <button type="button" data-copy class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[10px] font-semibold text-muted transition-colors hover:border-cyan/40 hover:text-ink">
+          <button type="button" data-copy class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-semibold text-muted transition-colors hover:border-cyan/40 hover:text-ink">
             ${ICON_COPY}<span>Copier</span>
           </button>
         </div>
@@ -405,7 +405,7 @@ function appendTypingIndicator(): HTMLElement {
         <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan" style="animation-delay:150ms"></span>
         <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-cyan" style="animation-delay:300ms"></span>
       </span>
-      <span class="text-[11px] text-muted">Interrogation de l'entrepôt…</span>
+      <span class="text-[11.5px] text-muted">Interrogation de l'entrepôt…</span>
     </div>`;
   messagesEl.appendChild(el);
   scrollToBottom();

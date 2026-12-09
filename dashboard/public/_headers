@@ -1,10 +1,14 @@
 # Security & caching headers (Render / Netlify / Cloudflare Pages compatible)
+
 /*
   X-Content-Type-Options: nosniff
-  X-Frame-Options: SAMEORIGIN
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://opendataviz-api.onrender.com; media-src 'self'; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: geolocation=(), microphone=(), camera=()
+  Permissions-Policy: geolocation=(), microphone=(), camera=(), payment=(), usb=()
   Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
   X-DNS-Prefetch-Control: on
 
 /data/*
@@ -18,3 +22,8 @@
 
 /og-image.jpg
   Cache-Control: public, max-age=604800
+
+# Internal QA harness: never index or cache it.
+/__qa.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

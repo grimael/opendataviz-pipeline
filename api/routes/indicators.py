@@ -11,7 +11,7 @@ router = APIRouter(tags=["indicators"])
 
 @router.get("/indicators", response_model=dict[str, list[IndicatorOut]])
 def list_indicators(
-    pole: str | None = Query(None, description=f"Filter to one pole: {', '.join(POLES)}"),
+    pole: str | None = Query(None, max_length=32, description=f"Filter to one pole: {', '.join(POLES)}"),
     conn: duckdb.DuckDBPyConnection = Depends(get_connection),
 ):
     """List indicators grouped by pole (Economy / Health / Education / Infrastructure)."""

@@ -11,16 +11,18 @@ interface Props {
 const { id, label, icon, class: className = "", captionId, caption } = Astro.props;
 ---
 
-<article data-tilt-3d class:list={["kpi-tile card group relative min-w-0 overflow-hidden p-4 sm:p-5", className]}>
-  <div class="relative z-[1]">
-    <div class="flex items-start justify-between gap-3">
-      <span class="max-w-[9rem] text-[11px] font-bold uppercase leading-tight tracking-[0.14em] text-slate-500">{label}</span>
-      <span class="kpi-icon grid h-8 w-8 shrink-0 place-items-center border border-slate-200 bg-slate-50 text-blue-700 transition-colors duration-300 group-hover:border-blue-200 group-hover:bg-blue-50" aria-hidden="true">
-        <svg width="14" height="14"><use href={`#${icon}`} /></svg>
+<article data-tilt-3d class:list={["kpi-tile card group relative flex h-full min-w-0 flex-col justify-between overflow-hidden p-4", className]}>
+  <div class="relative z-[1] flex h-full flex-col justify-between">
+    <div class="flex min-h-[2.1rem] items-start justify-between gap-2">
+      <span class="min-w-0 flex-1 break-words text-[10.5px] font-bold uppercase leading-snug tracking-[0.08em] text-slate-500">{label}</span>
+      <span class="kpi-icon grid h-7 w-7 shrink-0 place-items-center border border-slate-200 bg-slate-50 text-blue-700 transition-colors duration-300 group-hover:border-blue-200 group-hover:bg-blue-50" aria-hidden="true">
+        <svg width="13" height="13"><use href={`#${icon}`} /></svg>
       </span>
     </div>
-    <div id={id} class:list={["stat-value mt-4 break-words text-[26px] text-slate-900 sm:text-[30px]"]}>—</div>
-    {captionId && <div id={captionId} class="mt-1 truncate text-[11.5px] font-medium text-blue-700">{caption}</div>}
-    <p id={id ? `${id}-source` : undefined} class="mt-1.5 truncate font-mono text-[11px] text-muted">Provenance</p>
+    <div class="mt-3">
+      <div id={id} class:list={["stat-value break-words text-[22px] leading-tight text-slate-900 sm:text-[24px]"]}>—</div>
+      {captionId && <div id={captionId} class="mt-1 truncate text-[11.5px] font-medium text-blue-700">{caption}</div>}
+      <p id={id ? `${id}-source` : undefined} class="mt-1.5 truncate font-mono text-[11px] text-muted">Provenance</p>
+    </div>
   </div>
 </article>

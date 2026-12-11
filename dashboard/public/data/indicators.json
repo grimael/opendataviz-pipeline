@@ -36,13 +36,6 @@
       "source": "worldbank"
     },
     {
-      "code": "NY.GDP.MKTP.CD",
-      "short_name": "gdp",
-      "name": "GDP (current US$)",
-      "unit": "US$",
-      "source": "worldbank"
-    },
-    {
       "code": "NY.GDP.MKTP.KD.ZG",
       "short_name": "gdp_growth",
       "name": "GDP Growth (annual %)",

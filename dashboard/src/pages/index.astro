@@ -117,6 +117,8 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
   </section>
 
   <script>
+    import { canRender3D, whenIdle } from "../lib/render-mode";
+
     const startGlobe = async () => {
       const container = document.getElementById("hero-globe-3d");
       if (!container) return;
@@ -130,20 +132,12 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
       }
     };
 
-    // three.js is heavy. The globe only mounts on large, precise-pointer
-    // screens that are not asking for reduced motion; everywhere else the
-    // static SVG poster (same art direction, zero JS) stays in place.
-    const wants3D =
-      window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches &&
-      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    if (wants3D) {
-      const idle = window.requestIdleCallback;
-      if (typeof idle === "function") {
-        idle(startGlobe, { timeout: 2200 });
-      } else {
-        window.setTimeout(startGlobe, 220);
-      }
+    // three.js is heavy. Boot it when the device can afford it (desktop or
+    // mobile), except for reduced motion, data saver and very low-end phones.
+    // The static SVG poster stays in place until the idle callback fires and
+    // also serves as the fallback if WebGL fails.
+    if (canRender3D()) {
+      whenIdle(startGlobe, 2200);
     }
   </script>
 </Layout>

@@ -3,6 +3,7 @@
  * Renders the accurate country polygon shape extruded in 3D with the official flag draped on top
  */
 import * as THREE from "three";
+import { webglPixelRatio } from "./render-mode";
 
 // High quality canvas flag generator for all 54 African countries
 export function generateFlagCanvas(iso3: string, iso2: string, width = 600, height = 400): HTMLCanvasElement {
@@ -597,7 +598,7 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(webglPixelRatio());
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.setAttribute("aria-hidden", "true");

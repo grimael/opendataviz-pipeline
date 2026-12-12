@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { webglPixelRatio } from "./render-mode";
 
 /**
  * 3D Data Pipeline Visualizer for Méthodologie (resources.astro)
@@ -18,7 +19,7 @@ export function initPipeline3D(containerId: string = "pipeline-3d-canvas") {
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(webglPixelRatio());
   renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
@@ -227,7 +228,7 @@ export function initStatStudio3D(containerId: string = "studio-cube-3d") {
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(webglPixelRatio());
   renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
@@ -397,7 +398,7 @@ export function initAssistantOrb3D(containerId: string = "assistant-orb-3d") {
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(webglPixelRatio());
   renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
@@ -542,7 +543,7 @@ export function initApiGateway3D(containerId: string = "api-gateway-3d") {
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(webglPixelRatio());
   renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
@@ -696,7 +697,7 @@ export function initDataVault3D(containerId: string = "data-vault-3d") {
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(webglPixelRatio());
   renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 

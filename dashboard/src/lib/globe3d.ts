@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { webglPixelRatio } from "./render-mode";
 
 /**
  * Interactive 3D Holographic Globe for OpenDataViz Africa
@@ -18,7 +19,7 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setSize(width, height);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(webglPixelRatio());
   // Purely decorative: the same information is available as text and charts.
   renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);

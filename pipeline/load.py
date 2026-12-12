@@ -203,8 +203,31 @@ def load_facts(
     conn: duckdb.DuckDBPyConnection,
     facts: list[dict],
 ) -> None:
-    """Load the fact table."""
-    conn.execute("DELETE FROM fact_indicators")
+    """Load the fact table without dropping series that were not refreshed.
+
+    A transient World Bank failure returns no records for one indicator. The
+    previous implementation deleted the whole table first, so that single
+    failure erased the indicator's entire history (this is how total GDP once
+    disappeared from the warehouse). Facts are now replaced per indicator:
+    indicators absent from this run keep their last known series.
+    """
+    incoming_codes = {
+        row["indicator_code"]
+        for row in facts
+        if row.get("indicator_code")
+    }
+    if incoming_codes:
+        placeholders = ",".join("?" for _ in incoming_codes)
+        conn.execute(
+            f"""
+            DELETE FROM fact_indicators
+            WHERE indicator_key IN (
+                SELECT indicator_key FROM dim_indicator
+                WHERE indicator_code IN ({placeholders})
+            )
+            """,
+            list(incoming_codes),
+        )
 
     batch_size = 1000
     total = 0
@@ -232,7 +255,7 @@ def load_facts(
             )
         total += len(batch)
 
-    logger.info("Loaded %s fact records", total)
+    logger.info("Loaded %s fact records across %s refreshed indicators", total, len(incoming_codes))
 
 
 def update_country_metadata(

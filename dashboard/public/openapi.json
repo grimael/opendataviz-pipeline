@@ -608,15 +608,15 @@
         "tags": [
           "v1"
         ],
-        "summary": "Chat agent (compatibilité)",
+        "summary": "Chat agent (LLM + 18 outils)",
         "operationId": "agentChat",
-        "description": "Assistant conversationnel ancré sur l'entrepôt. Limité à 6 requêtes/minute et 40/heure. Accepte les requêtes d'un navigateur provenant de l'interface OpenDataViz, ou de tout client présentant une clé API.",
+        "description": "Assistant conversationnel ancré sur l'entrepôt : LLM + 18 outils (séries, classements, projections, croissance, agrégats régionaux, corrélation, outliers, top movers, couverture, digital twin, génération de graphiques, recherche documentaire, requête SQL garde-fou). Réponse étiquetée observé/imputé/projeté avec citations. Limité à 6 requêtes/minute et 40/heure. Origine du site ou clé API.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CopilotRequest"
+                "$ref": "#/components/schemas/AgentChatRequest"
               }
             }
           }
@@ -627,7 +627,61 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CopilotResponse"
+                  "$ref": "#/components/schemas/AgentChatResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "x-rate-limit": "6/minute et 40/heure, origine du site ou clé API",
+        "security": [
+          {},
+          {
+            "apiKeyAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/agent/chat/stream": {
+      "post": {
+        "tags": [
+          "agent"
+        ],
+        "summary": "Chat agent en streaming (SSE)",
+        "operationId": "agentChatStream",
+        "description": "Même boucle d'agent que /agent/chat, diffusée en Server-Sent Events. Événements : delta (texte), tool (outil exécuté), done (citations + outils), error. Limité à 6 requêtes/minute et 40/heure. Origine du site ou clé API. Événement `done` : citations, journal d'outils et `charts` (specs prêtes à rendre).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Flux Server-Sent Events.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -1325,6 +1379,175 @@
                 }
               }
             ]
+          }
+        }
+      },
+      "AgentChatMessage": {
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "AgentChatRequest": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "history": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "$ref": "#/components/schemas/AgentChatMessage"
+            }
+          }
+        }
+      },
+      "AgentToolCall": {
+        "type": "object",
+        "required": [
+          "name",
+          "args"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "args": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "AgentChatResponse": {
+        "type": "object",
+        "required": [
+          "reply",
+          "tool_calls",
+          "citations",
+          "charts"
+        ],
+        "properties": {
+          "reply": {
+            "type": "string"
+          },
+          "tool_calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentToolCall"
+            }
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CopilotCitation"
+            }
+          },
+          "charts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentChart"
+            }
+          }
+        }
+      },
+      "AgentChart": {
+        "type": "object",
+        "required": [
+          "kind",
+          "title"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "line",
+              "bar",
+              "scatter"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "data": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "color": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "x_label": {
+            "type": "string"
+          },
+          "y_label": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
           }
         }
       }

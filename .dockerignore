@@ -14,7 +14,4 @@ data/
 __pycache__/
 .pytest_cache/
 *.pyc
-README.md
-SECURITY.md
-DEPLOY.md
 LICENSE

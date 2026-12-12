@@ -18,6 +18,10 @@ COPY --chown=app:app pipeline/ pipeline/
 COPY --chown=app:app ingest/ ingest/
 COPY --chown=app:app api/ api/
 
+# Documentation corpus for the agent's retrieval tool (api/knowledge.py).
+COPY --chown=app:app README.md SECURITY.md DEPLOY.md ./
+COPY --chown=app:app audit/ audit/
+
 # Bake a fresh warehouse + dashboard JSON into the image at build time (needs
 # network access to the World Bank API during `docker build`). Free hosting
 # tiers (e.g. Render) don't offer a persistent disk, so the data can't be

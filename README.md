@@ -210,7 +210,11 @@ FastAPI, documentée en direct sur `/docs` (Swagger) et `/redoc`. Chaque route l
 | `GET /v1/countries/{iso3}/intelligence` | Digital twin pays : scores économie/santé/éducation/infrastructures, couverture observée, valeurs clés, rangs régionaux et projections fiables |
 | `POST /v1/copilot/ask` | Copilote ancré sur l'entrepôt : réponse, citations, outils utilisés et intention détectée |
 | `GET /v1/meta` | Métadonnées publiques : couverture, version, catalogue d'endpoints et paliers |
-| GET /export/bundle?indicators=A,B | Export groupé de plusieurs indicateurs en CSV, Excel ou Parquet (scope observé/complet) |
+| `GET /export/bundle?indicators=A,B` | Export groupé de plusieurs indicateurs en CSV, Excel ou Parquet (scope observé/complet) |
+| `GET /export/{indicator}` | Téléchargement d'un indicateur en CSV / Excel / Stata / SPSS / Parquet |
+| `GET /health` | Connectivité de l'entrepôt, comptes de lignes, dernier score qualité et état de configuration du LLM |
+| `POST /agent/chat` | Assistant conversationnel complet (LLM + 18 outils, réponse sourcée) |
+| `POST /agent/chat/stream` | Même agent, diffusé en Server-Sent Events (texte + outils + citations + graphiques) |
 
 ### Copilote (LangGraph)
 
@@ -227,17 +231,29 @@ curl -X POST "$API_BASE_URL/v1/copilot/ask" \
 ```
 
 La réponse expose `answer`, `citations`, `tools_used`, `intent` et `mode`
-(`deterministic`). Une couche LLM pourra enrichir la formulation sans changer
-le contrat ni la couche d'outils.
-| `GET /export/{indicator}` | Téléchargement d'un indicateur en CSV / Excel / Stata / SPSS / Parquet |
-| `GET /health` | Connectivité de l'entrepôt, comptes de lignes, dernier score qualité et état de configuration du LLM |
-| `POST /agent/chat` | Assistant conversationnel (voir ci-dessous) |
+(`deterministic`). Voir la section « L'assistant conversationnel » ci-dessous
+pour l'agent LLM qui sert de cerveau principal.
 
 Tous les paramètres de requête qui sélectionnent un format, un scope ou un pôle sont validés par FastAPI lui-même via une regex/enum fixe (`Query(pattern=...)`), et chaque requête SQL de chaque route est paramétrée — aucune requête construite par concaténation n'inclut jamais directement une valeur fournie par le client.
 
 ## L'assistant conversationnel
 
-`POST /agent/chat` ancre un LLM (Groq ou Gemini, function calling compatible OpenAI) dans l'entrepôt de données en direct : il dispose de 8 outils (`api/agent_tools.py`) qui reflètent un à un les routes REST — lister indicateurs/pays, récupérer une série temporelle, classer les pays, récupérer des projections, construire une fiche pays, comparer des pays, et vérifier la qualité des données — de sorte que chaque chiffre donné en réponse est récupéré en direct et étiqueté observé / imputé / projeté, jamais rappelé des données d'entraînement du modèle. Un plafond strict (`MAX_TOOL_ROUNDS = 4`) empêche toute boucle d'appels d'outils incontrôlée, et les échecs fournisseur (limite de débit, clé invalide, timeout) sont traduits en messages courts en français plutôt que de laisser fuir le corps brut de l'erreur du fournisseur.
+`POST /agent/chat` (et sa variante streaming `POST /agent/chat/stream`) ancre un LLM (Groq ou Gemini, function calling compatible OpenAI) dans l'entrepôt de données en direct. L'agent est le **cerveau principal** de l'interface : le copilote déterministe `/v1/copilot/ask` ne sert plus que de repli lorsque le fournisseur LLM est indisponible.
+
+L'agent dispose de **18 outils** (`api/agent_tools.py`) :
+
+- **Catalogue** : lister indicateurs et pays.
+- **Séries** : série temporelle, classement, comparaison de pays, fiche pays, digital twin (scores percentiles, rangs, projections fiables).
+- **Projections** : projections backtestées jugées fiables, avec méthode, MASE et année de base.
+- **Analyse** : croissance et CAGR, agrégats régionaux (moyenne/médiane/somme/min/max), corrélation de Pearson entre deux indicateurs, détection d'outliers (z-score), top movers entre deux années.
+- **Qualité** : couverture observée vs imputée par pays, par indicateur ou par pôle, et score qualité global.
+- **Visuels** : `make_chart` génère une spec de graphique (courbe, barres, nuage de points) rendue dans la conversation, exportable en PNG et CSV.
+- **Documentation (RAG)** : `search_documentation` retrouve les passages pertinents du README, de SECURITY.md, de DEPLOY.md et de l'audit (méthodologie, imputation, projections, qualité, sécurité) via un index BM25 local — aucun service d'embeddings ni appel réseau.
+- **SQL garde-fou** : `run_sql` exécute une requête SELECT en lecture seule sur les seules tables de l'entrepôt, sans commentaire, sans instruction multiple, sans fonction fichier, avec un plafond de 200 lignes (`api/sql_guard.py`).
+
+Chaque chiffre est récupéré en direct et étiqueté observé / imputé / projeté, jamais rappelé des données d'entraînement du modèle. La réponse inclut les **citations** des sources réellement interrogées et, le cas échéant, les **specs de graphiques** (`charts`). Le streaming SSE émet des événements `delta` (texte), `tool` (outil exécuté), `done` (citations + journal d'outils + graphiques) et `error`. Un plafond strict (`MAX_TOOL_ROUNDS = 6`, `max_tokens = 2200`) empêche toute boucle incontrôlée, et les échecs fournisseur (limite de débit, clé invalide, timeout) sont traduits en messages courts en français plutôt que de laisser fuir le corps brut de l'erreur du fournisseur.
+
+Côté navigateur, l'ordre de repli est : streaming de l'agent → agent non-streaming → copilote déterministe. L'interface affiche les outils utilisés, les sources et des suggestions de suivi.
 
 ## Sécurité
 
@@ -263,7 +279,7 @@ opendataviz-pipeline/
 │   ├── db.py                    # Connexion DuckDB read-only par requête
 │   ├── limiter.py                # Instance slowapi Limiter partagée
 │   ├── llm.py                    # Abstraction client Groq/Gemini pour l'assistant
-│   ├── agent_tools.py            # 8 outils function-calling + dispatcher
+│   ├── agent_tools.py            # 18 outils function-calling + dispatcher
 │   ├── models.py                  # Modèles de réponse Pydantic
 │   ├── utils.py                    # Résolution du code indicateur
 │   ├── routes/                      # /indicators /countries /data /projections /export /health /agent

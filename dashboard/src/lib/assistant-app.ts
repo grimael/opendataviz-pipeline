@@ -4,6 +4,8 @@ declare global {
   }
 }
 
+import { normalizeCharts, type ChartSpec } from "./chat-chart-spec";
+
 const API_BASE_URL = window.__API_BASE_URL__;
 
 interface ChatMessage {
@@ -32,6 +34,8 @@ interface CopilotResponse {
 interface AgentChatResponse {
   reply: string;
   tool_calls?: unknown;
+  citations?: unknown;
+  charts?: unknown;
 }
 
 const TOOL_LABELS: Record<string, string> = {
@@ -46,6 +50,16 @@ const TOOL_LABELS: Record<string, string> = {
   get_country_profile: "Fiche pays",
   compare_countries: "Comparaison de pays",
   get_data_quality: "Qualité des données",
+  get_indicator_growth: "Croissance / CAGR",
+  get_regional_aggregate: "Agrégat régional",
+  get_correlation: "Corrélation",
+  get_outliers: "Valeurs atypiques",
+  get_top_movers: "Plus fortes évolutions",
+  get_coverage: "Couverture des données",
+  get_country_intelligence: "Digital twin",
+  make_chart: "Graphique",
+  search_documentation: "Documentation",
+  run_sql: "Requête SQL",
 };
 
 const ICON_COPY = `<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></g></svg>`;
@@ -334,7 +348,13 @@ function appendUserMessage(text: string) {
   scrollToBottom();
 }
 
-function appendAssistantMessage(text: string, tools: ToolTrace[], citations: Citation[], intent: string) {
+function appendAssistantMessage(
+  text: string,
+  tools: ToolTrace[],
+  citations: Citation[],
+  intent: string,
+  charts: ChartSpec[] = []
+) {
   emptyEl.classList.add("hidden");
   const wrap = document.createElement("div");
   wrap.className = "flex w-full flex-col items-start gap-2 rise";
@@ -366,6 +386,7 @@ function appendAssistantMessage(text: string, tools: ToolTrace[], citations: Cit
         <div class="rounded-2xl rounded-tl-md border border-border bg-surface-2/70 px-4 py-3 text-[13px] leading-relaxed text-ink [&_li]:my-0.5 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_strong]:text-ink">
           ${renderMarkdown(text)}
         </div>
+        ${charts.length ? '<div data-charts class="flex w-full flex-col gap-2"></div>' : ""}
         ${renderCitations(citations)}
         <div class="flex items-center gap-2">
           <button type="button" data-copy class="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-[11px] font-semibold text-muted transition-colors hover:border-cyan/40 hover:text-ink">
@@ -378,6 +399,16 @@ function appendAssistantMessage(text: string, tools: ToolTrace[], citations: Cit
 
   messagesEl.appendChild(wrap);
   scrollToBottom();
+
+  const chartHost = wrap.querySelector<HTMLElement>("[data-charts]");
+  if (chartHost && charts.length) {
+    // Chart.js is ~200 kB: load it only when the answer actually contains a
+    // chart, so a normal text answer keeps the assistant bundle small.
+    void import("./chat-chart").then(({ renderChartBlock }) => {
+      for (const spec of charts) chartHost.appendChild(renderChartBlock(spec));
+      scrollToBottom();
+    });
+  }
 
   wrap.querySelector<HTMLButtonElement>("[data-copy]")?.addEventListener("click", (event) => {
     const button = event.currentTarget as HTMLButtonElement;
@@ -410,6 +441,136 @@ function appendTypingIndicator(): HTMLElement {
   messagesEl.appendChild(el);
   scrollToBottom();
   return el;
+}
+
+interface StreamingView {
+  setBody: (text: string) => void;
+  setTools: (tools: ToolTrace[]) => void;
+  remove: () => void;
+}
+
+// Progressive assistant bubble used while the SSE stream is open. The final
+// message (citations, copy action, follow-ups) replaces it on completion.
+function createStreamingView(): StreamingView {
+  emptyEl.classList.add("hidden");
+  const wrap = document.createElement("div");
+  wrap.className = "flex w-full flex-col items-start gap-2 rise";
+  wrap.innerHTML = `
+    <div data-tools class="hidden flex-wrap items-center gap-1.5"></div>
+    <div class="flex w-full items-start gap-2.5">
+      <span class="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan/20 bg-cyan/10 text-cyan">
+        <svg width="14" height="14"><use href="#ic-spark"/></svg>
+      </span>
+      <div class="flex min-w-0 flex-1 flex-col gap-2 sm:max-w-[85%]">
+        <div data-body class="rounded-2xl rounded-tl-md border border-border bg-surface-2/70 px-4 py-3 text-[13px] leading-relaxed text-ink [&_li]:my-0.5 [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_strong]:font-bold [&_strong]:text-ink">
+          <span class="inline-flex items-center gap-2 text-[11.5px] text-muted">Interrogation de l'entrepôt…</span>
+        </div>
+      </div>
+    </div>`;
+  messagesEl.appendChild(wrap);
+  scrollToBottom();
+
+  const body = wrap.querySelector<HTMLElement>("[data-body]")!;
+  const toolsEl = wrap.querySelector<HTMLElement>("[data-tools]")!;
+
+  return {
+    setBody(text: string) {
+      body.innerHTML = renderMarkdown(text);
+      scrollToBottom();
+    },
+    setTools(tools: ToolTrace[]) {
+      toolsEl.classList.toggle("hidden", tools.length === 0);
+      toolsEl.classList.toggle("flex", tools.length > 0);
+      toolsEl.innerHTML = tools
+        .map(
+          (tool) =>
+            `<span class="inline-flex items-center gap-1 rounded-none border border-cyan/20 bg-cyan/10 px-2 py-0.5 text-[11px] font-semibold text-cyan"><svg width="9" height="9"><use href="#ic-node"/></svg>${escapeHtml(TOOL_LABELS[tool.name] ?? tool.name)}</span>`
+        )
+        .join("");
+    },
+    remove() {
+      wrap.remove();
+    },
+  };
+}
+
+async function tryStreamAgent(text: string, typing: HTMLElement): Promise<string | null> {
+  const res = await fetch(`${API_BASE_URL}/agent/chat/stream`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({ message: text, history: history.slice(0, -1) }),
+  });
+  if (!res.ok || !res.body) return null;
+
+  typing.remove();
+  const view = createStreamingView();
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let answer = "";
+  const tools: ToolTrace[] = [];
+  let citations: Citation[] = [];
+  let charts: ChartSpec[] = [];
+  let failure: string | null = null;
+
+  const handle = (payload: Record<string, unknown>) => {
+    switch (payload.type) {
+      case "delta":
+        if (typeof payload.text === "string") {
+          answer += payload.text;
+          view.setBody(answer);
+        }
+        break;
+      case "tool":
+        if (typeof payload.name === "string" && !tools.some((tool) => tool.name === payload.name)) {
+          tools.push({ name: payload.name });
+          view.setTools(tools);
+        }
+        break;
+      case "done":
+        citations = normalizeCitations(payload.citations);
+        charts = normalizeCharts(payload.charts);
+        break;
+      case "error":
+        failure = typeof payload.message === "string" ? payload.message : "Le fournisseur IA n'a pas répondu.";
+        break;
+    }
+  };
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary !== -1) {
+        const chunk = buffer.slice(0, boundary);
+        buffer = buffer.slice(boundary + 2);
+        boundary = buffer.indexOf("\n\n");
+        const line = chunk.split("\n").find((entry) => entry.startsWith("data: "));
+        if (!line) continue;
+        try {
+          handle(JSON.parse(line.slice(6)) as Record<string, unknown>);
+        } catch {
+          // Keep-alive or partial frame: ignore.
+        }
+      }
+    }
+  } finally {
+    view.remove();
+  }
+
+  if (failure) {
+    if (answer.trim()) {
+      appendAssistantMessage(answer, tools, citations, "help", charts);
+      appendErrorMessage(failure);
+      return answer;
+    }
+    throw new Error(failure);
+  }
+  if (!answer.trim()) throw new Error("Réponse vide");
+  appendAssistantMessage(answer, tools, citations, "help", charts);
+  return answer;
 }
 
 function appendErrorMessage(text: string, title = "Réponse indisponible.") {
@@ -445,52 +606,81 @@ async function sendMessage(raw: string) {
   const typing = appendTypingIndicator();
 
   try {
-    const v1 = await fetch(`${API_BASE_URL}/v1/copilot/ask`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: text }),
-    });
+    // 1) Streaming agent: the LLM is the primary brain and answers with tools.
+    try {
+      const streamed = await tryStreamAgent(text, typing);
+      if (streamed) {
+        history.push({ role: "assistant", content: streamed });
+        return;
+      }
+    } catch {
+      // Network or stream failure: fall through to the non-streaming paths.
+    }
 
-    if (v1.ok) {
-      const body = (await v1.json()) as CopilotResponse;
+    // 2) Non-streaming agent (same loop, useful when SSE is blocked by a proxy).
+    let agentDetail = "";
+    try {
+      const res = await fetch(`${API_BASE_URL}/agent/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text, history: history.slice(0, -1) }),
+      });
       typing.remove();
-      const answer = typeof body.answer === "string" ? body.answer : "";
-      appendAssistantMessage(
-        answer,
-        normalizeTools(body.tools_used),
-        normalizeCitations(body.citations),
-        body.intent ?? "help"
-      );
-      history.push({ role: "assistant", content: answer });
-      return;
+      if (res.ok) {
+        const data = (await res.json()) as AgentChatResponse;
+        const reply = typeof data.reply === "string" ? data.reply : "";
+        if (reply.trim()) {
+          appendAssistantMessage(
+            reply,
+            normalizeTools(data.tool_calls),
+            normalizeCitations(data.citations),
+            "help",
+            normalizeCharts(data.charts)
+          );
+          history.push({ role: "assistant", content: reply });
+          return;
+        }
+      } else {
+        const body = (await res.json().catch(() => ({}))) as { detail?: unknown };
+        agentDetail =
+          typeof body.detail === "string" ? body.detail : `Erreur ${res.status} — la question n'a pas pu être traitée.`;
+      }
+    } catch {
+      typing.remove();
     }
 
-    const res = await fetch(`${API_BASE_URL}/agent/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: text, history: history.slice(0, -1) }),
-    });
-
-    typing.remove();
-
-    if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { detail?: unknown };
-      const detail =
-        typeof body.detail === "string" ? body.detail : `Erreur ${res.status} — la question n'a pas pu être traitée.`;
-      appendErrorMessage(detail);
-      rollbackUserTurn();
-      return;
+    // 3) Deterministic copilot: still gives a grounded answer when the LLM is down.
+    try {
+      const v1 = await fetch(`${API_BASE_URL}/v1/copilot/ask`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: text }),
+      });
+      typing.remove();
+      if (v1.ok) {
+        const body = (await v1.json()) as CopilotResponse;
+        const answer = typeof body.answer === "string" ? body.answer : "";
+        if (answer.trim()) {
+          appendAssistantMessage(
+            answer,
+            normalizeTools(body.tools_used),
+            normalizeCitations(body.citations),
+            body.intent ?? "help"
+          );
+          history.push({ role: "assistant", content: answer });
+          return;
+        }
+      }
+    } catch {
+      typing.remove();
     }
 
-    const data = (await res.json()) as AgentChatResponse;
-    const reply = typeof data.reply === "string" ? data.reply : "";
-    appendAssistantMessage(reply, normalizeTools(data.tool_calls), [], "help");
-    history.push({ role: "assistant", content: reply });
-  } catch {
-    typing.remove();
-    appendErrorMessage("Impossible de contacter l'API OpenDataViz. Vérifie que le service est démarré et accessible.");
+    appendErrorMessage(
+      agentDetail || "Impossible de contacter l'API OpenDataViz. Vérifie que le service est démarré et accessible."
+    );
     rollbackUserTurn();
   } finally {
+    typing.remove();
     setSending(false);
   }
 }

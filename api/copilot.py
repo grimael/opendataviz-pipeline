@@ -33,9 +33,19 @@ CITATIONS: dict[str, dict[str, str]] = {
         "kind": "model",
         "url": "https://github.com/grimael/opendataviz-pipeline",
     },
+    "odip": {
+        "label": "ODIP — entrepôt OpenDataViz",
+        "kind": "dataset",
+        "url": "https://github.com/grimael/opendataviz-pipeline",
+    },
     "warehouse": {
         "label": "ODIP — entrepôt analytique",
         "kind": "dataset",
+        "url": "https://github.com/grimael/opendataviz-pipeline",
+    },
+    "documentation": {
+        "label": "Documentation du projet OpenDataViz",
+        "kind": "guide",
         "url": "https://github.com/grimael/opendataviz-pipeline",
     },
 }

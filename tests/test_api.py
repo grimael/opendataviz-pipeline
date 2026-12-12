@@ -342,6 +342,8 @@ def test_agent_accepts_user_and_assistant_history_without_network(
     assert response.json() == {
         "reply": "Réponse de test",
         "tool_calls": [],
+        "citations": [],
+        "charts": [],
     }
     assert [
         message["role"]
@@ -352,6 +354,44 @@ def test_agent_accepts_user_and_assistant_history_without_network(
         "assistant",
         "user",
     ]
+
+
+def test_agent_stream_emits_delta_and_done_events(client, monkeypatch):
+    import api.routes.agent as agent_route
+
+    class FakeStreamCompletions:
+        def create(self, **kwargs):
+            assert kwargs["stream"] is True
+
+            def chunks():
+                for text in ("Bonjour", " depuis", " le flux"):
+                    delta = SimpleNamespace(content=text, tool_calls=None)
+                    yield SimpleNamespace(choices=[SimpleNamespace(delta=delta)])
+
+            return chunks()
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=FakeStreamCompletions())
+    )
+    monkeypatch.setattr(
+        agent_route,
+        "get_llm",
+        lambda: (fake_client, "test-model"),
+    )
+
+    response = client.post(
+        "/agent/chat/stream",
+        headers={"Origin": "https://opendataviz-dashboard.onrender.com"},
+        json={"message": "Bonjour"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    body = response.text
+    assert '"type": "delta"' in body
+    assert "Bonjour" in body
+    assert '"type": "done"' in body
+    assert '"citations"' in body
 
 
 def test_rate_limit_headers_are_exposed(client):

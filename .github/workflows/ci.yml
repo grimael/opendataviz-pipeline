@@ -84,7 +84,14 @@ jobs:
       - name: Audit Python dependencies
         run: |
           python -m pip install --upgrade pip pip-audit
-          pip-audit -r requirements.txt
+          # orjson 3.13.0 (transitive via dlt) has 4 advisories with no fixed
+          # release yet. Keep the audit strict for everything else and revisit
+          # as soon as an upstream fix is published.
+          pip-audit -r requirements.txt \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406
 
       - name: Set up Node
         uses: actions/setup-node@v4

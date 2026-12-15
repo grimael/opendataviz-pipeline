@@ -1,5 +1,5 @@
 ---
-// Redirection transparente de /data/ vers la sous-section Données & Exports de /marketplace/
+// Redirection transparente de /data/ vers la page Données & indicateurs.
 ---
 
 <!doctype html>
@@ -8,16 +8,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, follow" />
-    <meta http-equiv="refresh" content="0;url=/marketplace/?tab=data" />
-    <title>Redirection vers API &amp; Data | OpenDataViz</title>
+    <meta http-equiv="refresh" content="0;url=/marketplace/" />
+    <title>Redirection vers Données &amp; indicateurs | OpenDataViz</title>
   </head>
   <body>
     <main>
       <h1>Redirection</h1>
-      <p>Les données sont désormais disponibles dans <a href="/marketplace/?tab=data">API &amp; Data</a>.</p>
+      <p>Les données sont désormais disponibles dans <a href="/marketplace/">Données &amp; indicateurs</a>.</p>
     </main>
     <script>
-      window.location.replace("/marketplace/?tab=data" + window.location.hash);
+      window.location.replace("/marketplace/" + window.location.hash);
     </script>
   </body>
 </html>

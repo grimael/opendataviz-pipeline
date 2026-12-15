@@ -5,7 +5,6 @@ import "leaflet/dist/leaflet.css";
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
 import { COLORS, textColor, gridColor, compactNumber, radarOpts, chartAria } from "./chartTheme";
-import { API_BASE_URL } from "./config";
 import type { DashboardData } from "./types";
 import { POLE_META } from "./types";
 import { configuredSources, indicatorSource, sourceLabel } from "./catalogue";
@@ -322,7 +321,7 @@ function renderScores() {
   if (API) {
     setText(
       "country-coverage",
-      `${API.coverage.observed} / ${API.coverage.indicators} indicateurs observés (${API.coverage.observed_pct} %) · Source : API v1. Les valeurs estimées sont utilisées mais signalées.`
+      `${API.coverage.observed} / ${API.coverage.indicators} indicateurs observés (${API.coverage.observed_pct} %) · Source : entrepôt OpenDataViz. Les valeurs estimées sont utilisées mais signalées.`
     );
     return;
   }
@@ -335,7 +334,7 @@ function renderScores() {
     : 0;
   setText(
     "country-coverage",
-    `Couverture observée moyenne des composantes : ${averageCoverage} %. Les valeurs imputées restent utilisées mais signalées · calcul local, API non interrogée.`
+    `Couverture observée moyenne des composantes : ${averageCoverage} %. Les valeurs imputées restent utilisées mais signalées — calcul local sur les séries publiées.`
   );
 }
 
@@ -802,46 +801,12 @@ async function renderCountryMap() {
   }
 }
 
-function initApiRefresh() {
-  const button = document.getElementById("country-api-refresh") as HTMLButtonElement | null;
-  if (!button) return;
-
-  button.addEventListener("click", async () => {
-    const original = button.textContent;
-    button.disabled = true;
-    button.textContent = "Connexion…";
-    try {
-      const response = await fetch(`${API_BASE_URL}/v1/countries/${ISO3}/intelligence`, {
-        headers: { Accept: "application/json" },
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      API = (await response.json()) as ApiIntelligence;
-      renderKpis();
-      renderScores();
-      renderRadar();
-      renderSummary();
-      renderProjections();
-      renderRegional();
-      button.textContent = "API connectée ✓";
-    } catch {
-      button.textContent = "API indisponible";
-    } finally {
-      window.setTimeout(() => {
-        button.disabled = false;
-        button.textContent = original;
-      }, 2600);
-    }
-  });
-}
-
 async function main() {
   DATA = await loadDashboardData();
   if (!DATA.profiles[ISO3]) return;
   initChartControls();
 
-  // The public instance is cross-origin and often asleep. We do not call it at
-  // load time: that produced a console CORS error and a needless request on
-  // every visit. The "Enrichir via l'API" button opts in explicitly.
+  // Everything on this page comes from the published JSON: no API call.
   API = null;
 
   renderKpis();
@@ -851,7 +816,6 @@ async function main() {
   renderProjections();
   renderRegional();
   renderCountryMap();
-  initApiRefresh();
 }
 
 main();

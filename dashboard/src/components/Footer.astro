@@ -1,7 +1,6 @@
 ---
 import { countryCount, indicatorCount, publishedSources, sourceCatalogueUrl } from "../lib/published-data";
 import { sourceLogo, sourceShortName } from "../lib/source-logos";
-import { API_DOCS_URL, API_SCHEMA_URL } from "../lib/config";
 import quality from "../../public/data/quality_report.json";
 
 const lastAudit = new Intl.DateTimeFormat("fr-FR", {
@@ -12,21 +11,21 @@ const lastAudit = new Intl.DateTimeFormat("fr-FR", {
 
 const platformLinks = [
   { href: "/", label: "Vue d'ensemble" },
-  { href: "/marketplace/", label: "API & Data" },
+  { href: "/marketplace/", label: "Données & indicateurs" },
   { href: "/statistiques/", label: "Studio d'analyse" },
   { href: "/resources/", label: "Méthodologie" },
 ];
 
 const dataLinks = [
-  { href: "/marketplace/?tab=data#catalogue", label: "Catalogue d'indicateurs" },
-  { href: "/marketplace/?tab=data#sources", label: "Sources officielles" },
+  { href: "/marketplace/#catalogue", label: "Catalogue d'indicateurs" },
+  { href: "/marketplace/#sources", label: "Sources officielles" },
   { href: "/resources/", label: "Contrôle qualité" },
-  { href: "/api-reference/", label: "Référence API" },
+  { href: "/marketplace/#exports", label: "Exports CSV / JSON" },
 ];
 
 const devLinks = [
-  { href: API_DOCS_URL, label: "Swagger UI" },
-  { href: API_SCHEMA_URL, label: "Schéma OpenAPI" },
+  { href: "/resources/", label: "Méthodes d'imputation" },
+  { href: "/resources/", label: "Projections ML" },
   { href: "https://github.com/grimael/opendataviz-pipeline", label: "GitHub", external: true },
 ];
 
@@ -106,7 +105,7 @@ const sourceLoop = [...sources, ...sources];
     <div class="mt-10 flex flex-col gap-3 border-t border-border/70 pt-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="footer-heading">Sources officielles</h2>
-        <a href="/marketplace/?tab=data#sources" class="footer-link font-mono !text-[11px] uppercase tracking-[0.12em]">
+        <a href="/marketplace/#sources" class="footer-link font-mono !text-[11px] uppercase tracking-[0.12em]">
           Voir le catalogue →
         </a>
       </div>
@@ -146,7 +145,7 @@ const sourceLoop = [...sources, ...sources];
         <span class="text-border">/</span>
         <a href="/marketplace/" class="hover:text-brand">Conditions d'usage</a>
         <span class="text-border">/</span>
-        <span>Audit du {lastAudit} · {publishedSources.length} sources · API v1.0</span>
+        <span>Audit du {lastAudit} · {publishedSources.length} sources</span>
       </div>
     </div>
   </div>

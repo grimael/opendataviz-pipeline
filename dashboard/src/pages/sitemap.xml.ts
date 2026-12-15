@@ -8,8 +8,6 @@ export const GET: APIRoute = ({ site }) => {
   const staticPages = [
     { path: "/", priority: "1.0", changefreq: "daily" },
     { path: "/marketplace/", priority: "0.9", changefreq: "weekly" },
-    { path: "/api-reference/", priority: "0.9", changefreq: "weekly" },
-    { path: "/api-docs/", priority: "0.8", changefreq: "weekly" },
     { path: "/statistiques/", priority: "0.8", changefreq: "weekly" },
     { path: "/resources/", priority: "0.7", changefreq: "monthly" },
   ];

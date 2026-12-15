@@ -4,7 +4,6 @@ import IconSprite from "../components/IconSprite.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import MarketTicker from "../components/MarketTicker.astro";
-import AssistantDock from "../components/AssistantDock.astro";
 
 interface Props {
   title: string;
@@ -12,16 +11,10 @@ interface Props {
   active: string;
   eyebrow: string;
   pageTitle: string;
-  // Caps body/main to exactly the viewport height (instead of the default
-  // min-height, which lets the page grow taller than the screen) so a
-  // page's own internal overflow-y-auto region is what scrolls, not the
-  // whole document. Only the Assistant page needs this — every other page
-  // is naturally taller than the viewport and should scroll normally.
-  fullHeight?: boolean;
   image?: string;
 }
 
-const { title, description, active, eyebrow, pageTitle, fullHeight = false, image = "/og-image.jpg" } = Astro.props;
+const { title, description, active, eyebrow, pageTitle, image = "/og-image.jpg" } = Astro.props;
 
 const site = Astro.site ?? new URL("https://opendataviz-dashboard.onrender.com");
 const canonical = new URL(Astro.url.pathname.replace(/\/index\.html$/, "/"), site).href;
@@ -99,20 +92,19 @@ const jsonLd = {
     <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
   </head>
-  <body class:list={["font-sans antialiased bg-canvas text-ink", fullHeight ? "h-dvh overflow-hidden" : "min-h-screen"]}>
+  <body class="font-sans antialiased bg-canvas text-ink min-h-screen">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-brand focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white">
       Aller au contenu principal
     </a>
     <IconSprite />
-    <div id="app-content" class:list={["relative z-10 flex flex-col", fullHeight ? "h-dvh" : "min-h-screen"]}>
+    <div id="app-content" class="relative z-10 flex flex-col min-h-screen">
       <Header active={active} />
-      {!fullHeight && <MarketTicker />}
-      <main id="main-content" tabindex="-1" class:list={["flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col outline-none", fullHeight ? "p-2 sm:p-3 pb-3" : "px-4 sm:px-6 lg:px-9 py-5 sm:py-7 gap-4 sm:gap-5"]}>
+      <MarketTicker />
+      <main id="main-content" tabindex="-1" class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col outline-none px-4 sm:px-6 lg:px-9 py-5 sm:py-7 gap-4 sm:gap-5">
         <slot />
       </main>
-      {!fullHeight && <Footer />}
+      <Footer />
     </div>
-    <AssistantDock />
     <noscript>
       <style>
         .reveal, .reveal-stagger > * { opacity: 1 !important; transform: none !important; }

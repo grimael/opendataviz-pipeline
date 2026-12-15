@@ -3,7 +3,6 @@ import { countryCount, indicatorCount, publishedSources, sourceCatalogueUrl } fr
 import Layout from "../layouts/Layout.astro";
 import PageHero from "../components/PageHero.astro";
 import ScenePoster from "../components/ScenePoster.astro";
-import { API_DOCS_URL } from "../lib/config";
 
 const pipelineSteps = [
   {
@@ -229,8 +228,8 @@ const glossary = [
       </div>
 
       <div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-4 sm:px-6">
-        <a href={API_DOCS_URL} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
-          Documentation OpenAPI <svg width="13" height="13" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
+        <a href="/marketplace/#exports" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
+          Catalogue & exports <svg width="13" height="13" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
         </a>
         <span class="font-mono text-[11px] text-muted">Référentiel v1.0</span>
       </div>
@@ -286,8 +285,8 @@ const glossary = [
       <div class="divide-y divide-border">
         <a href="/marketplace/" class="group flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-surface-2 sm:px-6">
           <span>
-            <span class="block text-sm font-bold text-foreground group-hover:text-brand">API & Data</span>
-            <span class="mt-0.5 block text-sm text-muted">Exports CSV, Parquet & JSON</span>
+            <span class="block text-sm font-bold text-foreground group-hover:text-brand">Données & indicateurs</span>
+            <span class="mt-0.5 block text-sm text-muted">Catalogue, séries & exports CSV/JSON</span>
           </span>
           <svg width="14" height="14" class="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
         </a>

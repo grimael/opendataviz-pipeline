@@ -6,9 +6,9 @@ import type { DashboardData, Pole, TrendPoint } from "./types";
 
 /* ------------------------------------------------------------------ *
  * Data library (/data/): multi-indicator selection, catalogue
- * filtering, grouped exports through /export/bundle and — when exactly
- * one indicator is selected — a single fiche plus its Africa-average
- * mini chart. No preview table is rendered anywhere on this page.
+ * filtering, grouped CSV/JSON exports generated in the browser and —
+ * when exactly one indicator is selected — a single fiche plus its
+ * Africa-average mini chart. No server call is involved.
  * ------------------------------------------------------------------ */
 
 interface CatalogueEntry {
@@ -30,13 +30,10 @@ type ExportScope = "all" | "observed";
 declare global {
   interface Window {
     __CATALOGUE__: CatalogueEntry[];
-    __API_BASE_URL__: string;
   }
 }
 
 const CATALOGUE = window.__CATALOGUE__ ?? [];
-const API_BASE_URL = window.__API_BASE_URL__ ?? "/api";
-const API_ROOT = API_BASE_URL.replace(/\/+$/, "");
 
 const POLE_BADGE: Record<string, string> = {
   Economy: "bg-economy-soft text-economy",
@@ -299,15 +296,8 @@ function renderSelection(): void {
     const disabled = entries.length === 0;
     link.setAttribute("aria-disabled", String(disabled));
     link.tabIndex = disabled ? -1 : 0;
-    if (disabled) {
-      link.setAttribute("href", "#");
-      return;
-    }
-    const format = link.dataset.bundleFormat ?? "csv";
-    link.setAttribute("href", buildBundleUrl(entries, format, scope));
   });
 
-  renderBundleApi(entries);
   renderDetail(entries);
 }
 
@@ -464,27 +454,117 @@ function renderMulti(entries: CatalogueEntry[]): void {
 }
 
 /* ------------------------------------------------------------------ *
- * Grouped export (API /export/bundle)
+ * Grouped export - generated in the browser, no API call
  * ------------------------------------------------------------------ */
 
-const encodeIndicatorCode = (code: string) => encodeURIComponent(code).replace(/%2E/gi, ".");
+const EXPORT_HEADERS = [
+  "country_iso3",
+  "country",
+  "region",
+  "indicator_code",
+  "indicator",
+  "unit",
+  "year",
+  "value",
+  "status",
+] as const;
 
-function buildBundleUrl(entries: CatalogueEntry[], format: string, exportScope: ExportScope): string {
-  const indicators = entries.map((entry) => encodeIndicatorCode(entry.code)).join(",");
-  return `${API_ROOT}/export/bundle?indicators=${indicators}&format=${format}&scope=${exportScope}`;
+type ExportCell = string | number;
+
+function triggerDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
-function renderBundleApi(entries: CatalogueEntry[]): void {
-  const block = document.getElementById("bundle-api");
-  if (!block) return;
-  block.classList.toggle("hidden", entries.length === 0);
-  if (entries.length) setText("bundle-api-url", buildBundleUrl(entries, "csv", scope));
+function escapeCsvCell(value: ExportCell): string {
+  const text = String(value);
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+async function buildBundleRows(entries: CatalogueEntry[], exportScope: ExportScope): Promise<ExportCell[][]> {
+  const data = await ensureData();
+  const rows: ExportCell[][] = [];
+
+  for (const entry of entries) {
+    for (const [iso3, profile] of Object.entries(data.profiles)) {
+      const points: TrendPoint[] = profile.trends?.[entry.short_name] ?? [];
+      for (const point of points) {
+        if (point.value == null) continue;
+        if (exportScope === "observed" && point.is_imputed) continue;
+        rows.push([
+          iso3,
+          profile.name,
+          profile.region,
+          entry.code,
+          entry.name,
+          entry.unit || "",
+          point.year,
+          point.value,
+          point.is_imputed ? "imputed" : "observed",
+        ]);
+      }
+    }
+  }
+
+  return rows;
+}
+
+let exportInFlight = false;
+
+async function exportBundle(format: string): Promise<void> {
+  const entries = orderedSelection();
+  if (!entries.length || exportInFlight) return;
+
+  exportInFlight = true;
+  const stamp = new Date().toISOString().slice(0, 10);
+  try {
+    const rows = await buildBundleRows(entries, scope);
+
+    if (format === "json") {
+      const payload = {
+        generated_at: new Date().toISOString(),
+        scope,
+        indicators: entries.map((entry) => ({
+          code: entry.code,
+          short_name: entry.short_name,
+          name: entry.name,
+          unit: entry.unit,
+        })),
+        rows: rows.map((row) => Object.fromEntries(EXPORT_HEADERS.map((header, index) => [header, row[index]]))),
+      };
+      triggerDownload(
+        new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" }),
+        `opendataviz-export-${stamp}.json`,
+      );
+    } else {
+      const content = [EXPORT_HEADERS.join(","), ...rows.map((row) => row.map(escapeCsvCell).join(","))].join("\r\n");
+      triggerDownload(
+        new Blob(["\uFEFF" + content], { type: "text/csv;charset=utf-8;" }),
+        `opendataviz-export-${stamp}.csv`,
+      );
+    }
+
+    setText("export-status", `${formatCount(rows.length)} lignes exportées en ${format.toUpperCase()}.`);
+  } catch (error) {
+    console.error("Export impossible", error);
+    setText("export-status", "Export impossible : les séries locales n'ont pas pu être chargées.");
+  } finally {
+    exportInFlight = false;
+  }
 }
 
 function bindBundleExport(): void {
   document.querySelectorAll<HTMLAnchorElement>("[data-bundle-format]").forEach((link) => {
     link.addEventListener("click", (event) => {
-      if (link.getAttribute("aria-disabled") === "true") event.preventDefault();
+      event.preventDefault();
+      if (link.getAttribute("aria-disabled") === "true") return;
+      void exportBundle(link.dataset.bundleFormat ?? "csv");
     });
   });
 }

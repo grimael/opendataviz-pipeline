@@ -1137,7 +1137,7 @@
     "name": "Fixed-broadband subscriptions",
     "category": "Infrastructure",
     "unit": "per 100 inhab",
-    "avg": 3.2,
+    "avg": 3.19,
     "min": 0.0,
     "max": 31.6,
     "median": 0.69,

@@ -208,12 +208,26 @@ function applyFilters(): void {
  * ------------------------------------------------------------------ */
 
 function bindCatalogueSelection(): void {
-  document.getElementById("catalogue-grid")?.addEventListener("click", (event) => {
+  const grid = document.getElementById("catalogue-grid");
+  grid?.addEventListener("click", (event) => {
     const target = event.target as HTMLElement | null;
     const card = target?.closest<HTMLButtonElement>("[data-indicator]");
     if (!card) return;
     const shortName = card.dataset.indicator;
     if (!shortName) return;
+    toggleSelection(shortName);
+  });
+
+  // The cards are divs with a button role: honour the usual keyboard
+  // activation, but leave the nested "Aperçu" button alone.
+  grid?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("button, a, input, select, textarea")) return;
+    const card = target?.closest<HTMLButtonElement>("[data-indicator]");
+    const shortName = card?.dataset.indicator;
+    if (!shortName) return;
+    event.preventDefault();
     toggleSelection(shortName);
   });
 }

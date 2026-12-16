@@ -1,13 +1,24 @@
 import Chart from "chart.js/auto";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import type { ChartDataset } from "chart.js";
 
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
-import { COLORS, textColor, gridColor, compactNumber, radarOpts, chartAria } from "./chartTheme";
+import { COLORS, textColor, gridColor, compactNumber, chartAria } from "./chartTheme";
 import type { DashboardData } from "./types";
-import { POLE_META } from "./types";
-import { configuredSources, indicatorSource, sourceLabel } from "./catalogue";
+import { poleMeta, sortPoles } from "./types";
+import {
+  buildPoleIndicators,
+  displayUnit,
+  formatTileValue,
+  hasCurrencySymbol,
+  indicatorIcon,
+  keyIndicators,
+  latestCountryValues,
+  distributionStats,
+  rankSummary,
+  type LatestCountryValue,
+  type PoleIndicator,
+} from "./poles";
 import { canRender3D, whenIdle } from "./render-mode";
 
 declare global {
@@ -18,597 +29,315 @@ declare global {
 
 const ISO3 = window.__COUNTRY_ISO3__;
 let DATA: DashboardData;
+let ITEMS: Record<string, PoleIndicator[]> = {};
+let POLES: string[] = [];
+let currentPole = "";
+let currentShort = "";
 
-interface ApiScoreComponent {
-  indicator: string;
-  label: string;
-  value: number;
-  year: number;
-  is_imputed: boolean;
-  percentile: number;
-}
+const distCache = new Map<string, LatestCountryValue[]>();
 
-interface ApiScore {
-  key: string;
-  label: string;
-  score: number | null;
-  coverage: number;
-  components: ApiScoreComponent[];
-}
+let poleSelect: HTMLSelectElement;
+let indicatorSelect: HTMLSelectElement;
+let fromSelect: HTMLSelectElement;
+let toSelect: HTMLSelectElement;
+let compareSelect: HTMLSelectElement;
+let estimatesInput: HTMLInputElement;
+let forecastsInput: HTMLInputElement;
 
-interface ApiIntelligence {
-  iso3: string;
-  name: string;
-  region: string | null;
-  income_level: string | null;
-  capital_city: string | null;
-  scores: ApiScore[];
-  coverage: {
-    indicators: number;
-    observed: number;
-    imputed: number;
-    observed_pct: number;
-  };
-  headline: Record<string, { value: number; year: number; is_imputed: boolean } | null>;
-  ranks: {
-    indicator: string;
-    value: number;
-    year: number;
-    is_imputed: boolean;
-    continent_rank: number | null;
-    region: string | null;
-    region_rank: number | null;
-    region_size: number;
-  }[];
-  projections: {
-    indicator: string;
-    year: number;
-    value: number;
-    method: string;
-    mase: number | null;
-  }[];
-}
+let trendChart: Chart<"line", { x: number; y: number }[]> | undefined;
 
-let API: ApiIntelligence | null = null;
-
-type Direction = 1 | -1;
-
-interface ScoreComponent {
-  short: string;
-  label: string;
-  direction: Direction;
-}
-
-interface ScoreDefinition {
-  key: string;
-  label: string;
-  accent: string;
-  components: ScoreComponent[];
-}
-
-const SCORE_DEFINITIONS: ScoreDefinition[] = [
-  {
-    key: "economic",
-    label: "Économie",
-    accent: "economy",
-    components: [
-      { short: "gdp_per_capita_ppp", label: "PIB/habitant", direction: 1 },
-      { short: "gdp_growth", label: "Croissance", direction: 1 },
-      { short: "inflation", label: "Inflation", direction: -1 },
-      { short: "unemployment", label: "Chômage", direction: -1 },
-      { short: "government_debt", label: "Dette publique", direction: -1 },
-      { short: "fdi_inflows", label: "IDE", direction: 1 },
-    ],
-  },
-  {
-    key: "social",
-    label: "Santé & social",
-    accent: "health",
-    components: [
-      { short: "life_expectancy", label: "Espérance de vie", direction: 1 },
-      { short: "infant_mortality", label: "Mortalité infantile", direction: -1 },
-      { short: "under5_mortality", label: "Mortalité < 5 ans", direction: -1 },
-      { short: "maternal_mortality", label: "Mortalité maternelle", direction: -1 },
-      { short: "health_expenditure_gdp", label: "Dépenses santé", direction: 1 },
-      { short: "physicians_density", label: "Médecins", direction: 1 },
-      { short: "immunization_dpt", label: "Vaccination DTP", direction: 1 },
-    ],
-  },
-  {
-    key: "education",
-    label: "Éducation",
-    accent: "education",
-    components: [
-      { short: "literacy_rate", label: "Alphabétisation", direction: 1 },
-      { short: "primary_completion", label: "Fin du primaire", direction: 1 },
-      { short: "secondary_enrollment", label: "Secondaire", direction: 1 },
-      { short: "tertiary_enrollment", label: "Supérieur", direction: 1 },
-      { short: "pupil_teacher_ratio", label: "Élèves/enseignant", direction: -1 },
-      { short: "education_expenditure_gdp", label: "Dépenses éducation", direction: 1 },
-    ],
-  },
-  {
-    key: "infrastructure",
-    label: "Infrastructures",
-    accent: "infrastructure",
-    components: [
-      { short: "electricity_access", label: "Électricité", direction: 1 },
-      { short: "internet_users", label: "Internet", direction: 1 },
-      { short: "safe_water_access", label: "Eau potable", direction: 1 },
-      { short: "basic_sanitation_access", label: "Assainissement", direction: 1 },
-      { short: "mobile_subscriptions", label: "Mobile", direction: 1 },
-      { short: "paved_roads", label: "Routes pavées", direction: 1 },
-    ],
-  },
-];
-
-const CHART_INDICATORS = [
-  "gdp",
-  "gdp_growth",
-  "gdp_per_capita_ppp",
-  "life_expectancy",
-  "internet_users",
-  "literacy_rate",
-  "government_debt",
-  "inflation",
-];
-
-const HEADLINE_INDICATORS = [
-  "gdp",
-  "gdp_growth",
-  "gdp_per_capita_ppp",
-  "population",
-  "life_expectancy",
-  "electricity_access",
-  "internet_users",
-  "basic_water_access",
-];
-
-const LOWER_IS_BETTER = new Set([
-  "inflation",
-  "unemployment",
-  "infant_mortality",
-  "under5_mortality",
-  "maternal_mortality",
-  "tuberculosis_incidence",
-  "hiv_prevalence",
-  "undernourishment",
-  "government_debt",
-  "child_stunting",
-  "external_debt",
-  "pupil_teacher_ratio",
-]);
-
-const ACCENT_CLASSES: Record<string, string> = {
-  economy: "bg-economy-soft text-economy",
-  health: "bg-health-soft text-health",
-  education: "bg-education-soft text-education",
-  infrastructure: "bg-infrastructure-soft text-infrastructure",
+const REGION_FR: Record<string, string> = {
+  "North Africa": "Afrique du Nord",
+  "West Africa": "Afrique de l'Ouest",
+  "East Africa": "Afrique de l'Est",
+  "Central Africa": "Afrique centrale",
+  "Southern Africa": "Afrique australe",
 };
 
-const ACCENT_TEXT: Record<string, string> = {
-  economy: "text-economy",
-  health: "text-health",
-  education: "text-education",
-  infrastructure: "text-infrastructure",
-};
-
-const KEY_ACCENT: Record<string, string> = {
-  economic: "economy",
-  social: "health",
-  education: "education",
-  infrastructure: "infrastructure",
-};
-
-function setText(id: string, text: string) {
-  const el = document.getElementById(id);
-  if (el) el.textContent = text;
+/** Formatted value with its unit when the unit is meaningful and not implied. */
+function displayValue(value: number | null | undefined, item: PoleIndicator): string {
+  const formatted = formatValue(value, item.short_name);
+  if (hasCurrencySymbol(formatted)) return formatted;
+  const unit = displayUnit(item.unit);
+  if (!unit) return formatted;
+  return `${formatted} ${unit}`;
 }
 
 function profileOf(iso3: string) {
   return DATA.profiles[iso3];
 }
 
-function latest(iso3: string, short: string): number | null {
-  const value = profileOf(iso3)?.latest?.[short];
-  return typeof value === "number" ? value : null;
+function profile() {
+  return profileOf(ISO3);
 }
 
-function percentile(
-  short: string,
-  value: number,
-  direction: Direction
-): number | null {
-  const values = Object.keys(DATA.profiles)
-    .map((iso3) => latest(iso3, short))
-    .filter((v): v is number => v !== null)
-    .sort((a, b) => a - b);
-
-  if (values.length < 5) return null;
-
-  let below = 0;
-  let equal = 0;
-  for (const candidate of values) {
-    if (candidate < value) below += 1;
-    else if (candidate === value) equal += 1;
-  }
-  const pct = (100 * (below + 0.5 * equal)) / values.length;
-  return direction === 1 ? pct : 100 - pct;
+function formatNumberFr(value: number, maximumFractionDigits = 1): string {
+  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits }).format(value);
 }
 
-function scoreBand(score: number): string {
-  if (score >= 75) return "A";
-  if (score >= 50) return "B";
-  if (score >= 25) return "C";
-  return "D";
+function ordinalFr(n: number): string {
+  return n === 1 ? "1er" : `${n}e`;
 }
 
-function computeScores() {
-  return SCORE_DEFINITIONS.map((definition) => {
-    const components = definition.components
-      .map((component) => {
-        const value = latest(ISO3, component.short);
-        if (value === null) return null;
-        const pct = percentile(component.short, value, component.direction);
-        if (pct === null) return null;
-        return {
-          ...component,
-          value,
-          percentile: pct,
-          imputed: Boolean(profileOf(ISO3).latest_is_imputed?.[component.short]),
-        };
-      })
-      .filter((c): c is NonNullable<typeof c> => c !== null);
-
-    if (components.length === 0) {
-      return { definition, score: null, coverage: 0, components };
-    }
-
-    const score =
-      components.reduce((sum, component) => sum + component.percentile, 0) /
-      components.length;
-    const observed = components.filter((component) => !component.imputed).length;
-    return {
-      definition,
-      score,
-      coverage: observed / components.length,
-      components,
-    };
-  });
+function reduceMotion(): boolean {
+  return matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function renderScores() {
-  const containerEco = document.getElementById("country-scores-eco");
-  const containerSoc = document.getElementById("country-scores-soc");
+function setText(id: string, text: string) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
 
-  const cards = API
-    ? API.scores.map((score) => ({
-        key: score.key,
-        label: score.label,
-        accent: KEY_ACCENT[score.key] || "economy",
-        score: score.score,
-        coverage: score.coverage,
-      }))
-    : computeScores().map(({ definition, score, coverage }) => ({
-        key: definition.key,
-        label: definition.label,
-        accent: definition.accent,
-        score,
-        coverage,
-      }));
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
 
-  const renderCardHtml = (c: typeof cards[0]) => {
-    const accentText = ACCENT_TEXT[c.accent] || "text-muted";
-    const value = c.score === null ? "—" : `${Math.round(c.score)}`;
-    const band = c.score === null ? "N/A" : scoreBand(c.score);
-    const partial = c.coverage < 0.5 ? " · partiel" : "";
-    return `<div class="min-w-0 rounded-xl border border-border/70 bg-canvas/40 p-2.5">
-      <div class="text-[11px] font-bold uppercase tracking-[0.1em] ${accentText} truncate">${c.label}</div>
-      <div class="flex items-baseline gap-1 mt-1">
-        <span class="font-display text-[20px] font-extrabold num leading-none">${value}</span>
-        <span class="text-[11px] text-muted">/100</span>
-      </div>
-      <div class="mt-1 text-[11px] text-muted truncate">Note ${band} · ${Math.round(c.coverage * 100)} % obs.${partial}</div>
-    </div>`;
+/** Latest value used for the selected country: observed first, else flagged estimate. */
+function ownEntryFor(item: PoleIndicator): LatestCountryValue | null {
+  if (item.latestValue == null || item.latestYear == null) return null;
+  return {
+    iso3: ISO3,
+    name: profile().name,
+    region: profile().region,
+    value: item.latestValue,
+    year: item.latestYear,
+    isImputed: item.isImputed,
   };
+}
 
-  const ecoCards = cards.filter((c) => c.key === "economic" || c.key === "infrastructure");
-  const socCards = cards.filter((c) => c.key === "social" || c.key === "education");
+/** Observed cross-section, plus the country's own estimate if it has no observation. */
+function comparisonSet(item: PoleIndicator): {
+  observed: LatestCountryValue[];
+  own: LatestCountryValue | null;
+} {
+  return { observed: valuesFor(item.short_name), own: ownEntryFor(item) };
+}
 
-  if (containerEco) containerEco.innerHTML = ecoCards.map(renderCardHtml).join("");
-  if (containerSoc) containerSoc.innerHTML = socCards.map(renderCardHtml).join("");
+function valuesFor(shortName: string): LatestCountryValue[] {
+  let cached = distCache.get(shortName);
+  if (!cached) {
+    cached = latestCountryValues(DATA.profiles, shortName);
+    distCache.set(shortName, cached);
+  }
+  return cached;
+}
 
-  if (API) {
+function currentItem(): PoleIndicator | null {
+  return ITEMS[currentPole]?.find((item) => item.short_name === indicatorSelect.value) ?? null;
+}
+
+function syncUrl() {
+  const params = new URLSearchParams(location.search);
+  if (poleSelect.value) params.set("pole", poleSelect.value);
+  else params.delete("pole");
+  if (indicatorSelect.value) params.set("indicator", indicatorSelect.value);
+  else params.delete("indicator");
+  const search = params.toString();
+  history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
+}
+
+function renderCoverage() {
+  const unique = new Map<string, PoleIndicator>();
+  for (const items of Object.values(ITEMS)) {
+    for (const item of items) unique.set(item.short_name, item);
+  }
+  const total = unique.size;
+  const estimated = [...unique.values()].filter((item) => item.isImputed).length;
+  const observed = total - estimated;
+  const observedPct = total ? Math.round((observed / total) * 100) : 0;
+  setText(
+    "country-coverage",
+    `${observed} / ${total} indicateurs avec une valeur observée (${observedPct} %) · ` +
+      `${estimated} sans observation récente utilise${estimated > 1 ? "nt" : ""} une estimation signalée · Source : entrepôt OpenDataViz.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// KPI strip: six key indicators of the selected pole
+// ---------------------------------------------------------------------------
+function renderKpis(pole: string) {
+  const items = keyIndicators(ITEMS[pole] ?? [], 6);
+  for (let index = 0; index < 6; index += 1) {
+    const tile = document.querySelector<HTMLElement>(`[data-kpi="country-kpi-${index}"]`);
+    if (!tile) continue;
+    const item = items[index];
+    tile.classList.toggle("kpi-hidden", !item);
+    if (!item) continue;
+
+    const label = tile.querySelector<HTMLElement>("[data-kpi-label]");
+    if (label) label.textContent = item.labelShort;
+    const use = tile.querySelector<SVGUseElement>("svg use");
+    if (use) use.setAttribute("href", `#${indicatorIcon(item.short_name, pole)}`);
+    const valueEl = document.getElementById(`country-kpi-${index}`);
+    if (valueEl) valueEl.textContent = formatTileValue(item.latestValue, item.short_name, item.unit);
     setText(
-      "country-coverage",
-      `${API.coverage.observed} / ${API.coverage.indicators} indicateurs observés (${API.coverage.observed_pct} %) · Source : entrepôt OpenDataViz. Les valeurs estimées sont utilisées mais signalées.`
+      `country-kpi-${index}-source`,
+      `${item.sourceLabelText} · ${item.latestYear ?? "—"} · ${item.isImputed ? "estimé" : "observé"}`,
+    );
+    tile.title = `${item.labelFull} — ${item.sourceLabelText}`;
+  }
+  setText("country-kpi-pole", poleMeta(pole).label);
+}
+
+function fillIndicatorSelect(pole: string, preferred?: string) {
+  const items = ITEMS[pole] ?? [];
+  indicatorSelect.replaceChildren(
+    ...items.map((item) => new Option(item.labelFull, item.short_name)),
+  );
+  indicatorSelect.disabled = !items.length;
+  const wanted = preferred ?? items[0]?.short_name ?? "";
+  indicatorSelect.value = items.some((item) => item.short_name === wanted)
+    ? wanted
+    : items[0]?.short_name ?? "";
+}
+
+// ---------------------------------------------------------------------------
+// Trend chart and controls
+// ---------------------------------------------------------------------------
+function updateIndicatorMeta(item: PoleIndicator) {
+  const p = profile();
+  const withValues = (p.trends[item.short_name] ?? []).filter(
+    (point): point is { year: number; value: number; is_imputed: boolean } => point.value != null,
+  );
+  const observed = withValues.filter((point) => !point.is_imputed);
+  const first = observed[0] ?? withValues[0];
+  const last = observed[observed.length - 1] ?? withValues[withValues.length - 1];
+  const unitLabel = displayUnit(item.unit) || "sans unité";
+
+  setText("country-evolution-title", item.labelFull);
+  setText(
+    "country-evolution-meta",
+    `${item.sourceLabelText} · ${unitLabel} · ${withValues.length} valeur${withValues.length > 1 ? "s" : ""}` +
+      `${first ? ` depuis ${first.year}` : ""}`,
+  );
+  setText("country-evolution-value", displayValue(item.latestValue, item));
+
+  if (!first || !last || observed.length < 2) {
+    setText(
+      "country-evolution-change",
+      item.isImputed && !observed.length
+        ? "dernière valeur estimée (aucune observation)"
+        : first
+          ? `une seule valeur observée (${first.year})`
+          : "",
     );
     return;
   }
-
-  const coverageParts = cards
-    .filter((card) => card.score !== null)
-    .map((card) => Math.round(card.coverage * 100));
-  const averageCoverage = coverageParts.length
-    ? Math.round(coverageParts.reduce((a, b) => a + b, 0) / coverageParts.length)
-    : 0;
-  setText(
-    "country-coverage",
-    `Couverture observée moyenne des composantes : ${averageCoverage} %. Les valeurs imputées restent utilisées mais signalées — calcul local sur les séries publiées.`
-  );
-}
-
-function renderRadar() {
-  const canvasEco = document.getElementById("chart-country-radar-eco") as HTMLCanvasElement | null;
-  const canvasSoc = document.getElementById("chart-country-radar-soc") as HTMLCanvasElement | null;
-
-  const allScores = API
-    ? API.scores.map((s) => ({ key: s.key, label: s.label, score: s.score }))
-    : computeScores().map((s) => ({ key: s.definition.key, label: s.definition.label, score: s.score }));
-
-  const ecoScores = allScores.filter((s) => s.key === "economic" || s.key === "infrastructure");
-  const socScores = allScores.filter((s) => s.key === "social" || s.key === "education");
-
-  if (canvasEco) {
-    Chart.getChart(canvasEco)?.destroy();
-    chartAria(
-      canvasEco,
-      `Scores macroéconomiques et infrastructure de ${profileOf(ISO3).name} : ${ecoScores.map((s) => `${s.label} ${Math.round(s.score ?? 0)} sur 100`).join(", ")}`
-    );
-    const ctx = canvasEco.getContext("2d")!;
-    new Chart(ctx, {
-      type: "radar",
-      data: {
-        labels: ecoScores.map((s) => s.label),
-        datasets: [{
-          label: "Macro & Infrastructure",
-          data: ecoScores.map((s) => Math.round(s.score ?? 0)),
-          borderColor: "#10b981",
-          backgroundColor: "#10b98122",
-          pointBackgroundColor: "#10b981",
-          pointBorderColor: "#04121a",
-          borderWidth: 2,
-          pointRadius: 3,
-        }],
-      },
-      options: {
-        ...radarOpts(),
-        responsive: true,
-        maintainAspectRatio: false,
-        layout: { padding: { top: 6, bottom: 6, left: 14, right: 14 } }
-      },
-    });
-  }
-
-  if (canvasSoc) {
-    Chart.getChart(canvasSoc)?.destroy();
-    chartAria(
-      canvasSoc,
-      `Scores humains, santé et éducation de ${profileOf(ISO3).name} : ${socScores.map((s) => `${s.label} ${Math.round(s.score ?? 0)} sur 100`).join(", ")}`
-    );
-    const ctx = canvasSoc.getContext("2d")!;
-    new Chart(ctx, {
-      type: "radar",
-      data: {
-        labels: socScores.map((s) => s.label),
-        datasets: [{
-          label: "Humain & Santé",
-          data: socScores.map((s) => Math.round(s.score ?? 0)),
-          borderColor: "#ec4899",
-          backgroundColor: "#ec489922",
-          pointBackgroundColor: "#ec4899",
-          pointBorderColor: "#04121a",
-          borderWidth: 2,
-          pointRadius: 3,
-        }],
-      },
-      options: {
-        ...radarOpts(),
-        responsive: true,
-        maintainAspectRatio: false,
-        layout: { padding: { top: 6, bottom: 6, left: 14, right: 14 } }
-      },
-    });
-  }
-}
-
-function renderSummary() {
-  const components: { label: string; percentile: number; scoreLabel: string }[] = API
-    ? API.scores.flatMap((score) =>
-        score.components.map((component) => ({
-          label: component.label,
-          percentile: component.percentile,
-          scoreLabel: score.label,
-        }))
-      )
-    : computeScores()
-        .filter((score) => score.score !== null)
-        .flatMap((score) =>
-          score.components.map((component) => ({
-            label: component.label,
-            percentile: component.percentile,
-            scoreLabel: score.definition.label,
-          }))
-        );
-  components.sort((a, b) => b.percentile - a.percentile);
-
-  const summary = document.getElementById("country-summary");
-  if (summary) {
-    if (components.length === 0) {
-      summary.textContent =
-        "Données insuffisantes pour produire une lecture comparative fiable.";
-    } else {
-      const strengths = components.slice(0, 3);
-      const weaknesses = components.slice(-3).reverse();
-      summary.innerHTML = `
-        <strong>Points forts.</strong> ${strengths
-          .map((c) => `${c.label} (${Math.round(c.percentile)}e percentile)`)
-          .join(", ")}.<br/>
-        <strong>Points de vigilance.</strong> ${weaknesses
-          .map((c) => `${c.label} (${Math.round(c.percentile)}e percentile)`)
-          .join(", ")}.<br/>
-        <span class="text-muted">Lecture relative au continent, sur les dernières valeurs disponibles ; les indicateurs imputés sont pris en compte mais signalés.</span>`;
-    }
-  }
-
-  const flags = document.getElementById("country-flags");
-  if (!flags) return;
-
-  let flagsText: string[];
-  if (API) {
-    const rank = API.ranks.find((r) => r.indicator === "gdp");
-    flagsText = [
-      `Rang PIB : ${rank?.continent_rank ?? "—"} / 54`,
-      `Rang régional : ${rank?.region_rank ?? "—"} / ${rank?.region_size ?? "—"}`,
-      `Couverture : ${API.coverage.observed_pct} %`,
-    ];
+  const diff = last.value - first.value;
+  let change: string;
+  if ((item.unit ?? "").includes("%")) {
+    change = `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${formatNumberFr(Math.abs(diff))} pts depuis ${first.year}`;
   } else {
-    const rank = regionalRankFor("gdp");
-    const scores = computeScores();
-    flagsText = [
-      `Rang PIB : ${rank.continent} / 54`,
-      `Rang régional : ${rank.region} / ${rank.regionSize}`,
-      `Couverture : ${Math.round(
-        (scores.reduce((sum, s) => sum + s.coverage, 0) / Math.max(scores.length, 1)) * 100
-      )} %`,
-    ];
+    const relative = first.value !== 0 ? (diff / Math.abs(first.value)) * 100 : null;
+    change = relative != null
+      ? `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${formatNumberFr(Math.abs(relative))} % depuis ${first.year}`
+      : `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${formatNumberFr(Math.abs(diff))} depuis ${first.year}`;
   }
+  setText("country-evolution-change", `${change} · valeurs observées`);
+}
 
-  flags.innerHTML = flagsText
-    .map(
-      (text) =>
-        `<span class="text-[11.5px] font-semibold px-2.5 py-1 rounded-none bg-surface-2 text-muted">${text}</span>`
+function seriesFor(iso3: string, item: PoleIndicator) {
+  const includeEstimates = estimatesInput.checked;
+  const includeForecasts = forecastsInput.checked;
+  const history = (DATA.profiles[iso3].trends[item.short_name] ?? []).flatMap((point) => {
+    if (point.value == null) return [];
+    const status = point.is_imputed ? (item.sourceKey === "imf" ? "Projection FMI" : "Estimée") : "Observée";
+    if (status === "Estimée" && !includeEstimates) return [];
+    if (status === "Projection FMI" && !includeForecasts) return [];
+    return [{ year: point.year, value: point.value, status }];
+  });
+  const knownYears = new Set(history.map((point) => point.year));
+  const model = includeForecasts
+    ? (DATA.projections[iso3]?.[item.short_name] ?? [])
+        .filter((point) => point.is_reliable && !knownYears.has(point.year))
+        .map((point) => ({ year: point.year, value: point.value, status: "Projection ODIP" }))
+    : [];
+  return [...history, ...model].sort((a, b) => a.year - b.year);
+}
+
+function updateComparisons(item: PoleIndicator) {
+  const prior = compareSelect.value;
+  const peers = Object.values(DATA.profiles)
+    .filter(
+      (peer) =>
+        peer.iso3 !== ISO3 &&
+        (peer.trends[item.short_name] ?? []).some((point) => point.value != null),
     )
-    .join("");
-}
-
-function regionalRankFor(short: string) {
-  const profile = profileOf(ISO3);
-  const own = latest(ISO3, short);
-  const region = profile.region;
-  const isLowerBetter = LOWER_IS_BETTER.has(short);
-
-  const peers = Object.entries(DATA.profiles)
-    .filter(([, p]) => p.region === region)
-    .map(([iso3]) => ({ iso3, value: latest(iso3, short) }))
-    .filter((p): p is { iso3: string; value: number } => p.value !== null)
-    .sort((a, b) => isLowerBetter ? a.value - b.value : b.value - a.value);
-
-  const all = Object.entries(DATA.profiles)
-    .map(([iso3]) => ({ iso3, value: latest(iso3, short) }))
-    .filter((p): p is { iso3: string; value: number } => p.value !== null)
-    .sort((a, b) => isLowerBetter ? a.value - b.value : b.value - a.value);
-
-  const regionIndex = peers.findIndex((p) => p.iso3 === ISO3);
-  const allIndex = all.findIndex((p) => p.iso3 === ISO3);
-  return {
-    own,
-    region: regionIndex >= 0 ? regionIndex + 1 : "—",
-    regionSize: peers.length,
-    continent: allIndex >= 0 ? allIndex + 1 : "—",
-  };
-}
-
-function initChartControls() {
-  const select = document.querySelector<HTMLSelectElement>("#country-indicator")!;
-  const pole = document.querySelector<HTMLSelectElement>("#country-pole")!;
-  const from = document.querySelector<HTMLSelectElement>("#country-year-from")!;
-  const to = document.querySelector<HTMLSelectElement>("#country-year-to")!;
-  const compare = document.querySelector<HTMLSelectElement>("#country-compare")!;
-  const estimates = document.querySelector<HTMLInputElement>("#country-estimates")!;
-  const forecasts = document.querySelector<HTMLInputElement>("#country-forecasts")!;
-  const back = document.querySelector<HTMLAnchorElement>("#country-back")!;
-  const query = new URLSearchParams(location.search);
-  const overviewIndicator = query.get("overviewIndicator");
-  if (overviewIndicator || query.get("from") === "map") {
-    const params = overviewIndicator ? `?${new URLSearchParams({ indicator: overviewIndicator })}` : "";
-    back.href = `/${params}${query.get("from") === "map" ? "#map" : ""}`;
-  }
-  const available = Object.entries(DATA.indicators).flatMap(([category, items]) =>
-    items.filter((item) => profileOf(ISO3).trends[item.short_name]?.some((point) => point.value != null))
-      .map((item) => ({ ...item, category })),
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  compareSelect.replaceChildren(
+    new Option("Aucune comparaison", ""),
+    ...peers.map((peer) => new Option(peer.name, peer.iso3)),
   );
-  const preferred = available.find((item) => [item.short_name, item.code].includes(query.get("indicator") ?? ""));
-  pole.replaceChildren(new Option("Tous les pôles", ""), ...[...new Set(available.map((item) => item.category))]
-    .map((category) => new Option(POLE_META[category as keyof typeof POLE_META]?.label ?? category, category)));
-
-  function updateIndicators(initial?: string) {
-    const items = available.filter((item) => !pole.value || item.category === pole.value);
-    const prior = initial ?? select.value;
-    select.replaceChildren(...items.map((item) => new Option(item.label_fr ?? item.name, item.short_name)));
-    select.value = items.find((item) => item.short_name === prior)?.short_name
-      ?? CHART_INDICATORS.find((short) => items.some((item) => item.short_name === short))
-      ?? items[0]?.short_name ?? "";
-    select.disabled = !items.length;
-    updateComparisons();
+  if ([...compareSelect.options].some((option) => option.value === prior)) {
+    compareSelect.value = prior;
   }
+}
 
-  function updateComparisons() {
-    const prior = compare.value;
-    const peers = Object.values(DATA.profiles).filter((profile) =>
-      profile.iso3 !== ISO3 && profile.trends[select.value]?.some((point) => point.value != null),
-    ).sort((a, b) => a.name.localeCompare(b.name, "fr"));
-    compare.replaceChildren(new Option("Aucune comparaison", ""), ...peers.map((peer) => new Option(peer.name, peer.iso3)));
-    if (peers.some((peer) => peer.iso3 === prior)) compare.value = prior;
-    updateYears();
-  }
+function updateYears() {
+  const item = currentItem();
+  if (!item) return;
+  const years = [
+    ...new Set(
+      [ISO3, compareSelect.value]
+        .filter(Boolean)
+        .flatMap((iso3) => seriesFor(iso3, item).map((point) => point.year)),
+    ),
+  ].sort((a, b) => a - b);
+  const previous = [fromSelect.value, toSelect.value];
+  [fromSelect, toSelect].forEach((control, index) => {
+    control.replaceChildren(...years.map((year) => new Option(String(year), String(year))));
+    control.disabled = !years.length;
+    control.value = years.includes(Number(previous[index]))
+      ? previous[index]
+      : String(index === 0 ? years[0] ?? "" : years[years.length - 1] ?? "");
+  });
+  if (Number(fromSelect.value) > Number(toSelect.value)) fromSelect.selectedIndex = 0;
+  renderTrend();
+}
 
-  function seriesFor(iso3: string) {
-    const short = select.value;
-    const item = available.find((entry) => entry.short_name === short);
-    const source = item && indicatorSource(item);
-    const history = (profileOf(iso3).trends[short] ?? []).flatMap((point) => {
-      if (point.value == null) return [];
-      const status = point.is_imputed ? (source === "imf" ? "Projection FMI" : "Imputée") : "Observée";
-      if (status === "Imputée" && !estimates.checked) return [];
-      if (status === "Projection FMI" && !forecasts.checked) return [];
-      return [{ year: point.year, value: point.value, status }];
-    });
-    const knownYears = new Set(history.map((point) => point.year));
-    const model = forecasts.checked
-      ? (DATA.projections[iso3]?.[short] ?? []).filter((point) => point.is_reliable && !knownYears.has(point.year))
-          .map((point) => ({ year: point.year, value: point.value, status: "Projection ODIP" }))
-      : [];
-    return [...history, ...model].sort((a, b) => a.year - b.year);
-  }
+function renderTrend() {
+  const item = currentItem();
+  const canvas = document.getElementById("chart-country") as HTMLCanvasElement | null;
+  if (!item || !canvas) return;
 
-  function updateYears() {
-    const years = [...new Set([ISO3, compare.value].filter(Boolean)
-      .flatMap((iso3) => seriesFor(iso3).map((point) => point.year)))].sort((a, b) => a - b);
-    const previous = [from.value, to.value];
-    [from, to].forEach((control, index) => {
-      control.replaceChildren(...years.map((year) => new Option(String(year), String(year))));
-      control.disabled = !years.length;
-      control.value = years.includes(Number(previous[index]))
-        ? previous[index] : String(index === 0 ? years[0] ?? "" : years.at(-1) ?? "");
-    });
-    if (Number(from.value) > Number(to.value)) from.selectedIndex = 0;
-    render();
-  }
-
-  const canvas = document.querySelector<HTMLCanvasElement>("#chart-country")!;
-  let chart: Chart<"line", { x: number; y: number }[]> | undefined;
-  function render() {
-    const item = available.find((entry) => entry.short_name === select.value);
-    const key = item && indicatorSource(item);
-    const provider = configuredSources.find((source) => source.key === key);
-    const groups = [ISO3, compare.value].filter(Boolean).map((iso3, index) => ({
+  const fromYear = Number(fromSelect.value);
+  const toYear = Number(toSelect.value);
+  const groups = [ISO3, compareSelect.value]
+    .filter(Boolean)
+    .map((iso3, index) => ({
+      iso3,
       name: profileOf(iso3).name,
       color: COLORS[index],
-      points: seriesFor(iso3).filter((point) => point.year >= Number(from.value) && point.year <= Number(to.value)),
+      points: seriesFor(iso3, item).filter(
+        (point) => point.year >= fromYear && point.year <= toYear,
+      ),
     }));
-    const rows = groups.flatMap((group) => group.points.map((point) => ({ ...point, name: group.name })))
-      .sort((a, b) => a.year - b.year || a.name.localeCompare(b.name));
-    chartAria(
-      canvas,
-      `${item?.name ?? select.value} — ${groups.map((group) => group.name).join(" et ")}, de ${from.value} à ${to.value}`
-    );
-    setText("country-chart-note", rows.length
-      ? [provider?.name, item?.unit, `${rows.length} valeurs`].filter(Boolean).join(" · ")
-      : "Aucune valeur pour ces filtres.");
-    const formatter = new Intl.NumberFormat("fr", { maximumFractionDigits: 2 });
-    const labels = ["Année", "Pays", "Valeur", "Statut"];
-    document.getElementById("country-series")?.replaceChildren(...rows.map((point) => {
+
+  const rows = groups
+    .flatMap((group) => group.points.map((point) => ({ ...point, name: group.name })))
+    .sort((a, b) => a.year - b.year || a.name.localeCompare(b.name));
+
+  chartAria(
+    canvas,
+    `${item.labelFull} — ${groups.map((group) => group.name).join(" et ")}, de ${fromSelect.value} à ${toSelect.value}`,
+  );
+  setText(
+    "country-chart-note",
+    rows.length
+      ? `${item.sourceLabelText} · ${displayUnit(item.unit) || "sans unité"} · ${rows.length} valeur${rows.length > 1 ? "s" : ""} affichée${rows.length > 1 ? "s" : ""}` +
+          `${rows.some((row) => row.status === "Estimée") ? " · points creux = estimations" : ""}` +
+          `${rows.some((row) => row.status.startsWith("Projection")) ? " · pointillés = projections" : ""}`
+      : "Aucune valeur pour ces filtres.",
+  );
+
+  const formatter = new Intl.NumberFormat("fr", { maximumFractionDigits: 2 });
+  const labels = ["Année", "Pays", "Valeur", "Statut"];
+  document.getElementById("country-series")?.replaceChildren(
+    ...rows.map((point) => {
       const row = document.createElement("tr");
       [point.year, point.name, formatter.format(point.value), point.status].forEach((value, index) => {
         const cell = document.createElement("td");
@@ -618,203 +347,407 @@ function initChartControls() {
         row.append(cell);
       });
       return row;
-    }));
-    const datasets = groups.flatMap((group) => {
-      const history = group.points.filter((point) => !point.status.startsWith("Projection"));
-      const projected = group.points.filter((point) => point.status.startsWith("Projection"));
-      return [
-        { label: group.name, points: history, dashed: false },
-        { label: `${group.name} · projections`, points: projected, dashed: true },
-      ].filter((series) => series.points.length).map((series) => ({
-        label: series.label,
-        data: series.points.map((point) => ({ x: point.year, y: point.value })),
+    }),
+  );
+
+  const datasets = groups.flatMap((group) => {
+    const history = group.points.filter((point) => !point.status.startsWith("Projection"));
+    const projected = group.points.filter((point) => point.status.startsWith("Projection"));
+    const built: ChartDataset<"line", { x: number; y: number }[]>[] = [];
+    if (history.length) {
+      built.push({
+        label: group.name,
+        data: history.map((point) => ({ x: point.year, y: point.value })),
         borderColor: group.color,
-        pointBackgroundColor: series.points.map((point) => point.status === "Imputée" ? group.color + "55" : group.color),
-        borderDash: series.dashed ? [6, 4] : [],
-        pointRadius: 3,
-        tension: 0.2,
-      }));
-    });
-    if (chart) {
-      chart.data.datasets = datasets;
-      chart.update();
-      return;
+        backgroundColor: group.color,
+        borderWidth: 2,
+        pointBackgroundColor: history.map((point) => (point.status === "Estimée" ? "#ffffff" : group.color)),
+        pointBorderColor: group.color,
+        pointBorderWidth: 1.5,
+        pointRadius: 3.5,
+        pointHoverRadius: 5,
+        pointStyle: "circle",
+        tension: 0.25,
+        spanGaps: true,
+      });
     }
-    chart = new Chart(canvas, {
-      type: "line",
-      data: { datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 240 },
-        scales: {
-          x: { type: "linear", ticks: { precision: 0, callback: (year) => String(year), color: textColor() }, grid: { color: gridColor() } },
-          y: { ticks: { callback: (value) => compactNumber(Number(value)), color: textColor() }, grid: { color: gridColor() } },
-        },
-      },
-    });
+    if (projected.length) {
+      built.push({
+        label: `${group.name} · projections`,
+        data: projected.map((point) => ({ x: point.year, y: point.value })),
+        borderColor: group.color,
+        backgroundColor: group.color,
+        borderWidth: 1.75,
+        borderDash: [6, 4],
+        pointBackgroundColor: group.color,
+        pointBorderColor: group.color,
+        pointRadius: 4,
+        pointHoverRadius: 5,
+        pointStyle: "triangle",
+        tension: 0.2,
+        spanGaps: true,
+      });
+    }
+    return built;
+  });
+
+  if (trendChart) {
+    trendChart.data.datasets = datasets;
+    trendChart.update();
+    return;
   }
 
-  pole.addEventListener("change", () => updateIndicators());
-  select.addEventListener("change", () => {
-    from.value = "";
-    to.value = "";
-    updateComparisons();
-  });
-  compare.addEventListener("change", updateYears);
-  estimates.addEventListener("change", updateYears);
-  forecasts.addEventListener("change", updateYears);
-  from.addEventListener("change", () => {
-    if (Number(from.value) > Number(to.value)) to.value = from.value;
-    render();
-  });
-  to.addEventListener("change", () => {
-    if (Number(to.value) < Number(from.value)) from.value = to.value;
-    render();
-  });
-  updateIndicators(preferred?.short_name);
+  trendChart = new Chart(canvas, {
+    type: "line",
+    data: { datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: "nearest", intersect: false },
+      animation: reduceMotion() ? false : { duration: 240 },
+      scales: {
+        x: {
+          type: "linear",
+          ticks: {
+            precision: 0,
+            callback: (value) => String(value),
+            color: textColor(),
+            font: { size: 11 },
+          },
+          grid: { color: gridColor() },
+        },
+        y: {
+          ticks: {
+            callback: (value) => compactNumber(Number(value)),
+            color: textColor(),
+            font: { size: 11 },
+          },
+          grid: { color: gridColor() },
+        },
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: "bottom",
+          labels: {
+            boxWidth: 8,
+            boxHeight: 8,
+            usePointStyle: true,
+            color: textColor(),
+            font: { size: 11, weight: 600 },
+          },
+        },
+        tooltip: {
+          callbacks: {
+            title: (entries) => (entries.length ? `Année ${entries[0].parsed.x}` : ""),
+            label: (context) =>
+              `${context.dataset.label} : ${displayValue(context.parsed.y, item)}`,
+          },
+        },
+      },
+    },
+  }) as unknown as Chart<"line", { x: number; y: number }[]>;
 }
 
+// ---------------------------------------------------------------------------
+// Distribution: position of the country among the latest observed African values
+// ---------------------------------------------------------------------------
+function renderDistribution() {
+  const item = currentItem();
+  if (!item) return;
+
+  // Cross-section = observed values only (estimates would mix model output
+  // with reported data). The country's own estimate, if it has no observation,
+  // is still positioned relative to the observed distribution and flagged.
+  const { observed: all, own } = comparisonSet(item);
+  const stats = distributionStats(all.map((entry) => entry.value));
+  const rank = rankSummary(all, ISO3, item.direction, profile().region, own);
+  const summaryEl = document.getElementById("country-distribution-summary");
+  const median = stats.median;
+  const ownObserved = Boolean(own && all.some((entry) => entry.iso3 === ISO3));
+
+  if (summaryEl) {
+    if (!own || median == null) {
+      summaryEl.textContent = "Données insuffisantes pour situer ce pays dans la distribution africaine.";
+    } else {
+      const relation = own.value > median ? "au-dessus de la médiane africaine"
+        : own.value < median ? "en dessous de la médiane africaine"
+        : "à la médiane africaine";
+      const rankText = rank.continent != null
+        ? ` · ${ordinalFr(rank.continent)}${rank.continentTied ? " ex æquo" : ""} sur ${rank.continentSize} pays observés en Afrique (${ordinalFr(Math.round(rank.percentile ?? 0))} percentile)`
+        : "";
+      summaryEl.innerHTML =
+        `<strong>${escapeHtml(profile().name)}</strong> : <span class="font-bold tabular-nums">${escapeHtml(displayValue(own.value, item))}</span>` +
+        `${own.isImputed ? " (estimé)" : ""}${rankText} · ${relation} (${escapeHtml(displayValue(median, item))}).`;
+    }
+  }
+
+  const years = all.map((entry) => entry.year);
+  const minYear = years.length ? Math.min(...years) : null;
+  const maxYear = years.length ? Math.max(...years) : null;
+  const yearText = minYear == null ? "" : minYear === maxYear ? `année ${maxYear}` : `années ${minYear}–${maxYear}`;
+  setText(
+    "country-distribution-note",
+    all.length
+      ? `Dernières valeurs observées par pays (${yearText}) · ${stats.n} pays observés, estimations exclues` +
+          `${own && own.isImputed && !ownObserved ? " · valeur du pays estimée, positionnée à titre indicatif" : ""}.`
+      : "Aucune valeur observée disponible pour cet indicateur.",
+  );
+
+  setText("dist-median", median != null ? displayValue(median, item) : "—");
+  setText("dist-mean", stats.mean != null ? displayValue(stats.mean, item) : "—");
+  setText(
+    "dist-range",
+    stats.min != null && stats.max != null
+      ? `${formatValue(stats.min, item.short_name)} – ${displayValue(stats.max, item)}`
+      : "—",
+  );
+  setText("dist-n", `${stats.n} pays`);
+}
+
+// ---------------------------------------------------------------------------
+// Pole-scoped projections and regional comparison
+// ---------------------------------------------------------------------------
 function renderProjections() {
   const body = document.getElementById("country-projections");
   if (!body) return;
-  const flat = Object.values(DATA.indicators).flat();
-  const projections = DATA.projections[ISO3] || {};
-
-  const row = (name: string, value: string, mase: string, muted = false) => `<tr class="border-b border-border last:border-0">
-      <td data-label="Indicateur" class="py-2 pr-2${muted ? " text-muted" : ""}">${name}</td>
-      <td data-label="2029" class="py-2 pr-2 text-right tabular-nums${muted ? " text-muted" : ""}">${value}</td>
-      <td data-label="MASE" class="py-2 text-right tabular-nums text-muted">${mase}</td>
-    </tr>`;
-
+  const items = ITEMS[currentPole] ?? [];
   const rows: string[] = [];
-  for (const short of HEADLINE_INDICATORS) {
-    const meta = flat.find((i) => i.short_name === short);
-    const label = meta?.name || short;
-    if (API) {
-      const apiProjection = API.projections.find((p) => p.indicator === short);
-      rows.push(
-        apiProjection
-          ? row(label, formatValue(apiProjection.value, short), apiProjection.mase != null ? apiProjection.mase.toFixed(2) : "—")
-          : row(label, "—", "—", true),
-      );
-      continue;
-    }
 
-    const points = (projections[short] || []).filter((p) => p.is_reliable === true);
-    if (!points.length) {
-      rows.push(row(label, "—", "—", true));
-      continue;
-    }
+  for (const item of items) {
+    const points = (DATA.projections[ISO3]?.[item.short_name] ?? [])
+      .filter((point) => point.is_reliable)
+      .slice()
+      .sort((a, b) => a.year - b.year);
+    if (!points.length) continue;
     const last = points[points.length - 1];
-    rows.push(row(label, formatValue(last.value, short), last.mase != null ? last.mase.toFixed(2) : "—"));
+    rows.push(`<tr class="border-b border-border last:border-0">
+      <td data-label="Indicateur" class="py-2 pr-2" title="${escapeHtml(item.labelFull)}">${escapeHtml(item.labelShort)}</td>
+      <td data-label="Année" class="py-2 pr-2 text-right tabular-nums">${last.year}</td>
+      <td data-label="Valeur" class="py-2 pr-2 text-right tabular-nums">${escapeHtml(displayValue(last.value, item))}</td>
+      <td data-label="MASE" class="py-2 text-right tabular-nums text-muted">${last.mase != null ? formatNumberFr(last.mase, 2) : "—"}</td>
+    </tr>`);
   }
-  body.innerHTML = rows.join("");
+
+  body.innerHTML = rows.length
+    ? rows.join("")
+    : `<tr><td colspan="4" class="py-3 text-sm text-muted">Aucune projection validée par backtest pour les indicateurs de ce pôle.</td></tr>`;
+  setText(
+    "country-projections-note",
+    rows.length
+      ? `${rows.length} série${rows.length > 1 ? "s" : ""} projetée${rows.length > 1 ? "s" : ""} · MASE = erreur absolue moyenne du backtest (plus bas = plus fiable).`
+      : "Les projections sont limitées aux séries dont l'erreur de backtest est jugée acceptable.",
+  );
 }
 
 function renderRegional() {
   const body = document.getElementById("country-regional");
   if (!body) return;
-  const flat = Object.values(DATA.indicators).flat();
-  const row = (name: string, value: string, continent: string, region: string) => `<tr class="border-b border-border last:border-0">
-      <td data-label="Indicateur" class="py-2 pr-3">${name}</td>
-      <td data-label="Valeur" class="py-2 pr-3 text-right tabular-nums">${value}</td>
-      <td data-label="Rang Afrique" class="py-2 pr-3 text-right tabular-nums">${continent}</td>
-      <td data-label="Rang région" class="py-2 text-right tabular-nums">${region}</td>
-    </tr>`;
+  const current = profile();
+  const items = ITEMS[currentPole] ?? [];
 
-  body.innerHTML = HEADLINE_INDICATORS.map((short) => {
-    const meta = flat.find((i) => i.short_name === short);
-    const label = meta?.name || short;
-    if (API) {
-      const rank = API.ranks.find((r) => r.indicator === short);
-      return row(
-        label,
-        rank ? formatValue(rank.value, short) : "—",
-        `${rank?.continent_rank ?? "—"} / 54`,
-        `${rank?.region_rank ?? "—"} / ${rank?.region_size ?? "—"}`,
-      );
-    }
-    const rank = regionalRankFor(short);
-    return row(
-      label,
-      rank.own != null ? formatValue(rank.own, short) : "—",
-      `${rank.continent} / 54`,
-      `${rank.region} / ${rank.regionSize}`,
-    );
-  }).join("");
+  body.innerHTML = items
+    .map((item) => {
+      const { observed, own } = comparisonSet(item);
+      const rank = rankSummary(observed, ISO3, item.direction, current.region, own);
+      const regionObserved = observed.filter((entry) => entry.region === current.region);
+      const regionMedian = distributionStats(regionObserved.map((entry) => entry.value)).median;
+      const regionTitle = `Médiane sur ${regionObserved.length} pays observés de la région`;
+      const continentTitle = rank.continentTied ? "Rang ex æquo (valeurs identiques)" : "Rang directionnel";
+      const regionRankTitle = rank.regionTied ? "Rang régional ex æquo (valeurs identiques)" : "Rang régional directionnel";
+      return `<tr data-indicator="${escapeHtml(item.short_name)}" data-active="false" class="border-b border-border last:border-0">
+        <td data-label="Indicateur" class="py-2 pr-3">
+          <span class="font-semibold text-ink">${escapeHtml(item.labelShort)}</span>
+          <span class="block text-[11px] leading-snug text-muted">${escapeHtml(item.labelFull)}</span>
+        </td>
+        <td data-label="Valeur" class="py-2 pr-3 text-right tabular-nums">${own ? `${escapeHtml(displayValue(own.value, item))}${own.isImputed ? ' <span class="text-[10px] text-muted">est.</span>' : ""}` : "—"}</td>
+        <td data-label="Médiane région" title="${escapeHtml(regionTitle)}" class="py-2 pr-3 text-right tabular-nums">${regionMedian != null ? escapeHtml(displayValue(regionMedian, item)) : "—"}</td>
+        <td data-label="Rang Afrique" title="${escapeHtml(continentTitle)}" class="py-2 pr-3 text-right tabular-nums">${rank.continent != null ? `${rank.continent} / ${rank.continentSize}` : "—"}</td>
+        <td data-label="Rang région" title="${escapeHtml(regionRankTitle)}" class="py-2 text-right tabular-nums">${rank.region != null ? `${rank.region} / ${rank.regionSize}` : "—"}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const regionLabel = REGION_FR[current.region] ?? current.region;
+  setText(
+    "country-regional-note",
+    `Pôle ${poleMeta(currentPole).label} · ${items.length} indicateur${items.length > 1 ? "s" : ""} · ${regionLabel} · ` +
+      `rang 1 = valeur la plus favorable (ou la plus élevée pour les indicateurs sans polarité négative) · ` +
+      `médiane régionale et rangs calculés sur les dernières valeurs observées.`,
+  );
+  syncRegionalActive();
 }
 
-function renderKpis() {
-  const p = profileOf(ISO3);
-  const pairs: [string, string][] = [
-    ["country-kpi-gdp", "gdp"],
-    ["country-kpi-growth", "gdp_growth"],
-    ["country-kpi-life", "life_expectancy"],
-    ["country-kpi-internet", "internet_users"],
-    ["country-kpi-literacy", "literacy_rate"],
-    ["country-kpi-debt", "government_debt"],
-  ];
-  for (const [id, short] of pairs) {
-    const apiPoint = API?.headline?.[short];
-    const value = apiPoint ? apiPoint.value : p.latest?.[short];
-    const imputed = apiPoint ? apiPoint.is_imputed : p.latest_is_imputed?.[short];
-    setText(
-      id,
-      value != null
-        ? `${formatValue(value, short)}${imputed ? " (est.)" : ""}`
-        : "N/A"
-    );
-    const meta = Object.values(DATA.indicators).flat().find((item) => item.short_name === short);
-    const year = [...(p.trends?.[short] ?? [])].reverse().find((point) => point.value != null)?.year;
-    const source = document.getElementById(`${id}-source`);
-    if (source) {
-      source.textContent = meta
-        ? `${sourceLabel(indicatorSource(meta))}${year ? ` · ${year}` : ""}${imputed ? " · estimé" : " · observé"}`
-        : "Provenance non renseignée";
+function syncRegionalActive() {
+  document
+    .querySelectorAll<HTMLTableRowElement>("#country-regional tr[data-indicator]")
+    .forEach((row) => {
+      row.dataset.active = row.dataset.indicator === currentShort ? "true" : "false";
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Orchestration and events
+// ---------------------------------------------------------------------------
+function refreshIndicator(resetRange: boolean) {
+  const item = currentItem();
+  if (!item) return;
+  currentShort = item.short_name;
+  indicatorSelect.value = item.short_name;
+  if (resetRange) {
+    fromSelect.value = "";
+    toSelect.value = "";
+  }
+  updateIndicatorMeta(item);
+  updateComparisons(item);
+  updateYears();
+  renderDistribution();
+  syncRegionalActive();
+  syncUrl();
+}
+
+function applyPole(requestedPole: string, preferredShort?: string) {
+  const pole = POLES.includes(requestedPole) ? requestedPole : POLES[0];
+  if (!pole) return;
+  currentPole = pole;
+  poleSelect.value = pole;
+
+  renderKpis(pole);
+  fillIndicatorSelect(pole, preferredShort);
+  currentShort = indicatorSelect.value;
+  setText("country-indicator-pole", `· ${poleMeta(pole).label}`);
+  renderProjections();
+  renderRegional();
+  refreshIndicator(true);
+}
+
+function initControls() {
+  poleSelect = document.getElementById("country-pole") as HTMLSelectElement;
+  indicatorSelect = document.getElementById("country-indicator") as HTMLSelectElement;
+  fromSelect = document.getElementById("country-year-from") as HTMLSelectElement;
+  toSelect = document.getElementById("country-year-to") as HTMLSelectElement;
+  compareSelect = document.getElementById("country-compare") as HTMLSelectElement;
+  estimatesInput = document.getElementById("country-estimates") as HTMLInputElement;
+  forecastsInput = document.getElementById("country-forecasts") as HTMLInputElement;
+  const back = document.getElementById("country-back") as HTMLAnchorElement | null;
+
+  const query = new URLSearchParams(location.search);
+  const overviewIndicator = query.get("overviewIndicator");
+  if (back && (overviewIndicator || query.get("from") === "map")) {
+    const params = overviewIndicator ? `?${new URLSearchParams({ indicator: overviewIndicator })}` : "";
+    back.href = `/${params}${query.get("from") === "map" ? "#map" : ""}`;
+  }
+
+  if (!POLES.length) {
+    poleSelect.disabled = true;
+    indicatorSelect.disabled = true;
+    setText("country-coverage", "Aucun indicateur disponible pour ce pays dans le catalogue publié.");
+    return;
+  }
+
+  poleSelect.replaceChildren(
+    ...POLES.map(
+      (pole) => new Option(`${poleMeta(pole).label} (${ITEMS[pole].length})`, pole),
+    ),
+  );
+  poleSelect.disabled = false;
+
+  // URL state: indicator may come with or without its pole. An indicator wins
+  // its own pole when no explicit pole (or a mismatching one) is requested.
+  const requestedIndicator = query.get("indicator");
+  const requestedPole = query.get("pole");
+  let foundPole = "";
+  let foundShort: string | undefined;
+  if (requestedIndicator) {
+    for (const pole of POLES) {
+      const match = ITEMS[pole].find(
+        (item) => item.short_name === requestedIndicator || item.code === requestedIndicator,
+      );
+      if (match) {
+        foundPole = pole;
+        foundShort = match.short_name;
+        break;
+      }
     }
   }
+  const initialPole = requestedPole && POLES.includes(requestedPole)
+    ? requestedPole
+    : foundPole || POLES[0];
+  const initialShort = foundPole === initialPole ? foundShort : undefined;
+
+  poleSelect.addEventListener("change", () => applyPole(poleSelect.value));
+  indicatorSelect.addEventListener("change", () => refreshIndicator(true));
+  compareSelect.addEventListener("change", updateYears);
+  estimatesInput.addEventListener("change", updateYears);
+  forecastsInput.addEventListener("change", updateYears);
+  fromSelect.addEventListener("change", () => {
+    if (Number(fromSelect.value) > Number(toSelect.value)) toSelect.value = fromSelect.value;
+    renderTrend();
+  });
+  toSelect.addEventListener("change", () => {
+    if (Number(toSelect.value) < Number(fromSelect.value)) fromSelect.value = toSelect.value;
+    renderTrend();
+  });
+
+  applyPole(initialPole, initialShort);
 }
 
-async function renderCountryMap() {
+// ---------------------------------------------------------------------------
+// Country map (unchanged 3D hologram)
+// ---------------------------------------------------------------------------
+function mountCountryMapNow() {
   const container3d = document.getElementById("country-map-3d");
-  const profile = DATA.profiles[ISO3];
-  if (!profile) return;
+  if (!container3d || container3d.dataset.mounted === "1") return;
+  container3d.dataset.mounted = "1";
+  const p = profile();
+  if (!p || !canRender3D()) return;
+  whenIdle(async () => {
+    try {
+      const { mountCountry3DMap } = await import("./countryFlag3d");
+      mountCountry3DMap(container3d, ISO3, p.iso2 || "", p);
+    } catch (error) {
+      console.warn("Carte 3D indisponible", error);
+      container3d.innerHTML =
+        '<p class="p-6 text-center text-xs text-muted">La carte 3D n\'est pas disponible sur cet appareil. Les indicateurs, tableaux et graphiques ci-dessous restent complets.</p>';
+    }
+  });
+}
+
+function renderCountryMap() {
+  const container3d = document.getElementById("country-map-3d");
+  const p = profile();
+  if (!p) return;
 
   const coordsEl = document.getElementById("country-map-coords");
-  if (coordsEl && profile.lat != null && profile.lng != null) {
-    coordsEl.textContent = `${profile.lat.toFixed(2)}°, ${profile.lng.toFixed(2)}°`;
+  if (coordsEl && p.lat != null && p.lng != null) {
+    coordsEl.textContent = `${p.lat.toFixed(2)}°, ${p.lng.toFixed(2)}°`;
   }
 
-  if (container3d) {
-    if (!canRender3D()) return;
-    whenIdle(async () => {
-      try {
-        const { mountCountry3DMap } = await import("./countryFlag3d");
-        mountCountry3DMap(container3d, ISO3, profile.iso2 || "", profile);
-      } catch (error) {
-        console.warn("Carte 3D indisponible", error);
-        container3d.innerHTML =
-          '<p class="p-6 text-center text-xs text-muted">La carte 3D n\'est pas disponible sur cet appareil. Les indicateurs, scores et tableaux ci-dessous restent complets.</p>';
-      }
-    });
-  }
+  if (!container3d || !canRender3D()) return;
+
+  // The poster renders immediately; the Three.js scene is heavy to build and
+  // would block the main thread right after load. Mount it on first user
+  // presence, or after a short calm window for passive readers.
+  let started = false;
+  const events = ["pointerdown", "pointermove", "keydown", "touchstart", "scroll"] as const;
+  const start = () => {
+    if (started) return;
+    started = true;
+    for (const name of events) window.removeEventListener(name, start);
+    mountCountryMapNow();
+  };
+  for (const name of events) window.addEventListener(name, start, { passive: true });
+  window.setTimeout(start, 5000);
 }
 
 async function main() {
   DATA = await loadDashboardData();
-  if (!DATA.profiles[ISO3]) return;
-  initChartControls();
-
-  // Everything on this page comes from the published JSON: no API call.
-  API = null;
-
-  renderKpis();
-  renderScores();
-  renderRadar();
-  renderSummary();
-  renderProjections();
-  renderRegional();
+  const p = profileOf(ISO3);
+  if (!p) return;
+  ITEMS = buildPoleIndicators(p, DATA.indicators);
+  POLES = sortPoles(Object.keys(ITEMS));
+  renderCoverage();
+  initControls();
   renderCountryMap();
 }
 

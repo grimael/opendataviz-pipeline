@@ -4,15 +4,16 @@ import path from "node:path";
 import Layout from "../layouts/Layout.astro";
 import PageHero from "../components/PageHero.astro";
 import ScenePoster from "../components/ScenePoster.astro";
-import { POLE_META, POLES } from "../lib/types";
-import type { IndicatorMeta, Pole } from "../lib/types";
+import { poleLabel, sortPoles } from "../lib/types";
+import type { IndicatorMeta } from "../lib/types";
 
 const indicatorsPath = path.join(process.cwd(), "public", "data", "indicators.json");
 const indicatorsByPole: Record<string, IndicatorMeta[]> = JSON.parse(fs.readFileSync(indicatorsPath, "utf-8"));
 const indicatorCount = Object.values(indicatorsByPole).flat().length;
 
-const poleLabel = (pole: string): string => POLE_META[pole as Pole]?.label ?? pole;
-const indicatorPoles = POLES.filter((pole) => (indicatorsByPole[pole] || []).length > 0);
+const indicatorPoles = sortPoles(
+  Object.keys(indicatorsByPole).filter((pole) => (indicatorsByPole[pole] || []).length > 0),
+);
 
 const TYPE_ICONS: Record<string, string> = {
   scatter: '<svg width="14" height="14"><use href="#ic-dots"/></svg>',

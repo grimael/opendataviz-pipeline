@@ -622,5 +622,269 @@
       "unit": "%",
       "source": "worldbank"
     }
+  ],
+  "Agriculture": [
+    {
+      "code": "AG.LND.IRIG.AG.ZS",
+      "short_name": "irrigated_land",
+      "name": "Agricultural Irrigated Land (% of total agricultural land)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "AG.LND.AGRI.ZS",
+      "short_name": "agri_land",
+      "name": "Agricultural Land (% of land area)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "NV.AGR.TOTL.ZS",
+      "short_name": "agriculture_value_added",
+      "name": "Agriculture, Forestry and Fishing Value Added (% of GDP)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "AG.YLD.CREL.KG",
+      "short_name": "cereal_yield",
+      "name": "Cereal Yield (kg per hectare)",
+      "unit": "kg/ha",
+      "source": "worldbank"
+    },
+    {
+      "code": "AG.CON.FERT.ZS",
+      "short_name": "fertilizer_consumption",
+      "name": "Fertilizer Consumption (kg per hectare of arable land)",
+      "unit": "kg/ha",
+      "source": "worldbank"
+    },
+    {
+      "code": "AG.PRD.FOOD.XD",
+      "short_name": "food_production_index",
+      "name": "Food Production Index (2014-2016 = 100)",
+      "unit": "index",
+      "source": "worldbank"
+    }
+  ],
+  "Labour": [
+    {
+      "code": "SL.AGR.EMPL.ZS",
+      "short_name": "employment_agriculture",
+      "name": "Employment in Agriculture (% of total employment)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "SL.IND.EMPL.ZS",
+      "short_name": "employment_industry",
+      "name": "Employment in Industry (% of total employment)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "SL.SRV.EMPL.ZS",
+      "short_name": "employment_services",
+      "name": "Employment in Services (% of total employment)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "SL.EMP.TOTL.SP.ZS",
+      "short_name": "employment_ratio",
+      "name": "Employment to Population Ratio, 15+ (%)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "SL.TLF.CACT.ZS",
+      "short_name": "labor_force_participation",
+      "name": "Labor Force Participation Rate (% ages 15+)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "SL.UEM.1524.ZS",
+      "short_name": "youth_unemployment",
+      "name": "Youth Unemployment (% of labor force ages 15-24)",
+      "unit": "%",
+      "source": "worldbank"
+    }
+  ],
+  "Environment": [
+    {
+      "code": "ER.H2O.FWTL.ZS",
+      "short_name": "freshwater_withdrawals",
+      "name": "Annual Freshwater Withdrawals (% of internal resources)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "EN.GHG.CO2.PC.CE.AR5",
+      "short_name": "co2_emissions_pc",
+      "name": "CO2 Emissions per Capita (t CO2e)",
+      "unit": "t CO2e",
+      "source": "worldbank"
+    },
+    {
+      "code": "EN.GHG.CO2.MT.CE.AR5",
+      "short_name": "co2_emissions_total",
+      "name": "CO2 Emissions, Total (Mt CO2e)",
+      "unit": "Mt CO2e",
+      "source": "worldbank"
+    },
+    {
+      "code": "AG.LND.FRST.ZS",
+      "short_name": "forest_area",
+      "name": "Forest Area (% of land area)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "EN.ATM.PM25.MC.M3",
+      "short_name": "pm25_exposure",
+      "name": "PM2.5 Air Pollution, Mean Annual Exposure (\u00b5g/m\u00b3)",
+      "unit": "\u00b5g/m\u00b3",
+      "source": "worldbank"
+    },
+    {
+      "code": "EG.ELC.RNEW.ZS",
+      "short_name": "renewable_electricity",
+      "name": "Renewable Electricity Output (% of total electricity output)",
+      "unit": "%",
+      "source": "worldbank"
+    }
+  ],
+  "Governance": [
+    {
+      "code": "IQ.CPA.PROP.XQ",
+      "short_name": "cpia_property_rights",
+      "name": "CPIA Property Rights and Rule-Based Governance Rating",
+      "unit": "1-6",
+      "source": "worldbank"
+    },
+    {
+      "code": "IQ.CPA.PUBS.XQ",
+      "short_name": "cpia_public_sector",
+      "name": "CPIA Public Sector Management and Institutions Rating",
+      "unit": "1-6",
+      "source": "worldbank"
+    },
+    {
+      "code": "IQ.CPA.FINQ.XQ",
+      "short_name": "cpia_budget",
+      "name": "CPIA Quality of Budgetary and Financial Management Rating",
+      "unit": "1-6",
+      "source": "worldbank"
+    },
+    {
+      "code": "IQ.CPA.TRAN.XQ",
+      "short_name": "cpia_transparency",
+      "name": "CPIA Transparency, Accountability and Corruption Rating",
+      "unit": "1-6",
+      "source": "worldbank"
+    },
+    {
+      "code": "IC.BUS.NDNS.ZS",
+      "short_name": "new_business_density",
+      "name": "New Business Density (registrations per 1,000 people ages 15-64)",
+      "unit": "per 1,000",
+      "source": "worldbank"
+    },
+    {
+      "code": "GC.TAX.TOTL.GD.ZS",
+      "short_name": "tax_revenue",
+      "name": "Tax Revenue (% of GDP)",
+      "unit": "%",
+      "source": "worldbank"
+    }
+  ],
+  "Demography": [
+    {
+      "code": "SP.POP.DPND",
+      "short_name": "age_dependency_ratio",
+      "name": "Age Dependency Ratio (% of working-age population)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "SP.DYN.CBRT.IN",
+      "short_name": "birth_rate",
+      "name": "Birth Rate, Crude (per 1,000 people)",
+      "unit": "per 1,000",
+      "source": "worldbank"
+    },
+    {
+      "code": "SP.POP.0014.TO.ZS",
+      "short_name": "population_0_14",
+      "name": "Population Ages 0-14 (% of total population)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "SP.POP.65UP.TO.ZS",
+      "short_name": "population_65_plus",
+      "name": "Population Ages 65+ (% of total population)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "SP.POP.GROW",
+      "short_name": "population_growth",
+      "name": "Population Growth (annual %)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "SP.URB.TOTL.IN.ZS",
+      "short_name": "urban_population",
+      "name": "Urban Population (% of total population)",
+      "unit": "%",
+      "source": "worldbank"
+    }
+  ],
+  "Trade": [
+    {
+      "code": "BX.GSR.GNFS.CD",
+      "short_name": "goods_exports",
+      "name": "Exports of Goods and Services (BoP, current US$)",
+      "unit": "US$",
+      "source": "worldbank"
+    },
+    {
+      "code": "BM.GSR.GNFS.CD",
+      "short_name": "goods_imports",
+      "name": "Imports of Goods and Services (BoP, current US$)",
+      "unit": "US$",
+      "source": "worldbank"
+    },
+    {
+      "code": "NV.IND.TOTL.ZS",
+      "short_name": "industry_value_added",
+      "name": "Industry Value Added (% of GDP)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "NV.IND.MANF.ZS",
+      "short_name": "manufacturing_value_added",
+      "name": "Manufacturing Value Added (% of GDP)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "NV.SRV.TOTL.ZS",
+      "short_name": "services_value_added",
+      "name": "Services Value Added (% of GDP)",
+      "unit": "%",
+      "source": "worldbank"
+    },
+    {
+      "code": "NE.TRD.GNFS.ZS",
+      "short_name": "trade_gdp",
+      "name": "Trade (% of GDP)",
+      "unit": "%",
+      "source": "worldbank"
+    }
   ]
 }

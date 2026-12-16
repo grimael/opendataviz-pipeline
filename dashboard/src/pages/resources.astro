@@ -1,5 +1,5 @@
 ---
-import { countryCount, indicatorCount, publishedSources, sourceCatalogueUrl } from "../lib/published-data";
+import { countryCount, indicatorCount, poleCount, poleLabels, publishedSources, sourceCatalogueUrl } from "../lib/published-data";
 import Layout from "../layouts/Layout.astro";
 import PageHero from "../components/PageHero.astro";
 import ScenePoster from "../components/ScenePoster.astro";
@@ -71,7 +71,7 @@ const glossary = [
   {
     term: "Pôle d'observation",
     tag: "Thématiques",
-    def: `Classification des ${indicatorCount} indicateurs en quatre domaines : économie, santé, éducation et infrastructure.`,
+    def: `Classification des ${indicatorCount} indicateurs en ${poleCount} pôles : ${poleLabels.join(", ")}.`,
   },
   {
     term: "Indice de qualité",

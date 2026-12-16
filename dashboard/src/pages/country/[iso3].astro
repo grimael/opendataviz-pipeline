@@ -5,7 +5,9 @@ import Layout from "../../layouts/Layout.astro";
 import BentoCard from "../../components/BentoCard.astro";
 import KpiTile from "../../components/KpiTile.astro";
 import ScenePoster from "../../components/ScenePoster.astro";
-import type { CountryProfile } from "../../lib/types";
+import { poleMeta, sortPoles } from "../../lib/types";
+import type { CountryProfile, IndicatorMeta } from "../../lib/types";
+import { buildPoleIndicators, formatTileValue, indicatorIcon, keyIndicators, shortIndicatorLabel } from "../../lib/poles";
 
 export function getStaticPaths() {
   const profilesPath = path.join(process.cwd(), "public", "data", "country_profiles.json");
@@ -17,7 +19,35 @@ export function getStaticPaths() {
 }
 
 const { iso3 } = Astro.params;
-const { profile } = Astro.props as { profile: CountryProfile };
+const { profile } = Astro.props as { profile: CountryProfile; iso3?: string };
+
+// Pole metadata is read from the catalogue published by the agent, so a new
+// pole exported upstream shows up here without editing this page.
+const indicatorsPath = path.join(process.cwd(), "public", "data", "indicators.json");
+const indicatorsByPole: Record<string, IndicatorMeta[]> = JSON.parse(fs.readFileSync(indicatorsPath, "utf-8"));
+
+const poleItems = buildPoleIndicators(profile, indicatorsByPole);
+const countryPoles = sortPoles(Object.keys(poleItems));
+const initialPole = countryPoles[0] ?? "";
+const initialItems = poleItems[initialPole] ?? [];
+const initialKeyItems = keyIndicators(initialItems, 6);
+
+// The KPI strip is server-rendered for the first pole so the page is complete
+// before hydration; the client re-renders it whenever the pole changes.
+const initialKpis = Array.from({ length: 6 }, (_, index) => {
+  const item = initialKeyItems[index];
+  if (!item) {
+    return { label: "Indicateur", icon: "ic-grid", value: "—", source: "Donnée indisponible" };
+  }
+  return {
+    label: shortIndicatorLabel(item.short_name, item.labelShort),
+    icon: indicatorIcon(item.short_name, initialPole),
+    value: formatTileValue(item.latestValue, item.short_name, item.unit),
+    source: `${item.sourceLabelText} · ${item.latestYear ?? "—"} · ${item.isImputed ? "estimé" : "observé"}`,
+  };
+});
+
+const initialPoleLabel = initialPole ? poleMeta(initialPole).label : "—";
 
 const REGION_FR: Record<string, string> = {
   "North Africa": "Afrique du Nord",
@@ -38,7 +68,7 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
 
 <Layout
   title={`${profile.name} — Intelligence pays | OpenDataViz`}
-  description={`Digital twin de ${profile.name} : indicateurs, scores, comparaison régionale et projections.`}
+  description={`Digital twin de ${profile.name} : indicateurs par pôle, évolution, répartition africaine, comparaison régionale et projections.`}
   active="home"
   eyebrow="Intelligence pays"
   pageTitle={profile.name}
@@ -51,7 +81,14 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
     <span>{regionFr}</span>
     <span aria-hidden="true">/</span>
     <span aria-current="page" class="font-semibold text-foreground">{profile.name}</span>
-    <a href="#analyse-pays" class="ml-auto inline-flex items-center gap-1 border border-border bg-surface px-2.5 py-1.5 font-sans text-xs font-semibold normal-case tracking-normal text-brand transition-colors hover:border-brand/40">Aller à l'analyse ↓</a>
+    <label class="nav-pole-field ml-auto flex w-full items-center justify-end gap-2 font-sans text-xs font-semibold normal-case tracking-normal text-muted sm:w-auto">
+      <span class="whitespace-nowrap">Pôle</span>
+      <select id="country-pole" class="select nav-pole" aria-label="Choisir un pôle d'indicateurs">
+        {countryPoles.map((pole) => (
+          <option value={pole}>{poleMeta(pole).label} ({poleItems[pole].length})</option>
+        ))}
+      </select>
+    </label>
   </nav>
   <p class="rule-label !gap-2">{regionFr} · {incomeFr} · {profile.capital_city || "—"}</p>
 
@@ -72,7 +109,7 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
         </h2>
         <p class="page-hero-lede">
           Digital twin souverain : <strong>{profile.capital_city || "capitale non renseignée"}</strong>, {incomeFr.toLowerCase()}.
-          Six indicateurs cardinaux, une comparaison régionale et des projections backtestées — chaque valeur reliée à sa source.
+          Indicateurs clés par pôle, évolution, répartition africaine, comparaison régionale et projections backtestées — chaque valeur reliée à sa source.
         </p>
         <div class="hero-badges">
           <span class="hero-badge hero-badge-live"><span class="h-1.5 w-1.5 rounded-full bg-emerald-300" aria-hidden="true" /> Fiche pays active</span>
@@ -105,34 +142,61 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
     </div>
   </section>
 
-  <section class="grid min-w-0 grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 items-stretch">
-    <KpiTile id="country-kpi-gdp" label="PIB" icon="ic-coin" accent="economy" />
-    <KpiTile id="country-kpi-growth" label="Croissance PIB" icon="ic-trend" accent="economy" />
-    <KpiTile id="country-kpi-life" label="Espérance de vie" icon="ic-pulse" accent="health" />
-    <KpiTile id="country-kpi-internet" label="Accès internet" icon="ic-node" accent="infrastructure" />
-    <KpiTile id="country-kpi-literacy" label="Alphabétisation" icon="ic-cap" accent="education" />
-    <KpiTile id="country-kpi-debt" label="Dette publique" icon="ic-grid" accent="economy" />
+  <section aria-labelledby="country-kpi-title" class="min-w-0">
+    <div class="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <p id="country-kpi-title" class="rule-label">Indicateurs clés · <span id="country-kpi-pole">{initialPoleLabel}</span></p>
+      <p class="text-xs text-muted">Ils se mettent à jour avec le pôle choisi dans le menu ci-dessus.</p>
+    </div>
+    <div id="country-kpis" class="grid min-w-0 grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
+      {initialKpis.map((kpi, index) => (
+        <KpiTile
+          id={`country-kpi-${index}`}
+          label={kpi.label}
+          icon={kpi.icon}
+          value={kpi.value}
+          source={kpi.source}
+        />
+      ))}
+    </div>
   </section>
 
   <section class="mt-1 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
     <p id="country-coverage" class="text-xs text-muted text-center"></p>
   </section>
 
-  <section id="analyse-pays" class="grid min-w-0 grid-cols-1 lg:grid-cols-3 gap-4 scroll-mt-24">
-    <BentoCard title="Analyse du pays" subtitle="Filtrer une série et la comparer à un autre pays" class="lg:col-span-2">
-      <div class="grid grid-cols-2 gap-3 mb-4 sm:grid-cols-4">
-        <label class="text-sm font-semibold text-ink-3">Pôle <select id="country-pole" class="select mt-1"></select></label>
-        <label class="col-span-2 sm:col-span-3 text-sm font-semibold text-ink-3">Indicateur <select id="country-indicator" class="select mt-1"></select></label>
+  <section id="analyse-pays" class="grid min-w-0 scroll-mt-24 grid-cols-1 gap-4 lg:grid-cols-3" aria-label="Analyse par indicateur">
+    <BentoCard title="Évolution de l'indicateur" subtitle="Série temporelle, filtres et comparaison pays" class="min-w-0 lg:col-span-2">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-border/70 pb-3">
+        <div class="min-w-0">
+          <h3 id="country-evolution-title" class="font-display text-lg font-extrabold leading-tight text-ink">—</h3>
+          <p id="country-evolution-meta" class="mt-0.5 text-xs text-muted"></p>
+        </div>
+        <div class="text-right">
+          <div id="country-evolution-value" class="stat-value text-[30px] leading-none text-ink">—</div>
+          <div id="country-evolution-change" class="mt-1 text-xs font-semibold text-muted"></div>
+        </div>
+      </div>
+      <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <label class="col-span-2 text-sm font-semibold text-ink-3">
+          Indicateur <span id="country-indicator-pole" class="font-normal text-muted">· {initialPoleLabel}</span>
+          <select id="country-indicator" class="select mt-1">
+            {initialItems.map((item) => (
+              <option value={item.short_name}>{item.labelFull}</option>
+            ))}
+          </select>
+        </label>
         <label class="text-sm font-semibold text-ink-3">De <select id="country-year-from" class="select mt-1"></select></label>
         <label class="text-sm font-semibold text-ink-3">À <select id="country-year-to" class="select mt-1"></select></label>
-        <label class="col-span-2 text-sm font-semibold text-ink-3">Comparer avec <select id="country-compare" class="select mt-1"></select></label>
+        <label class="col-span-2 text-sm font-semibold text-ink-3 sm:col-span-4">
+          Comparer avec <select id="country-compare" class="select mt-1"></select>
+        </label>
       </div>
-      <div class="flex flex-wrap gap-x-4 gap-y-2 mb-4 text-sm">
+      <div class="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
         <label><input id="country-estimates" type="checkbox" checked class="accent-brand" /> Valeurs estimées</label>
         <label><input id="country-forecasts" type="checkbox" checked class="accent-brand" /> Projections disponibles</label>
       </div>
-      <p id="country-chart-note" class="mb-2 text-sm text-muted" aria-live="polite"></p>
-      <div class="h-80"><canvas id="chart-country"></canvas></div>
+      <p id="country-chart-note" class="mb-2 text-xs leading-relaxed text-muted" aria-live="polite"></p>
+      <div class="h-80 lg:h-[420px]"><canvas id="chart-country"></canvas></div>
       <details class="mt-4">
         <summary class="font-semibold cursor-pointer">Valeurs annuelles et statut</summary>
         <div class="table-wrap mt-2">
@@ -143,30 +207,62 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
         </div>
       </details>
     </BentoCard>
-    <BentoCard title="Projections fiables" subtitle="Uniquement les séries validées par backtest">
-      <div class="table-wrap">
-        <table class="table table-cards w-full text-sm">
-          <thead>
-            <tr class="text-left text-muted text-[11.5px] font-bold uppercase tracking-wide">
-              <th scope="col" class="py-2 pr-2">Indicateur</th>
-              <th scope="col" class="py-2 pr-2 text-right">2029</th>
-              <th scope="col" class="py-2 text-right">MASE</th>
-            </tr>
-          </thead>
-          <tbody id="country-projections"></tbody>
-        </table>
-      </div>
-    </BentoCard>
+
+    <div class="grid min-w-0 content-start gap-4">
+      <BentoCard title="Répartition en Afrique" subtitle="Position du pays et repères statistiques africains">
+        <div class="mb-3">
+          <p id="country-distribution-summary" class="text-sm leading-relaxed text-ink" aria-live="polite">Chargement de la distribution…</p>
+          <p id="country-distribution-note" class="mt-1 text-xs leading-relaxed text-muted"></p>
+        </div>
+        <dl class="grid grid-cols-2 gap-2.5">
+          <div class="flex h-full flex-col border border-border/70 bg-canvas/40 p-3">
+            <dt class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Médiane Afrique</dt>
+            <dd id="dist-median" class="mt-1 font-display text-lg font-extrabold leading-tight tabular-nums text-ink">—</dd>
+          </div>
+          <div class="flex h-full flex-col border border-border/70 bg-canvas/40 p-3">
+            <dt class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Moyenne Afrique</dt>
+            <dd id="dist-mean" class="mt-1 font-display text-lg font-extrabold leading-tight tabular-nums text-ink">—</dd>
+          </div>
+          <div class="flex h-full flex-col border border-border/70 bg-canvas/40 p-3">
+            <dt class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Minimum – maximum</dt>
+            <dd id="dist-range" class="mt-1 font-display text-lg font-extrabold leading-tight tabular-nums text-ink">—</dd>
+          </div>
+          <div class="flex h-full flex-col border border-border/70 bg-canvas/40 p-3">
+            <dt class="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Pays observés</dt>
+            <dd id="dist-n" class="mt-1 font-display text-lg font-extrabold leading-tight tabular-nums text-ink">—</dd>
+          </div>
+        </dl>
+      </BentoCard>
+
+      <BentoCard title="Projections fiables" subtitle="Séries validées par backtest, limitées au pôle choisi">
+        <div class="table-wrap max-h-80 overflow-y-auto">
+          <table class="table table-cards w-full text-sm">
+            <thead>
+              <tr class="text-left text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
+                <th scope="col" class="py-2 pr-2">Indicateur</th>
+                <th scope="col" class="py-2 pr-2 text-right">Année</th>
+                <th scope="col" class="py-2 pr-2 text-right">Valeur</th>
+                <th scope="col" class="py-2 text-right">MASE</th>
+              </tr>
+            </thead>
+            <tbody id="country-projections"></tbody>
+          </table>
+        </div>
+        <p id="country-projections-note" class="mt-2 text-xs leading-relaxed text-muted"></p>
+      </BentoCard>
+    </div>
   </section>
 
   <section class="grid grid-cols-1 gap-4">
-    <BentoCard title="Comparaison régionale" subtitle="Rang continental et rang dans la région">
+    <BentoCard title="Comparaison régionale" subtitle="Classement des indicateurs du pôle sélectionné" allowOverflow>
+      <p id="country-regional-note" class="mb-3 text-xs leading-relaxed text-muted" aria-live="polite"></p>
       <div class="table-wrap">
         <table class="table table-cards w-full text-sm">
           <thead>
-            <tr class="text-left text-muted text-[11.5px] font-bold uppercase tracking-wide">
+            <tr class="text-left text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
               <th scope="col" class="py-2 pr-3">Indicateur</th>
               <th scope="col" class="py-2 pr-3 text-right">Valeur</th>
+              <th scope="col" class="py-2 pr-3 text-right">Médiane {regionFr}</th>
               <th scope="col" class="py-2 pr-3 text-right">Rang Afrique</th>
               <th scope="col" class="py-2 text-right">Rang région</th>
             </tr>
@@ -178,6 +274,35 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
   </section>
 
 <style>
+  .nav-pole {
+    width: auto;
+    min-width: 10.5rem;
+    max-width: min(17rem, 100%);
+  }
+  @media (max-width: 639px) {
+    .nav-pole-field {
+      justify-content: space-between;
+    }
+    .nav-pole {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+    }
+  }
+
+  .kpi-hidden {
+    display: none;
+  }
+
+  #country-regional tr[data-active="true"] {
+    background: var(--color-brand-soft);
+  }
+  #country-regional tr[data-active="true"] td:first-child {
+    color: var(--color-brand);
+    font-weight: 700;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     #analyse-pays { animation: analysis-enter 240ms ease-out both; }
     @keyframes analysis-enter {

@@ -26,8 +26,17 @@ export function formatLargeNum(n: number | null | undefined): string {
   return largeFR.format(n);
 }
 
-const CURRENCY_INDICATORS = new Set(["gdp", "gdp_per_capita_ppp", "health_expenditure_capita"]);
-const LARGE_NUM_INDICATORS = new Set(["population"]);
+const CURRENCY_INDICATORS = new Set([
+  "gdp",
+  "gdp_per_capita_ppp",
+  "health_expenditure_capita",
+  "goods_exports",
+  "goods_imports",
+  "comtrade_total_export",
+  "comtrade_total_import",
+  "comtrade_trade_balance",
+]);
+const LARGE_NUM_INDICATORS = new Set(["population", "air_passengers"]);
 
 export function formatValue(v: number | null | undefined, shortName: string): string {
   if (v == null || Number.isNaN(v)) return "N/A";

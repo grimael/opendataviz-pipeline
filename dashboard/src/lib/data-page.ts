@@ -2,6 +2,7 @@ import Chart from "chart.js/auto";
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
 import { lineOpts, POLE_COLORS, chartAria } from "./chartTheme";
+import { poleMeta } from "./types";
 import type { DashboardData, Pole, TrendPoint } from "./types";
 
 /* ------------------------------------------------------------------ *
@@ -36,11 +37,12 @@ declare global {
 const CATALOGUE = window.__CATALOGUE__ ?? [];
 
 const POLE_BADGE: Record<string, string> = {
-  Economy: "bg-economy-soft text-economy",
-  Health: "bg-health-soft text-health",
-  Education: "bg-education-soft text-education",
-  Infrastructure: "bg-infrastructure-soft text-infrastructure",
+  economy: "bg-economy-soft text-economy",
+  health: "bg-health-soft text-health",
+  education: "bg-education-soft text-education",
+  infrastructure: "bg-infrastructure-soft text-infrastructure",
 };
+const poleBadgeClass = (pole: string): string => POLE_BADGE[poleMeta(pole).accent] ?? POLE_BADGE.economy;
 const BADGE_BASE =
   "inline-flex items-center rounded-none px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.1em] ";
 const META_CHIP =
@@ -383,7 +385,7 @@ function renderSingle(entry: CatalogueEntry): void {
   const poleBadge = document.getElementById("detail-pole");
   if (poleBadge) {
     poleBadge.textContent = entry.poleLabel;
-    poleBadge.className = BADGE_BASE + (POLE_BADGE[entry.pole] ?? POLE_BADGE.Economy);
+    poleBadge.className = BADGE_BASE + poleBadgeClass(entry.pole);
   }
 
   renderSingleMeta(entry);
@@ -433,7 +435,7 @@ function renderMulti(entries: CatalogueEntry[]): void {
 
   list.innerHTML = entries
     .map((entry) => {
-      const badge = POLE_BADGE[entry.pole] ?? POLE_BADGE.Economy;
+      const badge = poleBadgeClass(entry.pole);
       return `<li class="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface-2/40 p-3 sm:flex-row sm:items-center sm:justify-between">
         <span class="flex min-w-0 items-start gap-2.5">
           <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-brand text-white">
@@ -648,7 +650,7 @@ async function renderChart(entry: CatalogueEntry): Promise<void> {
     return;
   }
 
-  const color = POLE_COLORS[entry.pole] ?? "#22d3ee";
+  const color = POLE_COLORS[entry.pole] ?? "#1d4ed8";
   const options: any = lineOpts();
   options.plugins.legend = { display: false };
   options.plugins.tooltip = {

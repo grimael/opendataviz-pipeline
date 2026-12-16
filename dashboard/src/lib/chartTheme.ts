@@ -19,6 +19,12 @@ export const POLE_COLORS: Record<string, string> = {
   Health: "#9a3412",
   Education: "#b45309",
   Infrastructure: "#172554",
+  Agriculture: "#b45309",
+  Labour: "#4f74d8",
+  Environment: "#9a3412",
+  Governance: "#172554",
+  Demography: "#7d9fe8",
+  Trade: "#c2673d",
 };
 
 export function textColor(): string {

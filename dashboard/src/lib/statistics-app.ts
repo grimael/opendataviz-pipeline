@@ -21,7 +21,7 @@ import { loadDashboardData } from "./data";
 import { downloadCSV, formatValue } from "./format";
 import { COLORS, POLE_COLORS, compactNumber, gridColor, radarOpts, textColor, chartAria } from "./chartTheme";
 import { linearRegression, pearson, sturgesBinCount, summarize } from "./stats";
-import { POLE_META, POLES } from "./types";
+import { POLES, poleMeta, sortPoles } from "./types";
 import type { CountryProfile, DashboardData, IndicatorMeta, Pole, TrendPoint } from "./types";
 
 type ChartKind =
@@ -306,6 +306,7 @@ const orderedIndicators: IndicatorMeta[] = [];
 const indicatorByShort = new Map<string, IndicatorMeta>();
 const poleByIndicator = new Map<string, Pole>();
 let panelSeq = 0;
+let activePoles: string[] = [...POLES];
 let panels: PanelModel[] = [];
 let activePanelId: string | null = null;
 let editingId: string | null = null;
@@ -548,7 +549,11 @@ function groupDefs(group: GroupKind): GroupDef[] {
       color: INCOME_COLORS[income] ?? COLORS[index % COLORS.length],
     }));
   }
-  return POLES.map((pole) => ({ value: pole, label: POLE_META[pole].label, color: POLE_COLORS[pole] ?? COLORS[0] }));
+  return activePoles.map((pole, index) => ({
+    value: pole,
+    label: poleMeta(pole).label,
+    color: POLE_COLORS[pole] ?? COLORS[index % COLORS.length],
+  }));
 }
 
 function groupKeyOfCell(panel: PanelModel, cell: { region: string; income: string }): string {
@@ -816,7 +821,7 @@ function donutData(panel: PanelModel): DonutData | null {
       const pole = poleOf(short);
       const existing = byPole.get(pole);
       const slice =
-        existing ?? { label: POLE_META[pole].label, color: POLE_COLORS[pole] ?? COLORS[0], values: [] };
+        existing ?? { label: poleMeta(pole).label, color: POLE_COLORS[pole] ?? COLORS[0], values: [] };
       crossSection(short, panel).forEach((cell) => slice.values.push(cell.value));
       byPole.set(pole, slice);
     }
@@ -2109,7 +2114,7 @@ function removePanel(id: string): void {
 function variableRow(short: string, mode: "drawer" | "picker"): string {
   const meta = indicator(short);
   const pole = poleOf(short);
-  const search = normalizeSearch(`${meta.name} ${short} ${POLE_META[pole].label}`);
+  const search = normalizeSearch(`${meta.name} ${short} ${poleMeta(pole).label} ${pole}`);
   if (mode === "drawer") {
     return `<label data-var-row data-search="${esc(search)}" class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-2/70">
       <input type="checkbox" data-y-key="${short}" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
@@ -2138,7 +2143,7 @@ function renderVariableLists(): void {
   const drawerList = byId("cfg-y-list");
   const pickerList = byId("picker-list");
   const build = (mode: "drawer" | "picker"): string =>
-    POLES.map((pole) => {
+    activePoles.map((pole) => {
       const rows = orderedIndicators
         .filter((meta) => poleByIndicator.get(meta.short_name) === pole)
         .map((meta) => variableRow(meta.short_name, mode))
@@ -2154,7 +2159,7 @@ function renderVariableLists(): void {
 }
 
 function poleLabel(pole: string): string {
-  return POLE_META[pole as Pole]?.label ?? pole;
+  return poleMeta(pole).label;
 }
 
 function updateYCounter(): void {
@@ -3027,10 +3032,15 @@ async function main(): Promise<void> {
   const data: DashboardData = await loadDashboardData({ projections: false });
   profiles = Object.entries(data.profiles);
 
-  for (const [pole, list] of Object.entries(data.indicators)) {
-    for (const meta of list) {
+  activePoles = sortPoles(
+    Object.entries(data.indicators)
+      .filter(([, list]) => list.length > 0)
+      .map(([pole]) => pole),
+  );
+  for (const pole of activePoles) {
+    for (const meta of data.indicators[pole] ?? []) {
       indicatorByShort.set(meta.short_name, meta);
-      poleByIndicator.set(meta.short_name, pole as Pole);
+      poleByIndicator.set(meta.short_name, pole);
       orderedIndicators.push(meta);
     }
   }

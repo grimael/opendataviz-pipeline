@@ -5,7 +5,7 @@ import Layout from "../layouts/Layout.astro";
 import BentoCard from "../components/BentoCard.astro";
 import PageHero from "../components/PageHero.astro";
 import ScenePoster from "../components/ScenePoster.astro";
-import { POLES, POLE_META } from "../lib/types";
+import { poleMeta, sortPoles } from "../lib/types";
 import type { IndicatorMeta, Pole } from "../lib/types";
 
 interface ProfileLike {
@@ -49,12 +49,16 @@ const normalizeText = (value: string) =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-const POLE_BADGE: Record<Pole, string> = {
-  Economy: "bg-blue-50 text-blue-700",
-  Health: "bg-rose-50 text-rose-700",
-  Education: "bg-amber-50 text-amber-700",
-  Infrastructure: "bg-emerald-50 text-emerald-700",
+const POLE_BADGE: Record<string, string> = {
+  economy: "bg-blue-50 text-blue-700",
+  health: "bg-rose-50 text-rose-700",
+  education: "bg-amber-50 text-amber-700",
+  infrastructure: "bg-emerald-50 text-emerald-700",
 };
+
+// Poles are derived from the published catalogue: a new pole exported by the
+// agent appears here (and on country pages) without touching page code.
+const poles = sortPoles(Object.keys(indicatorsByPole));
 
 const coverage = new Map<string, CoverageStat>();
 for (const [iso3, profile] of Object.entries(profiles)) {
@@ -75,11 +79,11 @@ for (const [iso3, profile] of Object.entries(profiles)) {
   }
 }
 
-const catalogue: CatalogueEntry[] = POLES.flatMap((pole) =>
+const catalogue: CatalogueEntry[] = poles.flatMap((pole) =>
   (indicatorsByPole[pole] ?? []).map((entry) => ({
     ...entry,
     pole,
-    poleLabel: POLE_META[pole].label,
+    poleLabel: poleMeta(pole).label,
     countries: 0,
     firstYear: null,
     lastYear: null,
@@ -266,14 +270,14 @@ const cataloguePayload = catalogue.map((entry) => ({
             >
               Tous ({indicatorCount})
             </button>
-            {POLES.map((pole) => (
+            {poles.map((pole) => (
               <button
                 type="button"
                 class="pole-filter rounded-xl border border-border bg-surface-2/60 px-3 py-2 text-xs font-semibold text-muted hover:text-ink hover:border-slate-300 transition-all"
                 data-pole-filter={pole}
                 data-active="false"
               >
-                {POLE_META[pole].label} ({indicatorsByPole[pole]?.length ?? 0})
+                {poleMeta(pole).label} ({indicatorsByPole[pole]?.length ?? 0})
               </button>
             ))}
           </div>
@@ -319,7 +323,7 @@ const cataloguePayload = catalogue.map((entry) => ({
           >
             <div>
               <div class="flex items-center justify-between gap-2">
-                <span class={`rounded-none px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${POLE_BADGE[entry.pole]}`}>
+                <span class={`rounded-none px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${POLE_BADGE[poleMeta(entry.pole).accent] ?? POLE_BADGE.economy}`}>
                   {entry.poleLabel}
                 </span>
                 <span class="card-checkbox flex h-4 w-4 shrink-0 items-center justify-center rounded border border-slate-300 bg-surface-2 transition-colors group-data-[selected=true]:border-blue-600 group-data-[selected=true]:bg-blue-600 text-white">

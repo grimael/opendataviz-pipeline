@@ -3,7 +3,14 @@ import type { ChartDataset } from "chart.js";
 
 import { loadDashboardData } from "./data";
 import { formatValue } from "./format";
-import { COLORS, textColor, gridColor, compactNumber, chartAria } from "./chartTheme";
+import {
+  COUNTRY_BASE_COLOR,
+  COUNTRY_COMPARE_COLORS,
+  textColor,
+  gridColor,
+  compactNumber,
+  chartAria,
+} from "./chartTheme";
 import type { DashboardData } from "./types";
 import { poleMeta, sortPoles } from "./types";
 import {
@@ -35,6 +42,15 @@ let currentPole = "";
 let currentShort = "";
 
 const distCache = new Map<string, LatestCountryValue[]>();
+
+const MAX_COMPARISONS = 3;
+
+interface ComparisonEntry {
+  iso3: string;
+  color: string;
+}
+
+let comparisons: ComparisonEntry[] = [];
 
 let poleSelect: HTMLSelectElement;
 let indicatorSelect: HTMLSelectElement;
@@ -136,6 +152,8 @@ function syncUrl() {
   else params.delete("pole");
   if (indicatorSelect.value) params.set("indicator", indicatorSelect.value);
   else params.delete("indicator");
+  if (comparisons.length) params.set("compare", comparisons.map((entry) => entry.iso3).join(","));
+  else params.delete("compare");
   const search = params.toString();
   history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
 }
@@ -259,43 +277,148 @@ function seriesFor(iso3: string, item: PoleIndicator) {
   return [...history, ...model].sort((a, b) => a.year - b.year);
 }
 
-function updateComparisons(item: PoleIndicator) {
-  const prior = compareSelect.value;
-  const peers = Object.values(DATA.profiles)
-    .filter(
-      (peer) =>
-        peer.iso3 !== ISO3 &&
-        (peer.trends[item.short_name] ?? []).some((point) => point.value != null),
-    )
-    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
-  compareSelect.replaceChildren(
-    new Option("Aucune comparaison", ""),
-    ...peers.map((peer) => new Option(peer.name, peer.iso3)),
-  );
-  if ([...compareSelect.options].some((option) => option.value === prior)) {
-    compareSelect.value = prior;
-  }
+function hasComparableSeries(iso3: string, item: PoleIndicator): boolean {
+  return Boolean(profileOf(iso3)) && (DATA.profiles[iso3].trends[item.short_name] ?? []).some((point) => point.value != null);
 }
 
-function updateYears() {
+function nextComparisonColor(): string {
+  const used = new Set<string>([COUNTRY_BASE_COLOR, ...comparisons.map((entry) => entry.color)]);
+  return COUNTRY_COMPARE_COLORS.find((color) => !used.has(color)) ?? COUNTRY_COMPARE_COLORS[0];
+}
+
+function appendComparison(iso3: string) {
+  if (!iso3 || iso3 === ISO3 || !profileOf(iso3)) return;
+  if (comparisons.some((entry) => entry.iso3 === iso3)) return;
+  // A fourth selection simply drops the oldest comparison; the remaining
+  // countries keep their colour and the new one takes the freed hue.
+  if (comparisons.length >= MAX_COMPARISONS) comparisons.shift();
+  comparisons.push({ iso3, color: nextComparisonColor() });
+}
+
+function renderComparisonList() {
+  const list = document.getElementById("country-compare-list");
+  if (!list) return;
+  list.replaceChildren(
+    ...comparisons.map((entry) => {
+      const name = profileOf(entry.iso3)?.name ?? entry.iso3;
+      const item = document.createElement("li");
+      item.className = "inline-flex items-center gap-2 border border-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink";
+      const dot = document.createElement("span");
+      dot.className = "inline-block h-2.5 w-2.5 shrink-0";
+      dot.style.backgroundColor = entry.color;
+      dot.setAttribute("aria-hidden", "true");
+      const label = document.createElement("span");
+      label.textContent = name;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "ml-0.5 px-0.5 text-base leading-none text-muted hover:text-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+      remove.setAttribute("aria-label", `Retirer ${name} de la comparaison`);
+      remove.textContent = "×";
+      remove.addEventListener("click", () => removeComparison(entry.iso3));
+      item.append(dot, label, remove);
+      return item;
+    }),
+  );
+  list.classList.toggle("hidden", !comparisons.length);
+  list.classList.toggle("flex", Boolean(comparisons.length));
+}
+
+function renderComparisonControl() {
+  const item = currentItem();
+  const peers = item
+    ? Object.values(DATA.profiles)
+        .filter((peer) => peer.iso3 !== ISO3 && hasComparableSeries(peer.iso3, item))
+        .sort((a, b) => a.name.localeCompare(b.name, "fr"))
+    : [];
+  const selected = new Set(comparisons.map((entry) => entry.iso3));
+  const available = peers.filter((peer) => !selected.has(peer.iso3));
+  const placeholder = !available.length
+    ? "Aucun autre pays disponible"
+    : comparisons.length >= MAX_COMPARISONS
+      ? "Ajouter un pays (remplace le plus ancien)…"
+      : comparisons.length
+        ? "Ajouter un autre pays…"
+        : "Choisir un pays à comparer…";
+  compareSelect.replaceChildren(
+    new Option(placeholder, ""),
+    ...available.map((peer) => new Option(peer.name, peer.iso3)),
+  );
+  compareSelect.value = "";
+  compareSelect.disabled = !available.length;
+  renderComparisonList();
+}
+
+function addComparison(iso3: string) {
+  if (!iso3 || comparisons.some((entry) => entry.iso3 === iso3)) return;
+  appendComparison(iso3);
+  renderComparisonControl();
+  updateYears({ expandFor: iso3 });
+  syncUrl();
+}
+
+function removeComparison(iso3: string) {
+  comparisons = comparisons.filter((entry) => entry.iso3 !== iso3);
+  renderComparisonControl();
+  updateYears();
+  syncUrl();
+}
+
+function updateComparisons(item: PoleIndicator) {
+  comparisons = comparisons.filter(
+    (entry) => entry.iso3 !== ISO3 && hasComparableSeries(entry.iso3, item),
+  );
+  renderComparisonControl();
+}
+
+function activeSeriesEntries(): ComparisonEntry[] {
+  return [{ iso3: ISO3, color: COUNTRY_BASE_COLOR }, ...comparisons];
+}
+
+function updateYears(options: { expandFor?: string } = {}) {
   const item = currentItem();
   if (!item) return;
-  const years = [
-    ...new Set(
-      [ISO3, compareSelect.value]
-        .filter(Boolean)
-        .flatMap((iso3) => seriesFor(iso3, item).map((point) => point.year)),
-    ),
-  ].sort((a, b) => a - b);
-  const previous = [fromSelect.value, toSelect.value];
-  [fromSelect, toSelect].forEach((control, index) => {
+  const entries = activeSeriesEntries();
+  const perCountry = new Map(
+    entries.map((entry) => [
+      entry.iso3,
+      seriesFor(entry.iso3, item).map((point) => point.year),
+    ]),
+  );
+  const years = [...new Set([...perCountry.values()].flat())].sort((a, b) => a - b);
+  const previousFrom = fromSelect.value;
+  const previousTo = toSelect.value;
+  [fromSelect, toSelect].forEach((control) => {
     control.replaceChildren(...years.map((year) => new Option(String(year), String(year))));
     control.disabled = !years.length;
-    control.value = years.includes(Number(previous[index]))
-      ? previous[index]
-      : String(index === 0 ? years[0] ?? "" : years[years.length - 1] ?? "");
   });
-  if (Number(fromSelect.value) > Number(toSelect.value)) fromSelect.selectedIndex = 0;
+  if (!years.length) {
+    renderTrend();
+    return;
+  }
+  const hasPrevious = previousFrom !== "" && previousTo !== "";
+  let fromYear = years[0];
+  let toYear = years[years.length - 1];
+  if (hasPrevious) {
+    const prevFrom = Number(previousFrom);
+    const prevTo = Number(previousTo);
+    const keepFrom = years.includes(prevFrom) ? prevFrom : years[0];
+    const keepTo = years.includes(prevTo) ? prevTo : years[years.length - 1];
+    fromYear = keepFrom;
+    toYear = keepTo;
+    if (options.expandFor) {
+      // A newly added comparison must always be visible: widen the current
+      // window just enough to include its whole series, without resetting
+      // the range the reader already chose.
+      const addedYears = perCountry.get(options.expandFor) ?? [];
+      if (addedYears.length) {
+        fromYear = Math.min(keepFrom, ...addedYears);
+        toYear = Math.max(keepTo, ...addedYears);
+      }
+    }
+  }
+  fromSelect.value = String(fromYear);
+  toSelect.value = String(toYear);
+  if (Number(fromSelect.value) > Number(toSelect.value)) fromSelect.value = String(fromYear);
   renderTrend();
 }
 
@@ -306,13 +429,14 @@ function renderTrend() {
 
   const fromYear = Number(fromSelect.value);
   const toYear = Number(toSelect.value);
-  const groups = [ISO3, compareSelect.value]
-    .filter(Boolean)
-    .map((iso3, index) => ({
-      iso3,
-      name: profileOf(iso3).name,
-      color: COLORS[index],
-      points: seriesFor(iso3, item).filter(
+  const groups = activeSeriesEntries()
+    .filter((entry) => Boolean(profileOf(entry.iso3)))
+    .map((entry, index) => ({
+      iso3: entry.iso3,
+      name: profileOf(entry.iso3).name,
+      color: entry.color,
+      order: index,
+      points: seriesFor(entry.iso3, item).filter(
         (point) => point.year >= fromYear && point.year <= toYear,
       ),
     }));
@@ -323,7 +447,7 @@ function renderTrend() {
 
   chartAria(
     canvas,
-    `${item.labelFull} — ${groups.map((group) => group.name).join(" et ")}, de ${fromSelect.value} à ${toSelect.value}`,
+    `${item.labelFull} — ${groups.map((group) => group.name).join(", ")}, de ${fromSelect.value} à ${toSelect.value}`,
   );
   setText(
     "country-chart-note",
@@ -360,7 +484,8 @@ function renderTrend() {
         data: history.map((point) => ({ x: point.year, y: point.value })),
         borderColor: group.color,
         backgroundColor: group.color,
-        borderWidth: 2,
+        borderWidth: group.order === 0 ? 2.5 : 2,
+        order: group.order,
         pointBackgroundColor: history.map((point) => (point.status === "Estimée" ? "#ffffff" : group.color)),
         pointBorderColor: group.color,
         pointBorderWidth: 1.5,
@@ -377,7 +502,8 @@ function renderTrend() {
         data: projected.map((point) => ({ x: point.year, y: point.value })),
         borderColor: group.color,
         backgroundColor: group.color,
-        borderWidth: 1.75,
+        borderWidth: group.order === 0 ? 2 : 1.75,
+        order: group.order,
         borderDash: [6, 4],
         pointBackgroundColor: group.color,
         pointBorderColor: group.color,
@@ -391,11 +517,11 @@ function renderTrend() {
     return built;
   });
 
-  if (trendChart) {
-    trendChart.data.datasets = datasets;
-    trendChart.update();
-    return;
-  }
+  // Rebuild the chart instead of mutating `data.datasets` in place: Chart.js
+  // can keep the previous controllers/legend while an animation is running,
+  // which made a newly added comparison look missing until the next redraw.
+  trendChart?.destroy();
+  trendChart = undefined;
 
   trendChart = new Chart(canvas, {
     type: "line",
@@ -404,7 +530,7 @@ function renderTrend() {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: "nearest", intersect: false },
-      animation: reduceMotion() ? false : { duration: 240 },
+      animation: reduceMotion() ? false : { duration: 180 },
       scales: {
         x: {
           type: "linear",
@@ -435,6 +561,9 @@ function renderTrend() {
             usePointStyle: true,
             color: textColor(),
             font: { size: 11, weight: 600 },
+            // One legend entry per country: the dashed projection dataset
+            // shares its country's colour and is explained in the chart note.
+            filter: (legendItem) => !String(legendItem.text).endsWith(" · projections"),
           },
         },
         tooltip: {
@@ -675,11 +804,21 @@ function initControls() {
     : foundPole || POLES[0];
   const initialShort = foundPole === initialPole ? foundShort : undefined;
 
+  const requestedComparisons = query.get("compare");
+  if (requestedComparisons) {
+    for (const iso3 of requestedComparisons.split(",").map((value) => value.trim().toUpperCase())) {
+      if (comparisons.length >= MAX_COMPARISONS) break;
+      appendComparison(iso3);
+    }
+  }
+
   poleSelect.addEventListener("change", () => applyPole(poleSelect.value));
   indicatorSelect.addEventListener("change", () => refreshIndicator(true));
-  compareSelect.addEventListener("change", updateYears);
-  estimatesInput.addEventListener("change", updateYears);
-  forecastsInput.addEventListener("change", updateYears);
+  compareSelect.addEventListener("change", () => {
+    if (compareSelect.value) addComparison(compareSelect.value);
+  });
+  estimatesInput.addEventListener("change", () => updateYears());
+  forecastsInput.addEventListener("change", () => updateYears());
   fromSelect.addEventListener("change", () => {
     if (Number(fromSelect.value) > Number(toSelect.value)) toSelect.value = fromSelect.value;
     renderTrend();

@@ -187,9 +187,12 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
         </label>
         <label class="text-sm font-semibold text-ink-3">De <select id="country-year-from" class="select mt-1"></select></label>
         <label class="text-sm font-semibold text-ink-3">À <select id="country-year-to" class="select mt-1"></select></label>
-        <label class="col-span-2 text-sm font-semibold text-ink-3 sm:col-span-4">
-          Comparer avec <select id="country-compare" class="select mt-1"></select>
-        </label>
+        <div class="col-span-2 sm:col-span-4">
+          <label for="country-compare" class="text-sm font-semibold text-ink-3">Comparer avec</label>
+          <select id="country-compare" class="select mt-1" aria-describedby="country-compare-hint"></select>
+          <p id="country-compare-hint" class="mt-1 text-xs leading-relaxed text-muted">Jusqu'à 3 pays comparés · un 4e choix remplace le plus ancien.</p>
+          <ul id="country-compare-list" class="mt-2 hidden flex-wrap gap-2" aria-label="Pays comparés"></ul>
+        </div>
       </div>
       <div class="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
         <label><input id="country-estimates" type="checkbox" checked class="accent-brand" /> Valeurs estimées</label>

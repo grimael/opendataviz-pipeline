@@ -14,6 +14,12 @@ export const COLORS = [
   "#4f74d8", "#e3b04b", "#5b6b80", "#93a7c4", "#0b1220", "#dbe3ee",
 ];
 
+// Country comparison: the page's country keeps the primary cobalt; up to
+// three peers get distinct, colour-blind-friendly hues that stay attached to
+// their country when the oldest peer is replaced.
+export const COUNTRY_BASE_COLOR = "#1d4ed8";
+export const COUNTRY_COMPARE_COLORS = ["#b45309", "#0f766e", "#9f1239"] as const;
+
 export const POLE_COLORS: Record<string, string> = {
   Economy: "#1d4ed8",
   Health: "#9a3412",

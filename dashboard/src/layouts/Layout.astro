@@ -4,6 +4,7 @@ import IconSprite from "../components/IconSprite.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import MarketTicker from "../components/MarketTicker.astro";
+import CountryDrawer from "../components/CountryDrawer.astro";
 
 interface Props {
   title: string;
@@ -65,7 +66,7 @@ const jsonLd = {
     <link rel="canonical" href={canonical} />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="author" content="Grimael" />
-    <meta name="theme-color" content="#1d4ed8" />
+    <meta name="theme-color" content="#0047FF" />
     <meta name="color-scheme" content="light" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
@@ -90,14 +91,18 @@ const jsonLd = {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
-    <link rel="preload" href="/fonts/instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/instrument-serif-italic-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    />
     <link rel="preload" href="/fonts/jakarta-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>
   </head>
-  <body class="font-sans antialiased bg-canvas text-ink min-h-screen">
-    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-brand focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white">
+  <body class="font-sans antialiased bg-white text-ink min-h-screen">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:bg-[#0047FF] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white">
       Aller au contenu principal
     </a>
     <IconSprite />
@@ -109,6 +114,7 @@ const jsonLd = {
       </main>
       {showFooter && <Footer />}
     </div>
+    <CountryDrawer />
     <noscript>
       <style>
         .reveal, .reveal-stagger > * { opacity: 1 !important; transform: none !important; }

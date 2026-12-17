@@ -1,0 +1,287 @@
+---
+---
+
+<div
+  id="country-drawer-backdrop"
+  class="fixed inset-0 z-50 hidden bg-[#0D0F12]/30"
+  aria-hidden="true"
+></div>
+
+<aside
+  id="country-drawer"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="country-drawer-name"
+  tabindex="-1"
+  class="fixed right-0 top-0 bottom-0 z-50 flex w-full max-w-[460px] translate-x-full flex-col border-l border-[#0D0F12] bg-white transition-transform duration-200 ease-out"
+>
+  <header class="flex items-start justify-between gap-3 border-b border-[#D8DCE3] bg-[#F4F5F7] px-5 py-4">
+    <div class="min-w-0">
+      <div class="flex items-center gap-2">
+        <span id="country-drawer-iso" class="border border-[#0D0F12] bg-[#0D0F12] px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-[0.08em] text-white">
+          —
+        </span>
+        <span id="country-drawer-region" class="font-mono text-[11px] uppercase tracking-[0.08em] text-[#7A818E]">
+          Afrique
+        </span>
+      </div>
+      <h2 id="country-drawer-name" class="mt-2 truncate font-display text-2xl font-bold tracking-[-0.02em] text-[#0D0F12]">
+        Chargement…
+      </h2>
+      <p id="country-drawer-meta" class="mt-0.5 font-mono text-[11px] text-[#4A505C]"></p>
+    </div>
+    <button
+      id="country-drawer-close"
+      type="button"
+      class="grid h-8 w-8 shrink-0 place-items-center border border-[#D8DCE3] bg-white font-mono text-sm font-bold text-[#0D0F12] transition-colors hover:border-[#0D0F12] hover:bg-[#EBEDF0]"
+      aria-label="Fermer la fiche pays"
+    >
+      ✕
+    </button>
+  </header>
+
+  <div id="country-drawer-body" class="flex-1 overflow-y-auto px-5 py-5">
+    <div class="space-y-4">
+      <div class="h-24 w-full bg-[#EBEDF0]"></div>
+      <div class="h-40 w-full bg-[#EBEDF0]"></div>
+      <div class="h-32 w-full bg-[#EBEDF0]"></div>
+    </div>
+  </div>
+
+  <footer class="flex items-center justify-between gap-3 border-t border-[#D8DCE3] bg-[#F4F5F7] px-5 py-3.5">
+    <span id="country-drawer-source" class="truncate font-mono text-[11px] text-[#4A505C]">
+      Source officielle
+    </span>
+    <a
+      id="country-drawer-link"
+      href="/"
+      class="inline-flex shrink-0 items-center gap-1.5 bg-[#0047FF] px-3.5 py-2 font-sans text-2xs font-bold text-white transition-colors hover:bg-[#0039CC]"
+    >
+      Fiche complète →
+    </a>
+  </footer>
+</aside>
+
+<script>
+  import type { MapCountry, MapMetric, MapPayload } from "../lib/map-types";
+  import { formatMetric } from "../lib/utils";
+
+  declare global {
+    interface Window {
+      __openCountry?: (iso3: string, indicatorKey?: string) => void;
+    }
+  }
+
+  const drawer = document.getElementById("country-drawer") as HTMLElement | null;
+  const backdrop = document.getElementById("country-drawer-backdrop") as HTMLElement | null;
+  const closeBtn = document.getElementById("country-drawer-close") as HTMLButtonElement | null;
+  const isoEl = document.getElementById("country-drawer-iso");
+  const regionEl = document.getElementById("country-drawer-region");
+  const nameEl = document.getElementById("country-drawer-name");
+  const metaEl = document.getElementById("country-drawer-meta");
+  const bodyEl = document.getElementById("country-drawer-body");
+  const sourceEl = document.getElementById("country-drawer-source");
+  const linkEl = document.getElementById("country-drawer-link") as HTMLAnchorElement | null;
+
+  let cachedPayload: MapPayload | null = null;
+  let lastFocused: HTMLElement | null = null;
+
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  async function loadMapPayload(): Promise<MapPayload> {
+    if (cachedPayload) return cachedPayload;
+    const res = await fetch("/data/map-data.json");
+    if (!res.ok) throw new Error("map-data unavailable");
+    cachedPayload = (await res.json()) as MapPayload;
+    return cachedPayload;
+  }
+
+  function provenanceFor(country: MapCountry, metricKey: string, year?: number | null): { label: string; cls: string } {
+    if (country.imputed?.[metricKey]) {
+      return { label: "Imputé", cls: "provenance-badge provenance-imputed" };
+    }
+    if (typeof year === "number" && year >= 2025) {
+      return { label: "Projeté", cls: "provenance-badge provenance-projected" };
+    }
+    return { label: "Observé", cls: "provenance-badge provenance-observed" };
+  }
+
+  function buildTrajectorySvg(points: [number, number][], metric: MapMetric): string {
+    const filtered = points.filter(([yr]) => yr >= 2020 && yr <= 2025).sort((a, b) => a[0] - b[0]);
+    if (filtered.length < 2) {
+      return `<div class="border border-[#D8DCE3] bg-[#F4F5F7] px-3 py-4 font-mono text-[11px] text-[#7A818E]">Série 2020–2025* non disponible pour cet indicateur.</div>`;
+    }
+
+    const W = 380;
+    const H = 132;
+    const padL = 10;
+    const padR = 14;
+    const padT = 18;
+    const padB = 24;
+    const vals = filtered.map(([, v]) => v);
+    const minV = Math.min(...vals);
+    const maxV = Math.max(...vals);
+    const span = maxV - minV || 1;
+
+    const coords = filtered.map(([yr, v], idx) => {
+      const x = padL + (idx / (filtered.length - 1)) * (W - padL - padR);
+      const y = padT + (1 - (v - minV) / span) * (H - padT - padB);
+      return { yr, v, x, y };
+    });
+
+    const obsCoords = coords.filter((c) => c.yr <= 2024);
+    const projCoords = coords.filter((c) => c.yr >= 2024);
+
+    const obsPath =
+      obsCoords.length > 1
+        ? obsCoords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ")
+        : "";
+    const projPath =
+      projCoords.length > 1
+        ? projCoords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ")
+        : "";
+
+    return `
+      <svg viewBox="0 0 ${W} ${H}" class="block w-full border border-[#D8DCE3] bg-white" role="img" aria-label="Trajectoire ${esc(metric.name)} 2020 à 2025">
+        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="#D8DCE3" stroke-width="1" />
+        ${obsPath ? `<path d="${obsPath}" fill="none" stroke="#0D0F12" stroke-width="2" />` : ""}
+        ${projPath ? `<path d="${projPath}" fill="none" stroke="#5B46F6" stroke-width="2" stroke-dasharray="4 3" />` : ""}
+        ${coords
+          .map((c) => {
+            const isProj = c.yr >= 2025;
+            const fill = isProj ? "#5B46F6" : "#0047FF";
+            const label = isProj ? `${c.yr}*` : String(c.yr);
+            return `
+              <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.2" fill="${fill}" stroke="#FFFFFF" stroke-width="1.2" />
+              <text x="${c.x.toFixed(1)}" y="${H - 7}" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="${isProj ? "#5B46F6" : "#7A818E"}">${label}</text>
+            `;
+          })
+          .join("")}
+      </svg>
+    `;
+  }
+
+  function closeDrawer() {
+    if (!drawer || !backdrop) return;
+    drawer.classList.add("translate-x-full");
+    backdrop.classList.add("hidden");
+    document.body.style.overflow = "";
+    lastFocused?.focus();
+    lastFocused = null;
+  }
+
+  async function openDrawer(iso3: string, indicatorKey = "gdp") {
+    if (!drawer || !backdrop || !bodyEl || !nameEl || !isoEl || !regionEl || !metaEl || !linkEl || !sourceEl) return;
+
+    lastFocused = document.activeElement as HTMLElement | null;
+    backdrop.classList.remove("hidden");
+    drawer.classList.remove("translate-x-full");
+    document.body.style.overflow = "hidden";
+    drawer.focus();
+
+    isoEl.textContent = iso3;
+    nameEl.textContent = "Chargement…";
+    metaEl.textContent = "";
+    linkEl.href = `/country/${iso3}/?indicator=${encodeURIComponent(indicatorKey)}`;
+
+    try {
+      const payload = await loadMapPayload();
+      const country = payload.countries.find((c) => c.iso3 === iso3);
+      if (!country) {
+        window.location.assign(`/country/${iso3}/`);
+        return;
+      }
+
+      const activeMetric =
+        payload.metrics.find((m) => m.key === indicatorKey) ??
+        payload.metrics.find((m) => m.key === "gdp") ??
+        payload.metrics[0];
+
+      isoEl.textContent = country.iso3;
+      regionEl.textContent = country.region_fr;
+      nameEl.textContent = country.name;
+      metaEl.textContent = `${country.income} · ${country.lat.toFixed(2)}°, ${country.lng.toFixed(2)}°`;
+
+      const primaryYear = activeMetric ? country.years[activeMetric.key] : undefined;
+      const primaryValue = activeMetric ? country.values[activeMetric.key] : undefined;
+      const primaryProv = activeMetric ? provenanceFor(country, activeMetric.key, primaryYear) : { label: "Observé", cls: "provenance-badge provenance-observed" };
+      const sourceObj = activeMetric ? payload.sources[activeMetric.source] : undefined;
+      sourceEl.textContent = sourceObj?.name ?? "Source officielle";
+
+      const kpiKeys = ["gdp", "gdp_growth", "inflation", "life_expectancy", "electricity_access", "internet_users"];
+      const kpiCards = kpiKeys
+        .map((key) => {
+          const m = payload.metrics.find((item) => item.key === key);
+          const val = country.values[key];
+          if (!m || typeof val !== "number") return "";
+          const yr = country.years[key];
+          const prov = provenanceFor(country, key, yr);
+          const formatted = formatMetric(val, m.format, m.unit);
+          return `
+            <div class="border border-[#D8DCE3] bg-white p-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#7A818E] truncate">${esc(m.name)}</span>
+                <span class="${prov.cls}">${prov.label}</span>
+              </div>
+              <div class="mt-1.5 font-mono text-base font-bold tabular-nums text-[#0D0F12]">${esc(formatted)}</div>
+              <div class="mt-0.5 font-mono text-[10px] text-[#7A818E]">${yr ? (yr >= 2025 ? `${yr}* Estimé` : `${yr} Publié`) : "n.d."}</div>
+            </div>
+          `;
+        })
+        .filter(Boolean)
+        .join("");
+
+      const seriesPoints = activeMetric ? country.series?.[activeMetric.key] ?? [] : [];
+      const chartHtml = activeMetric ? buildTrajectorySvg(seriesPoints, activeMetric) : "";
+
+      bodyEl.innerHTML = `
+        <div class="space-y-5">
+          <div class="border border-[#0D0F12] bg-[#F4F5F7] p-4">
+            <div class="flex items-center justify-between gap-2">
+              <span class="tech-label">${esc(activeMetric?.name ?? "Indicateur")}</span>
+              <span class="${primaryProv.cls}">${primaryProv.label}</span>
+            </div>
+            <div class="mt-2 flex items-baseline justify-between gap-2">
+              <span class="font-mono text-2xl font-bold tabular-nums text-[#0D0F12]">
+                ${typeof primaryValue === "number" && activeMetric ? esc(formatMetric(primaryValue, activeMetric.format, activeMetric.unit)) : "—"}
+              </span>
+              <span class="font-mono text-[11px] font-semibold text-[#4A505C]">
+                ${primaryYear ? (primaryYear >= 2025 ? `${primaryYear}* Estimé` : `${primaryYear} Publié`) : "n.d."}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <div class="mb-2 flex items-center justify-between">
+              <span class="tech-label">Trajectoire 2020–2025*</span>
+              <span class="font-mono text-[10px] text-[#7A818E]">Trait plein: publié · Pointillé: estimé</span>
+            </div>
+            ${chartHtml}
+          </div>
+
+          <div>
+            <div class="mb-2 tech-label">Indicateurs clés (${country.iso3})</div>
+            <div class="grid grid-cols-2 gap-px bg-[#D8DCE3] border border-[#D8DCE3]">
+              ${kpiCards}
+            </div>
+          </div>
+        </div>
+      `;
+    } catch {
+      bodyEl.innerHTML = `<p class="border border-[#D8DCE3] bg-[#F4F5F7] p-4 font-mono text-xs text-[#4A505C]">Impossible de charger l'aperçu rapide. Utilisez le bouton ci-dessous pour ouvrir la fiche complète.</p>`;
+    }
+  }
+
+  window.__openCountry = (iso3: string, indicatorKey?: string) => {
+    openDrawer(iso3.toUpperCase(), indicatorKey);
+  };
+
+  closeBtn?.addEventListener("click", closeDrawer);
+  backdrop?.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && drawer && !drawer.classList.contains("translate-x-full")) {
+      closeDrawer();
+    }
+  });
+</script>

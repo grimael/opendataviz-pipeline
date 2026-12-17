@@ -2,7 +2,7 @@ import { searchCountries, type CountryIndexEntry } from "./countries";
 
 declare global {
   interface Window {
-    __openCountry?: (iso3: string) => void;
+    __openCountry?: (iso3: string, indicatorKey?: string) => void;
   }
 }
 

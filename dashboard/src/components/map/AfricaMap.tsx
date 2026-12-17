@@ -3,7 +3,6 @@ import { geoMercator, geoPath } from "d3-geo";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { AnimatePresence, motion } from "motion/react";
 import { cn, formatMetric } from "../../lib/utils";
-import { Badge } from "../ui/badge";
 import type { MapCountry, MapMetric, MapPayload } from "../../lib/map-types";
 import "./africa-map.css";
 
@@ -13,13 +12,27 @@ type FlowFamilyKey = keyof MapPayload["flow_families"];
 const MAP_W = 760;
 const MAP_H = 720;
 
-const SCALE = ["#e8f0fe", "#cdd9f8", "#a8bdf0", "#7d9fe8", "#4f75d8", "#1d4ed8"];
-const DIVERGING = ["#9a3412", "#c2673d", "#f3d5b5", "#eef2f7", "#b7d0f7", "#5b8ae6", "#1d4ed8"];
+const SCALE = ["#EEF3FF", "#C7D8FF", "#94B5FF", "#5C8EFF", "#2968FF", "#0047FF"];
+const DIVERGING = ["#B76E00", "#D99B38", "#F2D49B", "#F4F5F7", "#94B5FF", "#2968FF", "#0047FF"];
 const FLOW_COLORS: Record<string, string> = {
-  trade: "#1d4ed8",
-  finance: "#b45309",
-  energy: "#9a3412",
+  trade: "#0047FF",
+  finance: "#B76E00",
+  energy: "#5B46F6",
 };
+
+function formatRank(index: number): string {
+  return String(index + 1).padStart(2, "0");
+}
+
+function getProvenance(country: MapCountry, metricKey: string, pointYear?: number | null) {
+  if (country.imputed?.[metricKey]) {
+    return { label: "Imputé", cls: "provenance-badge provenance-imputed" };
+  }
+  if (typeof pointYear === "number" && pointYear >= 2025) {
+    return { label: "Projeté", cls: "provenance-badge provenance-projected" };
+  }
+  return { label: "Observé", cls: "provenance-badge provenance-observed" };
+}
 
 interface Props {
   initialMetric?: string;
@@ -332,19 +345,25 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
       .sort((a, b) => a.width - b.width);
   }, [projection, payload, flowMetric, valueAt]);
 
-  // Un clic sur un pays (carte, île, bulle ou palmarès) ouvre directement la
-  // fiche pays complète, sans fiche rapide intermédiaire.
+  // Un clic sur un pays (carte, île, bulle ou palmarès) ouvre le tiroir pays
+  // (avec lien direct vers la fiche complète en Ctrl/Cmd+clic).
   const openCountry = useCallback(
     (
       iso: string,
       event?: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number },
     ) => {
-      const href = `/country/${iso}/?indicator=${metric?.key ?? "gdp"}`;
+      const key = metric?.key ?? "gdp";
+      const href = `/country/${iso}/?indicator=${key}`;
       if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1)) {
         window.open(href, "_blank", "noopener");
         return;
       }
-      window.location.assign(href);
+      const w = window as unknown as { __openCountry?: (iso3: string, indicatorKey?: string) => void };
+      if (w.__openCountry) {
+        w.__openCountry(iso, key);
+      } else {
+        window.location.assign(href);
+      }
     },
     [metric],
   );
@@ -414,27 +433,53 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
     <div
       ref={wrapperRef}
       className={cn(
-        "africa-map-card relative overflow-hidden rounded-2xl border border-border bg-surface",
+        "africa-map-card relative overflow-hidden border border-[#D8DCE3] bg-white",
         fullscreen && "africa-map-card--fullscreen",
       )}
     >
-      {/* Header */}
-      <div className="flex flex-col gap-3 border-b border-border/70 p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Header & Barre de contrôle horizontale */}
+      <div className="flex flex-col gap-3 border-b border-[#D8DCE3] bg-[#F4F5F7] p-4 sm:px-5 sm:py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
-              <h2 className="font-display text-base font-bold tracking-tight">Cartographie de l’Afrique</h2>
-              <Badge variant="brand">54 pays</Badge>
+            <div className="flex items-center gap-2.5">
+              <span className="h-2 w-2 bg-[#0047FF]" aria-hidden="true" />
+              <h2 className="font-display text-base font-bold tracking-[-0.02em] text-[#0D0F12]">
+                Cartographie & Palmarès Afrique
+              </h2>
+              <span className="border border-[#D8DCE3] bg-white px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#0D0F12]">
+                54 PAYS
+              </span>
             </div>
-            <p className="mt-1 text-2xs text-muted">
+            <p className="mt-1 font-mono text-[11px] text-[#4A505C]">
               {payload
                 ? `${payload.stats.metrics} indicateurs · ${payload.stats.sources} sources · mise à jour ${payload.generated_at}`
                 : "Chargement de la couche cartographique…"}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* 3 métriques d'état en ligne */}
+            <div className="hidden xl:flex items-stretch border border-[#D8DCE3] bg-white">
+              <div className="border-r border-[#D8DCE3] px-3 py-1">
+                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A818E]">Médiane</div>
+                <div className="font-mono text-xs font-bold tabular-nums text-[#0D0F12]">
+                  {viewValues.length ? formatMetric(medianValue, metric?.format ?? "number", metric?.unit ?? "") : "—"}
+                </div>
+              </div>
+              <div className="border-r border-[#D8DCE3] px-3 py-1">
+                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A818E]">Couverture</div>
+                <div className="font-mono text-xs font-bold tabular-nums text-[#0D0F12]">
+                  {viewValues.length}<span className="text-[#7A818E]">/54</span>
+                </div>
+              </div>
+              <div className="px-3 py-1">
+                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A818E]">Leader</div>
+                <div className="max-w-[140px] truncate font-mono text-xs font-bold text-[#0047FF]">
+                  {ranking[0]?.country.name ?? "—"}
+                </div>
+              </div>
+            </div>
+
             <div className="africa-map-segmented" role="group" aria-label="Mode de visualisation">
               {([
                 ["choropleth", "Choroplèthe"],
@@ -461,9 +506,9 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
           </div>
         </div>
 
-        {/* Metric picker + region filter */}
+        {/* Metric picker + year + region filter */}
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          <div ref={pickerRef} className="relative min-w-0 md:w-[330px]">
+          <div ref={pickerRef} className="relative min-w-0 md:w-[320px]">
             <button
               type="button"
               className="africa-map-metric"
@@ -472,21 +517,21 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
               onClick={() => setPickerOpen((open) => !open)}
             >
               <span className="flex min-w-0 flex-col items-start">
-                <span className="text-2xs font-bold uppercase tracking-[0.12em] text-muted">Indicateur</span>
-                <span className="truncate text-xs font-semibold text-ink">
-                  {metric?.name ?? "Choisir un indicateur"}
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#7A818E]">Indicateur</span>
+                <span className="truncate text-xs font-bold text-[#0D0F12]">
+                  {metric?.name ?? "Chargement…"}
                 </span>
               </span>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-muted" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-[#4A505C]" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </button>
 
             <AnimatePresence>
               {pickerOpen && (
                 <motion.div
-                  initial={{ opacity: 0, y: -6, scale: 0.985 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.985 }}
-                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.12 }}
                   className="africa-map-picker"
                   role="dialog"
                   aria-label="Choisir un indicateur cartographié"
@@ -499,17 +544,17 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                       onChange={(event) => setQuery(event.target.value)}
                       placeholder="Rechercher un indicateur…"
                       aria-label="Rechercher un indicateur"
-                      className="bg-transparent text-2xs outline-none placeholder:text-muted/70"
+                      className="flex-1 bg-transparent text-xs outline-none placeholder:text-[#7A818E]"
                     />
                     <kbd className="africa-map-kbd">Échap</kbd>
                   </div>
                   <div className="max-h-[290px] overflow-y-auto p-1.5" role="listbox" aria-label="Indicateurs disponibles">
                     {grouped.length === 0 && (
-                      <p className="px-2.5 py-4 text-center text-2xs text-muted">Aucun indicateur ne correspond.</p>
+                      <p className="px-2.5 py-4 text-center font-mono text-2xs text-[#7A818E]">Aucun indicateur ne correspond.</p>
                     )}
                     {grouped.map(([pole, list]) => (
                       <div key={pole} className="mb-1">
-                        <div className="px-2.5 pb-1 pt-2 text-2xs font-bold uppercase tracking-[0.12em] text-muted">{pole}</div>
+                        <div className="px-2.5 pb-1 pt-2 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-[#7A818E]">{pole}</div>
                         {list.map((item) => (
                           <button
                             key={item.key}
@@ -524,10 +569,10 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                             }}
                           >
                             <span className="flex min-w-0 flex-col items-start">
-                              <span className="truncate text-2xs font-semibold text-ink">{item.name}</span>
-                              <span className="truncate text-2xs text-muted">{item.full_name}</span>
+                              <span className="truncate text-2xs font-semibold text-[#0D0F12]">{item.name}</span>
+                              <span className="truncate text-[11px] text-[#4A505C]">{item.full_name}</span>
                             </span>
-                            <span className="ml-2 shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 text-2xs font-semibold text-muted">
+                            <span className="ml-2 shrink-0 border border-[#D8DCE3] bg-[#F4F5F7] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#4A505C]">
                               {payload?.sources[item.source]?.short ?? item.source}
                             </span>
                           </button>
@@ -541,7 +586,7 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
           </div>
 
           <div className="africa-map-year">
-            <label htmlFor="africa-map-year">Année</label>
+            <label htmlFor="africa-map-year">Période</label>
             <select
               id="africa-map-year"
               value={activeYear === "latest" ? "latest" : String(activeYear)}
@@ -549,9 +594,11 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
               disabled={yearOptions.length === 0}
               title={yearOptions.length === 0 ? "Série historique non disponible pour cet indicateur" : undefined}
             >
-              <option value="latest">Dernière</option>
+              <option value="latest">Dernière (2024–2025*)</option>
               {yearOptions.map((option) => (
-                <option key={option} value={option}>{option}</option>
+                <option key={option} value={option}>
+                  {option >= 2025 ? `${option}* Estimée` : `${option} Publiée`}
+                </option>
               ))}
             </select>
           </div>
@@ -568,8 +615,30 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
           </div>
         </div>
 
+        {/* 3 métriques d'état sur mobile / tablette */}
+        <div className="grid grid-cols-3 border border-[#D8DCE3] bg-white xl:hidden">
+          <div className="border-r border-[#D8DCE3] px-3 py-2">
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A818E]">Médiane</div>
+            <div className="truncate font-mono text-xs font-bold tabular-nums text-[#0D0F12]">
+              {viewValues.length ? formatMetric(medianValue, metric?.format ?? "number", metric?.unit ?? "") : "—"}
+            </div>
+          </div>
+          <div className="border-r border-[#D8DCE3] px-3 py-2">
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A818E]">Couverture</div>
+            <div className="font-mono text-xs font-bold tabular-nums text-[#0D0F12]">
+              {viewValues.length}<span className="text-[#7A818E]">/54</span>
+            </div>
+          </div>
+          <div className="px-3 py-2">
+            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#7A818E]">Leader</div>
+            <div className="truncate font-mono text-xs font-bold text-[#0047FF]">
+              {ranking[0]?.country.name ?? "—"}
+            </div>
+          </div>
+        </div>
+
         {mode === "flows" && (
-          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border/70 bg-surface-2/60 p-1.5" role="group" aria-label="Famille de flux">
+          <div className="flex flex-wrap items-center gap-1.5 border border-[#D8DCE3] bg-white p-1.5" role="group" aria-label="Famille de flux">
             {payload && Object.entries(payload.flow_families).map(([key, family]) => (
               <button
                 key={key}
@@ -578,24 +647,27 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                 onClick={() => changeFamily(key as FlowFamilyKey)}
                 className={cn("africa-map-chip", flowFamily === key && "is-active")}
               >
-                <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full" style={{ background: FLOW_COLORS[key] }} aria-hidden="true" />
+                <span className="mr-1.5 inline-block h-2 w-2" style={{ background: FLOW_COLORS[key] }} aria-hidden="true" />
                 {family.label}
               </button>
             ))}
-            <span className="ml-auto text-2xs text-muted">
-              Agrégats régionaux dérivés · pas de volumes bilatéraux
+            <span className="ml-auto font-mono text-[11px] text-[#7A818E]">
+              Agrégats régionaux dérivés
             </span>
           </div>
         )}
       </div>
 
-      <div className="grid min-[1150px]:grid-cols-[minmax(0,1fr)_330px]">
+      {/* Layout en miroir : Carte ~65% à gauche, Palmarès ~35% à droite */}
+      <div className="grid min-[1150px]:grid-cols-[minmax(0,1.85fr)_minmax(340px,1fr)]">
         {/* Map canvas */}
-        <div className="relative min-w-0 border-b border-border/70 min-[1150px]:border-b-0 min-[1150px]:border-r">
+        <div className="relative min-w-0 border-b border-[#D8DCE3] min-[1150px]:border-b-0 min-[1150px]:border-r">
           {!payload || !geojson ? (
             <div className="africa-map-skeleton" aria-hidden="true">
               <div className="africa-map-skeleton-shape" />
-              <span className="text-2xs text-muted">Chargement de la carte…</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#7A818E]">
+                Chargement de la carte…
+              </span>
             </div>
           ) : (
             <div
@@ -609,19 +681,12 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                 aria-label={`Carte de l’Afrique — ${metric?.name ?? "indicateur"}. Utilisez Tab pour parcourir les pays, Entrée pour ouvrir la fiche.`}
               >
                 <defs>
-                  <filter id="map-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="1.4" stdDeviation="1.6" floodColor="#0f172a" floodOpacity="0.18" />
-                  </filter>
-                  <radialGradient id="map-ocean" cx="50%" cy="45%" r="65%">
-                    <stop offset="0%" stopColor="#f8fbff" />
-                    <stop offset="100%" stopColor="#edf3fa" />
-                  </radialGradient>
                   <pattern id="map-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <line x1="0" y1="0" x2="0" y2="5" stroke="#0f172a" strokeWidth="0.9" strokeOpacity="0.5" />
+                    <line x1="0" y1="0" x2="0" y2="5" stroke="#B76E00" strokeWidth="1" strokeOpacity="0.55" />
                   </pattern>
                 </defs>
-                <rect width={MAP_W} height={MAP_H} fill="url(#map-ocean)" />
-                <path d={geojsonPath} fill="#e5ecf4" stroke="#ffffff" strokeWidth={0.6} aria-hidden="true" />
+                <rect width={MAP_W} height={MAP_H} fill="#FFFFFF" />
+                <path d={geojsonPath} fill="#F4F5F7" stroke="#D8DCE3" strokeWidth={0.7} aria-hidden="true" />
 
                 {mode === "flows" && flows.map((flow) => (
                   <path
@@ -789,26 +854,34 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                 })}
               </svg>
 
-              {hovered && hover && (
-                <div
-                  className="africa-map-tooltip"
-                  style={{
-                    left: `${Math.min(82, (hover.x / MAP_W) * 100)}%`,
-                    top: `${Math.min(84, (hover.y / MAP_H) * 100)}%`,
-                  }}
-                  aria-hidden="true"
-                >
-                  <div className="text-2xs font-semibold text-ink">{hovered.name}</div>
-                  <div className="text-2xs text-muted">{hovered.region_fr} · {hovered.income}</div>
-                  <div className="mt-1 font-display text-base font-bold tabular-nums text-ink">
-                    {formatValue(valueOf(hovered))}
-                    {metric?.unit && <span className="ml-1 text-2xs font-semibold text-muted">{metric.unit}</span>}
+              {hovered && hover && metric && (() => {
+                const hoveredYear = activeYear === "latest" ? hovered.years[metric.key] : activeYear;
+                const prov = getProvenance(hovered, metric.key, hoveredYear);
+                return (
+                  <div
+                    className="africa-map-tooltip"
+                    style={{
+                      left: `${Math.min(78, hover.x)}%`,
+                      top: `${Math.min(82, hover.y)}%`,
+                    }}
+                    aria-hidden="true"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold text-[#0047FF]">{hovered.iso3}</span>
+                      <span className={prov.cls}>{prov.label}</span>
+                    </div>
+                    <div className="mt-1 text-xs font-bold text-[#0D0F12]">{hovered.name}</div>
+                    <div className="font-mono text-[10px] text-[#7A818E]">{hovered.region_fr}</div>
+                    <div className="mt-1.5 font-mono text-base font-bold tabular-nums text-[#0D0F12]">
+                      {formatValue(valueOf(hovered))}
+                      {metric.unit && <span className="ml-1 text-[11px] font-medium text-[#4A505C]">{metric.unit}</span>}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[10px] text-[#7A818E]">
+                      {hoveredYear ? (hoveredYear >= 2025 ? `${hoveredYear}* Estimé` : `${hoveredYear} Publié`) : "n.d."}
+                    </div>
                   </div>
-                  <div className="text-2xs text-muted">
-                    {metric?.name} · {hovered.years[metric.key] ?? "année n.d."}
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Legend */}
               <div className="africa-map-legend">
@@ -850,67 +923,87 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                   <span className="shrink-0 tabular-nums">{activeYear === "latest" ? "Dernière valeur" : activeYear}</span>
                 </p>
               </div>
-
-              <div className="africa-map-hint">
-                <span className="hidden sm:inline">Cliquez un pays pour ouvrir sa fiche complète · Tab + Entrée au clavier</span>
-                <span className="sm:hidden">Touchez un pays pour ouvrir sa fiche</span>
-              </div>
             </div>
           )}
+          <div className="africa-map-hint">
+            <span className="hidden sm:inline">Cliquez un pays pour ouvrir sa fiche complète · Tab + Entrée au clavier</span>
+            <span className="sm:hidden">Touchez un pays pour ouvrir sa fiche</span>
+          </div>
         </div>
 
-        {/* Side panel : statistiques + palmarès (plus de fiche rapide) */}
-        <div className="flex min-w-0 flex-col">
-          <div className="grid grid-cols-3 gap-2 border-b border-border/70 p-3">
-            <div className="africa-map-stat">
-              <div className="text-2xs font-semibold text-muted">Médiane</div>
-              <div className="mt-0.5 truncate text-2xs font-bold tabular-nums text-ink">{viewValues.length ? formatMetric(medianValue, metric?.format ?? "number", metric?.unit ?? "") : "—"}</div>
-            </div>
-            <div className="africa-map-stat">
-              <div className="text-2xs font-semibold text-muted">Couverture</div>
-              <div className="mt-0.5 truncate text-2xs font-bold tabular-nums text-ink">{viewValues.length}<span className="text-2xs font-medium text-muted">/54</span></div>
-            </div>
-            <div className="africa-map-stat">
-              <div className="text-2xs font-semibold text-muted">Leader</div>
-              <div className="mt-0.5 line-clamp-2 text-2xs font-bold leading-tight text-ink">{ranking[0]?.country.name ?? "—"}</div>
-            </div>
+        {/* Side panel : Palmarès Afrique (synchronisé au survol & au clic) */}
+        <div className="flex min-w-0 flex-col bg-white">
+          <div className="flex items-center justify-between border-b border-[#D8DCE3] bg-[#F4F5F7] px-4 py-3">
+            <h3 className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#0D0F12]">
+              Palmarès Afrique
+            </h3>
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0047FF]">
+              {region === "all" ? "Continent" : payload?.regions[region] ?? ""}
+            </span>
           </div>
 
-          <div className="flex-1 p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-2xs font-semibold text-ink">Palmarès</h3>
-              <span className="truncate text-2xs font-semibold uppercase tracking-wide text-brand">{region === "all" ? "Afrique" : payload?.regions[region] ?? ""}</span>
-            </div>
-            <div className="mt-2.5 flex flex-col gap-1.5">
-              {ranking.map((row, index) => {
+          <div className="flex-1 divide-y divide-[#D8DCE3]">
+            {!payload ? (
+              <div className="space-y-2 p-4" aria-hidden="true">
+                {Array.from({ length: 7 }).map((_, i) => (
+                  <div key={i} className="h-10 w-full bg-[#EBEDF0]" />
+                ))}
+              </div>
+            ) : (
+              ranking.map((row, index) => {
                 const share = viewValues.length ? (row.value / Math.max(...viewValues)) * 100 : 0;
+                const isRowHover = hover?.iso === row.country.iso3;
+                const rowYear = metric ? (activeYear === "latest" ? row.country.years[metric.key] : activeYear) : undefined;
+                const prov = metric ? getProvenance(row.country, metric.key, rowYear) : { label: "Observé", cls: "provenance-badge provenance-observed" };
                 return (
                   <a
                     key={row.country.iso3}
                     href={`/country/${row.country.iso3}/?indicator=${metric?.key ?? "gdp"}`}
+                    onMouseEnter={() => {
+                      const pt = projection?.([row.country.lng, row.country.lat]);
+                      setHover({
+                        iso: row.country.iso3,
+                        x: pt ? (pt[0] / MAP_W) * 100 : 50,
+                        y: pt ? (pt[1] / MAP_H) * 100 : 20,
+                      });
+                    }}
+                    onMouseLeave={() => setHover(null)}
                     onClick={(event) => {
                       if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault();
                       openCountry(row.country.iso3, event);
                     }}
-                    className="africa-map-rank group"
+                    className={cn("africa-map-rank group", isRowHover && "is-hover")}
                   >
-                    <span className="w-4 shrink-0 text-2xs font-bold tabular-nums text-muted">{index + 1}</span>
+                    <span className={cn("w-6 shrink-0 font-mono text-xs font-bold tabular-nums", isRowHover ? "text-[#0047FF]" : "text-[#7A818E]")}>
+                      {formatRank(index)}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-2xs font-semibold text-ink group-hover:text-brand">{row.country.name}</span>
-                        <span className="shrink-0 text-2xs font-semibold tabular-nums text-muted">{formatMetric(row.value, metric?.format ?? "number", "")}</span>
+                        <span className={cn("truncate text-xs font-bold", isRowHover ? "text-[#0047FF]" : "text-[#0D0F12]")}>
+                          {row.country.name}
+                        </span>
+                        <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-[#0D0F12]">
+                          {formatMetric(row.value, metric?.format ?? "number", "")}
+                        </span>
                       </span>
-                      <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-surface-2">
-                        <span className="block h-full bg-brand/60 transition-[width] duration-500 group-hover:bg-brand" style={{ width: `${Math.max(3, share)}%` }} />
+                      <span className="mt-1.5 flex items-center justify-between gap-2">
+                        <span className="block h-1 flex-1 bg-[#EBEDF0]">
+                          <span
+                            className={cn("block h-full transition-[width] duration-300", isRowHover ? "bg-[#0047FF]" : "bg-[#0D0F12]")}
+                            style={{ width: `${Math.max(4, share)}%` }}
+                          />
+                        </span>
+                        <span className={prov.cls}>{prov.label}</span>
                       </span>
                     </span>
                   </a>
                 );
-              })}
-            </div>
-            <p className="mt-3 border-t border-border-subtle pt-2 text-2xs leading-snug text-muted">
-              Cliquez un pays sur la carte ou dans le palmarès pour ouvrir directement sa fiche complète. Les valeurs imputées y restent signalées.
-            </p>
+              })
+            )}
+          </div>
+
+          <div className="border-t border-[#D8DCE3] bg-[#F4F5F7] px-4 py-3 font-mono text-[11px] leading-snug text-[#4A505C]">
+            Survol synchronisé carte ↔ palmarès. Cliquez un pays pour ouvrir sa fiche latérale.
           </div>
         </div>
       </div>

@@ -16,18 +16,18 @@ const navItems = [
 
 <header
   id="app-header"
-  class="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 backdrop-blur-2xl transition-[box-shadow,background-color] duration-300"
+  class="sticky top-0 z-40 border-b border-[#D8DCE3] bg-white"
 >
   <div class="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
     <a href="/" class="group flex min-w-0 items-center gap-2.5" aria-label="OV — OpenDataViz Africa Intelligence — accueil">
-      <span class="relative grid h-8 w-8 place-items-center bg-blue-700 text-2xs font-bold tracking-tight text-white shadow-[0_6px_16px_-8px_rgba(29,78,216,0.75)] transition-transform duration-300 group-hover:-rotate-3">
+      <span class="grid h-8 w-8 place-items-center bg-[#0D0F12] font-mono text-2xs font-bold tracking-tight text-white transition-colors group-hover:bg-[#0047FF]">
         OV
       </span>
       <span class="min-w-0 leading-none">
-        <span class="block truncate text-sm font-bold tracking-tight text-slate-900">
-          Open<span class="text-blue-700">Data</span>Viz
+        <span class="block truncate font-display text-sm font-bold tracking-tight text-[#0D0F12]">
+          Open<span class="text-[#0047FF]">Data</span>Viz
         </span>
-        <span class="mt-1 block font-mono text-2xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+        <span class="mt-1 block font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[#7A818E]">
           Africa Intelligence
         </span>
       </span>
@@ -41,13 +41,13 @@ const navItems = [
           class:list={[
             "relative px-3 py-2 text-xs font-semibold transition-colors",
             active === item.key
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-900",
+              ? "text-[#0D0F12]"
+              : "text-[#4A505C] hover:text-[#0D0F12]",
           ]}
         >
           {item.label}
           {active === item.key && (
-            <span class="absolute inset-x-2 -bottom-[13px] h-[2px] bg-brand shadow-[0_0_10px_rgba(29,78,216,0.65)]" aria-hidden="true" />
+            <span class="absolute inset-x-3 -bottom-[13px] h-[2px] bg-[#0047FF]" aria-hidden="true" />
           )}
         </a>
       ))}
@@ -57,7 +57,7 @@ const navItems = [
       <button
         id="global-search-toggle"
         type="button"
-        class="grid h-9 w-9 place-items-center border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900 md:hidden"
+        class="grid h-9 w-9 place-items-center border border-[#D8DCE3] bg-white text-[#4A505C] transition-colors hover:border-[#0D0F12] hover:text-[#0D0F12] md:hidden"
         aria-label="Rechercher un pays"
         aria-controls="global-search-panel"
         aria-expanded="false"
@@ -67,7 +67,7 @@ const navItems = [
 
       <div id="global-search-panel" class="global-search">
         <div class="search-shell">
-          <Search class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+          <Search class="h-3.5 w-3.5 shrink-0 text-[#7A818E]" aria-hidden="true" />
           <input
             id="global-country-search"
             type="search"
@@ -79,19 +79,19 @@ const navItems = [
             aria-controls="global-country-search-results"
             aria-autocomplete="list"
             aria-label="Rechercher un pays"
-            class="w-full min-w-0 bg-transparent text-xs font-medium text-slate-800 outline-none placeholder:text-slate-500"
+            class="w-full min-w-0 bg-transparent text-xs font-medium text-[#0D0F12] outline-none placeholder:text-[#7A818E]"
           />
-          <kbd class="hidden h-5 items-center gap-0.5 border border-slate-200 bg-white px-1.5 text-2xs font-mono font-medium text-slate-500 shadow-2xs xl:inline-flex" aria-hidden="true">
+          <kbd class="hidden h-5 items-center gap-0.5 border border-[#D8DCE3] bg-white px-1.5 text-[11px] font-mono font-medium text-[#4A505C] xl:inline-flex" aria-hidden="true">
             <Command class="h-2.5 w-2.5" />K
           </kbd>
         </div>
-        <div id="global-country-search-results" class="absolute right-0 top-[calc(100%+8px)] hidden w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden border border-slate-200 bg-white shadow-xl z-50" role="listbox" aria-label="Pays correspondants"></div>
+        <div id="global-country-search-results" class="absolute right-0 top-[calc(100%+6px)] hidden w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden border border-[#0D0F12] bg-white z-50" role="listbox" aria-label="Pays correspondants"></div>
         <div id="global-country-search-status" class="sr-only" aria-live="polite"></div>
       </div>
 
       <a
         href="/marketplace/"
-        class="hidden items-center gap-1.5 bg-blue-700 px-3.5 py-2 text-2xs font-bold text-white transition-colors hover:bg-blue-800 md:inline-flex"
+        class="hidden items-center gap-1.5 bg-[#0047FF] px-3.5 py-2 text-2xs font-bold text-white transition-colors hover:bg-[#0039CC] md:inline-flex"
       >
         Catalogue
         <ArrowUpRight class="h-3.5 w-3.5" aria-hidden="true" />
@@ -99,7 +99,7 @@ const navItems = [
     </div>
   </div>
 
-  <nav class="flex items-stretch overflow-x-auto border-t border-slate-100 lg:hidden" aria-label="Navigation mobile">
+  <nav class="flex items-stretch overflow-x-auto border-t border-[#D8DCE3] lg:hidden" aria-label="Navigation mobile">
     {navItems.map((item) => (
       <a
         href={item.href}
@@ -107,8 +107,8 @@ const navItems = [
         class:list={[
           "flex-1 border-b-2 px-1.5 py-2.5 text-center text-2xs font-semibold whitespace-nowrap transition-colors sm:px-3",
           active === item.key
-            ? "border-brand text-brand shadow-[0_2px_12px_-6px_rgba(29,78,216,0.8)]"
-            : "border-transparent text-slate-500",
+            ? "border-[#0047FF] text-[#0047FF]"
+            : "border-transparent text-[#4A505C]",
         ]}
       >
         {item.label}

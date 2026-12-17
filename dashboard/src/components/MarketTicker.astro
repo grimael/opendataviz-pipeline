@@ -130,31 +130,53 @@ const initialChannel = channels[0];
 const initialTrack = initialChannel ? [...initialChannel.items, ...initialChannel.items] : [];
 ---
 
-<div id="market-ticker" class="market-ticker" aria-label="Indicateurs continentaux en direct">
+<div id="market-ticker" class="market-ticker" aria-label="Indicateurs continentaux">
   <button
     type="button"
     id="market-ticker-switch"
-    class="market-ticker-label cursor-pointer transition-colors hover:bg-white/20"
+    class="market-ticker-label cursor-pointer transition-colors hover:bg-[#EBEDF0]"
     title="Cliquer pour changer d'indicateur"
     aria-live="polite"
   >
-    <span class="relative flex h-1.5 w-1.5" aria-hidden="true">
-      <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-80"></span>
-      <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-300"></span>
-    </span>
+    <span class="h-1.5 w-1.5 bg-[#0047FF]" aria-hidden="true"></span>
     <span id="market-ticker-label-text">{initialChannel?.label ?? "Économie · PIB"}</span>
+    <span class="border border-[#D8DCE3] bg-[#F4F5F7] px-1 py-0.5 text-[10px] font-semibold text-[#4A505C]">
+      2025* Estimé
+    </span>
   </button>
   <div class="relative flex-1 overflow-hidden">
-    <div id="market-ticker-track" class="market-ticker-track transition-opacity duration-300">
-      {initialTrack.map((item, index) => (
-        <span class="market-ticker-item" aria-hidden={index >= (initialChannel?.items.length ?? 0) ? "true" : undefined}>
-          <strong>{item.name}</strong>
-          <span class="text-white/45">·</span>
-          <span>{item.primary}</span>
-          <span class={item.tone}>{item.secondary}</span>
-          {item.year && <span class="text-blue-100/80">{item.year}</span>}
-        </span>
-      ))}
+    <div id="market-ticker-track" class="market-ticker-track transition-opacity duration-200">
+      {initialTrack.map((item, index) => {
+        const isClone = index >= (initialChannel?.items.length ?? 0);
+        const yearNum = Number(item.year);
+        const periodTag = yearNum >= 2025 ? `${item.year}* Est.` : item.year ? `${item.year} Pub.` : "";
+        return (
+          <button
+            type="button"
+            data-ticker-iso={item.iso}
+            tabindex={isClone ? -1 : undefined}
+            aria-hidden={isClone ? "true" : undefined}
+            aria-label={isClone ? undefined : `Ouvrir la fiche ${item.name} (${item.iso})`}
+            class="market-ticker-item"
+          >
+            <span class="font-mono text-[10px] font-semibold text-[#7A818E]">{item.iso}</span>
+            <strong>{item.name}</strong>
+            <span class="text-[#D8DCE3]" aria-hidden="true">|</span>
+            <span class="font-semibold text-[#0D0F12]">{item.primary}</span>
+            <span class={item.tone}>{item.secondary}</span>
+            {periodTag && (
+              <span class:list={[
+                "px-1 text-[10px] font-semibold border",
+                yearNum >= 2025
+                  ? "border-[#5B46F6]/40 text-[#5B46F6] bg-[#5B46F6]/5"
+                  : "border-[#00875A]/40 text-[#00875A] bg-[#00875A]/5",
+              ]}>
+                {periodTag}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   </div>
 </div>
@@ -182,6 +204,20 @@ const initialTrack = initialChannel ? [...initialChannel.items, ...initialChanne
   const trackEl = document.getElementById("market-ticker-track");
   const switchBtn = document.getElementById("market-ticker-switch");
 
+  const openFromTicker = (iso: string) => {
+    if ((window as unknown as { __openCountry?: (c: string) => void }).__openCountry) {
+      (window as unknown as { __openCountry: (c: string) => void }).__openCountry(iso);
+    } else {
+      window.location.href = `/country/${iso}/`;
+    }
+  };
+
+  trackEl?.addEventListener("click", (event) => {
+    const btn = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>("[data-ticker-iso]");
+    const iso = btn?.dataset.tickerIso;
+    if (iso) openFromTicker(iso);
+  });
+
   if (channels.length > 1 && labelEl && trackEl) {
     let currentIndex = 0;
 
@@ -200,19 +236,30 @@ const initialTrack = initialChannel ? [...initialChannel.items, ...initialChanne
         labelEl.textContent = channel.label;
         const doubled = [...channel.items, ...channel.items];
         trackEl.innerHTML = doubled
-          .map(
-            (item, i) =>
-              `<span class="market-ticker-item"${i >= channel.items.length ? ' aria-hidden="true"' : ""}>` +
+          .map((item, i) => {
+            const isClone = i >= channel.items.length;
+            const yearNum = Number(item.year);
+            const periodTag = yearNum >= 2025 ? `${item.year}* Est.` : item.year ? `${item.year} Pub.` : "";
+            const badgeClass =
+              yearNum >= 2025
+                ? "border-[#5B46F6]/40 text-[#5B46F6] bg-[#5B46F6]/5"
+                : "border-[#00875A]/40 text-[#00875A] bg-[#00875A]/5";
+            return (
+              `<button type="button" data-ticker-iso="${escapeHtml(item.iso)}"` +
+              (isClone ? ' tabindex="-1" aria-hidden="true"' : ` aria-label="Ouvrir la fiche ${escapeHtml(item.name)} (${escapeHtml(item.iso)})"`) +
+              ` class="market-ticker-item">` +
+              `<span class="font-mono text-[10px] font-semibold text-[#7A818E]">${escapeHtml(item.iso)}</span>` +
               `<strong>${escapeHtml(item.name)}</strong>` +
-              `<span class="text-white/45">·</span>` +
-              `<span>${escapeHtml(item.primary)}</span>` +
+              `<span class="text-[#D8DCE3]" aria-hidden="true">|</span>` +
+              `<span class="font-semibold text-[#0D0F12]">${escapeHtml(item.primary)}</span>` +
               `<span class="${item.tone}">${escapeHtml(item.secondary)}</span>` +
-              (item.year ? `<span class="text-blue-100/80">${escapeHtml(item.year)}</span>` : "") +
-              `</span>`,
-          )
+              (periodTag ? `<span class="px-1 text-[10px] font-semibold border ${badgeClass}">${escapeHtml(periodTag)}</span>` : "") +
+              `</button>`
+            );
+          })
           .join("");
         trackEl.style.opacity = "1";
-      }, 180);
+      }, 160);
     };
 
     const next = () => {

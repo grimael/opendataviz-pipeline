@@ -383,8 +383,8 @@ export function initDataVault3D(containerId: string = "data-vault-3d") {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 1000);
-  camera.position.set(0, 13, 55);
-  camera.lookAt(0, -1.6, 0);
+  camera.position.set(0, 12, 64);
+  camera.lookAt(0, -0.5, 0);
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);

@@ -1,6 +1,5 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import PageHero from "../components/PageHero.astro";
 import SourceTicker from "../components/SourceTicker.astro";
 import AfricaMap from "../components/map/AfricaMap.tsx";
 import CountrySearch from "../components/CountrySearch.astro";
@@ -18,122 +17,127 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
   eyebrow="Tableau de bord"
   pageTitle="Vue d'ensemble"
 >
-  <PageHero
-    id="hero"
-    kicker="Africa Intelligence Terminal · données publiées"
-    title="L'Afrique en chiffres,"
-    accent="en clair."
-    lede={`${overview} Des données observées, imputées et projetées — avec la provenance, la couverture et l'incertitude affichées à chaque étape. Aucun chiffre ne parle sans sa source.`}
-    badges={[
-      { label: "Données publiées" },
-      { label: "2000 – 2024" },
-      { label: "Provenance affichée" },
-    ]}
-    footnotes={[
-      "Mise à jour quotidienne",
-      "Provenance affichée à chaque valeur",
-    ]}
-  >
-    <Fragment slot="actions">
-      <div class="mt-6 max-w-xl">
-        <CountrySearch />
-      </div>
-      <div class="mt-4 flex flex-wrap items-center gap-2">
-        <a href="#map-section" data-magnetic class="inline-flex items-center gap-1.5 rounded-xl bg-cream px-3.5 py-2 text-2xs font-bold text-slate-900 shadow-[0_10px_24px_-14px_rgba(248,244,234,0.8)] transition-transform hover:-translate-y-0.5">
-          Explorer la carte
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </a>
-        <a href="/marketplace/" class="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-2xs font-semibold text-white transition-colors hover:border-white/45 hover:bg-white/20">Catalogue →</a>
-      </div>
-    </Fragment>
+  <!-- ============ HERO SUISSE 2 COLONNES ============ -->
+  <section id="hero" class="border border-[#D8DCE3] bg-white" aria-labelledby="hero-title">
+    <div class="grid grid-cols-1 lg:grid-cols-[1.35fr_0.95fr]">
+      <!-- Colonne gauche -->
+      <div class="flex flex-col justify-between p-6 sm:p-8 lg:p-10 lg:border-r lg:border-[#D8DCE3]">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-2 border border-[#D8DCE3] bg-[#F4F5F7] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#4A505C]">
+              <span class="h-1.5 w-1.5 bg-[#0047FF]" aria-hidden="true"></span>
+              Africa Intelligence Terminal
+            </span>
+            <span class="border border-[#00875A]/40 bg-[#00875A]/5 px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#00875A]">
+              2000–2024 Publié
+            </span>
+            <span class="border border-[#5B46F6]/40 bg-[#5B46F6]/5 px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5B46F6]">
+              2025* Estimé
+            </span>
+          </div>
 
-    <Fragment slot="visual">
-      <div class="relative h-[224px] w-full overflow-hidden rounded-t-[1.25rem]">
-        <div id="hero-globe-3d" class="h-full w-full cursor-grab active:cursor-grabbing">
-          <svg class="globe-poster" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
-            <defs>
-              <radialGradient id="globe-sphere" cx="36%" cy="28%" r="78%">
-                <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.92" />
-                <stop offset="46%" stop-color="#1d4ed8" stop-opacity="0.96" />
-                <stop offset="100%" stop-color="#0b1f52" />
-              </radialGradient>
-              <radialGradient id="globe-shade" cx="68%" cy="76%" r="70%">
-                <stop offset="0%" stop-color="#020617" stop-opacity="0.55" />
-                <stop offset="60%" stop-color="#020617" stop-opacity="0.05" />
-                <stop offset="100%" stop-color="#020617" stop-opacity="0" />
-              </radialGradient>
-              <radialGradient id="globe-glow" cx="50%" cy="50%" r="50%">
-                <stop offset="56%" stop-color="#38bdf8" stop-opacity="0.32" />
-                <stop offset="80%" stop-color="#2563eb" stop-opacity="0.12" />
-                <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0" />
-              </radialGradient>
-              <linearGradient id="globe-africa" x1="0.2" y1="0" x2="0.75" y2="1">
-                <stop offset="0%" stop-color="#ffe7ae" />
-                <stop offset="45%" stop-color="#f7b955" />
-                <stop offset="100%" stop-color="#c76f1c" />
-              </linearGradient>
-              <clipPath id="globe-clip">
-                <circle cx="110" cy="110" r="62" />
-              </clipPath>
-            </defs>
-            <circle cx="110" cy="110" r="102" fill="url(#globe-glow)" />
-            <circle cx="110" cy="110" r="62" fill="url(#globe-sphere)" stroke="#7dd3fc" stroke-opacity="0.55" />
-            <g clip-path="url(#globe-clip)">
-              <g fill="none" stroke="#93c5fd" stroke-opacity="0.2" stroke-width="0.6">
-                <ellipse cx="110" cy="110" rx="62" ry="21" />
-                <ellipse cx="110" cy="110" rx="62" ry="42" />
-                <ellipse cx="110" cy="88" rx="57" ry="10" />
-                <ellipse cx="110" cy="132" rx="57" ry="10" />
-                <ellipse cx="110" cy="110" rx="24" ry="62" />
-                <ellipse cx="110" cy="110" rx="46" ry="62" />
-                <ellipse cx="110" cy="110" rx="8" ry="62" />
-                <line x1="48" y1="110" x2="172" y2="110" />
+          <h1
+            id="hero-title"
+            class="mt-6 font-display text-[clamp(2.25rem,1.4rem+3.2vw,4rem)] font-bold leading-[0.98] tracking-[-0.03em] text-[#0D0F12]"
+          >
+            L'Afrique en chiffres, <span class="text-[#0047FF]">en clair.</span>
+          </h1>
+
+          <p class="mt-4 max-w-xl text-[15px] leading-[1.6] text-[#4A505C]">
+            {overview} Des séries macroéconomiques, sociales et d'infrastructure avec provenance vérifiée à chaque valeur :
+            <span class="provenance-badge provenance-observed ml-1">Observé</span>
+            <span class="provenance-badge provenance-imputed ml-1">Imputé</span>
+            <span class="provenance-badge provenance-projected ml-1">Projeté</span>
+          </p>
+
+          <div class="mt-6 max-w-xl">
+            <CountrySearch />
+          </div>
+        </div>
+
+        <div class="mt-7 flex flex-wrap items-center gap-3 pt-5 border-t border-[#D8DCE3]">
+          <a
+            href="#map-section"
+            class="inline-flex items-center gap-2 bg-[#0047FF] px-4 py-2.5 font-sans text-xs font-bold text-white transition-colors hover:bg-[#0039CC]"
+          >
+            Explorer la carte
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a
+            href="/marketplace/"
+            class="inline-flex items-center gap-2 border border-[#0D0F12] bg-white px-4 py-2.5 font-sans text-xs font-bold text-[#0D0F12] transition-colors hover:bg-[#F4F5F7]"
+          >
+            Catalogue →
+          </a>
+          <span class="ml-auto hidden sm:inline-block font-mono text-[11px] uppercase tracking-[0.08em] text-[#7A818E]">
+            Mise à jour quotidienne · Provenance ISO-3166
+          </span>
+        </div>
+      </div>
+
+      <!-- Colonne droite : Globe filaire monochrome + 3 cellules KPI -->
+      <div class="flex flex-col border-t border-[#D8DCE3] lg:border-t-0">
+        <div class="relative flex-1 min-h-[260px] bg-white">
+          <div id="hero-globe-3d" class="relative h-[260px] lg:h-full lg:min-h-[290px] w-full cursor-grab active:cursor-grabbing">
+            <!-- Fallback SVG filaire monochrome (remplacé par Three.js quand prêt) -->
+            <svg class="globe-poster" viewBox="0 0 220 220" aria-hidden="true" focusable="false">
+              <defs>
+                <clipPath id="globe-wire-clip">
+                  <circle cx="110" cy="110" r="68" />
+                </clipPath>
+              </defs>
+              <circle cx="110" cy="110" r="68" fill="#FFFFFF" stroke="#0D0F12" stroke-width="1" />
+              <g clip-path="url(#globe-wire-clip)" fill="none" stroke="#D8DCE3" stroke-width="0.7">
+                <ellipse cx="110" cy="110" rx="68" ry="22" />
+                <ellipse cx="110" cy="110" rx="68" ry="46" />
+                <ellipse cx="110" cy="86" rx="62" ry="11" />
+                <ellipse cx="110" cy="134" rx="62" ry="11" />
+                <ellipse cx="110" cy="110" rx="26" ry="68" />
+                <ellipse cx="110" cy="110" rx="50" ry="68" />
+                <line x1="42" y1="110" x2="178" y2="110" />
+                <line x1="110" y1="42" x2="110" y2="178" />
               </g>
-              <path d="M127.0 113.1L132.3 117.1L132.2 121.1L133.2 123.1L132.3 123.7L127.3 124.4L126.6 122.2L123.5 121.1L122.2 117.0L123.7 115.7L123.3 113.3L124.9 113.2ZM85.4 83.0L84.9 84.7L82.1 84.6L81.6 87.1L80.8 87.2L80.3 89.2L76.7 89.4L78.8 89.0L82.9 83.7L85.2 82.9ZM122.2 117.0L123.5 121.1L121.4 121.3L120.9 124.7L122.2 125.1L122.2 126.3L119.7 124.6L114.4 124.0L114.0 120.0L112.2 119.6L109.4 120.8L108.2 118.5L103.7 118.4L107.8 116.0L111.6 106.7L114.8 107.8L118.2 106.5L122.5 107.1L124.1 109.7L122.8 111.5L122.1 115.7ZM134.8 113.8L134.2 109.0L135.3 107.4L138.0 106.5L141.4 101.7L141.3 99.6L143.1 98.9L141.4 106.1L135.0 113.5ZM132.3 117.1L127.0 113.1L128.2 110.0L127.0 107.5L128.4 106.1L131.3 108.1L135.0 107.7L134.2 109.0L134.8 113.8L132.8 116.7ZM117.0 103.3L115.8 102.5L114.2 98.6L115.2 95.3L116.1 95.4L115.9 90.8L117.1 90.8L117.0 88.8L128.6 88.7L129.6 92.2L130.6 92.8L129.2 93.9L128.9 97.5L127.1 100.6L126.9 102.7L125.4 98.9L124.1 101.5L122.7 101.0L121.6 102.0L119.3 101.9L118.3 100.9L116.3 102.8ZM115.9 91.3L116.1 95.4L115.2 95.3L114.2 98.6L115.2 100.1L110.0 103.6L107.1 104.1L105.7 101.8L107.3 101.4L105.3 96.7L107.1 94.3L107.9 90.4L106.9 87.9L107.9 87.4L111.9 89.3ZM108.4 141.5L111.8 141.4L111.9 137.9L112.8 139.9L113.5 139.8L115.2 138.4L117.5 138.6L121.4 135.3L123.1 135.4L123.6 137.5L123.3 138.9L122.6 138.8L122.2 139.8L124.2 139.7L121.1 143.9L117.0 146.4L111.4 147.2L110.3 146.6L110.2 144.4L109.1 142.7ZM120.3 141.9L118.4 142.7L119.0 143.4L120.6 142.1ZM120.3 141.9L120.1 142.9L119.0 143.4L118.4 142.7L120.0 141.6ZM123.1 135.4L120.0 134.7L117.5 130.9L119.3 131.1L121.9 128.8L124.7 129.5L124.2 134.3ZM121.4 135.3L117.5 138.6L115.2 138.4L113.5 139.8L112.6 139.6L111.9 135.1L112.9 135.0L113.0 131.5L117.5 130.9L120.8 134.8ZM111.9 137.9L111.8 141.4L108.4 141.5L103.5 130.5L117.3 130.8L113.0 131.5L112.9 135.0L111.9 135.1ZM75.7 97.2L75.1 95.9L76.6 94.2L78.0 94.0L79.8 96.2L80.2 98.5L75.5 98.4L75.5 97.6L78.2 97.3L76.6 97.2ZM80.2 98.5L80.4 95.4L86.1 95.4L86.7 85.6L88.1 85.6L95.0 91.7L96.1 91.7L95.2 95.4L90.4 96.0L87.4 97.5L85.8 100.8L83.2 100.9L82.4 98.7L80.2 98.9ZM76.7 89.4L80.3 89.2L80.8 87.2L81.6 87.1L82.1 84.6L84.9 84.7L85.3 83.2L88.1 85.6L86.7 85.6L86.1 95.4L80.4 95.4L79.8 96.2L78.0 94.0L76.3 94.5L77.1 89.9ZM93.7 105.3L92.9 105.4L91.9 100.8L93.8 98.9L95.1 100.5L93.8 103.6ZM106.9 87.9L107.9 90.4L107.1 94.3L105.3 96.7L106.4 97.8L106.0 98.7L104.8 97.5L100.6 98.3L96.9 97.2L95.5 97.5L94.9 99.5L92.4 98.2L91.9 96.0L95.2 95.4L96.1 91.7L104.1 87.3L106.1 88.3ZM93.7 105.3L95.8 97.3L100.6 98.3L104.8 97.5L106.4 99.1L103.3 104.6L100.6 105.2L99.8 107.0L97.0 107.5L94.6 105.3ZM106.3 98.3L107.3 101.4L105.7 101.8L107.3 103.8L106.2 107.0L107.8 110.3L101.0 109.7L100.1 106.2L101.6 104.5L103.3 104.6L106.2 99.7L106.0 98.4ZM92.1 100.2L92.9 105.4L92.0 105.7L91.2 100.2ZM91.2 100.2L92.0 105.7L88.9 106.9L87.7 105.3L88.4 103.1L88.2 100.2L90.8 100.1ZM83.2 100.9L88.3 101.6L88.0 106.6L83.2 107.2L83.4 105.8L82.4 104.9L83.3 102.7L83.0 101.0ZM78.2 98.3L82.4 98.7L83.2 100.9L82.8 103.6L81.9 104.0L81.4 102.7L80.7 102.9L80.3 101.1L78.2 102.2L76.7 99.9L78.1 98.7ZM75.5 98.4L78.2 98.3L76.7 99.9L75.6 98.7ZM82.6 103.6L83.2 107.2L79.7 104.5L81.0 102.8L81.9 104.0L82.4 103.6ZM78.2 102.2L80.3 101.1L81.0 102.8L79.7 104.5L78.3 103.0ZM85.8 100.8L87.1 97.8L90.4 96.0L91.9 96.0L92.4 98.2L93.5 98.5L92.1 100.2L88.2 100.2L88.3 101.6L86.2 101.0ZM120.1 106.5L116.9 106.6L114.8 107.8L111.6 106.7L110.5 108.4L109.1 108.1L107.9 109.7L106.2 107.0L107.1 104.1L110.0 103.6L115.2 100.1L115.8 102.5L119.9 106.1ZM110.5 108.4L107.8 116.0L106.3 117.5L104.2 116.9L103.5 117.6L102.6 116.4L103.4 115.9L103.0 115.1L104.1 114.3L105.7 114.8L106.1 113.6L106.0 110.9L104.9 110.7L104.7 109.7L107.8 110.3L108.4 108.7L109.8 108.3ZM102.7 109.7L104.5 109.6L104.9 110.7L106.0 110.9L106.1 113.6L105.7 114.8L104.1 114.3L103.0 115.1L103.4 115.9L102.6 116.4L100.1 113.3L100.8 111.0L102.8 111.0ZM101.0 109.7L102.7 109.7L102.8 111.0L100.6 110.9ZM123.5 121.1L126.1 122.5L125.8 127.0L122.6 127.9L122.7 128.6L119.3 131.1L115.4 130.7L114.0 129.2L114.1 125.9L116.3 125.9L116.3 123.9L119.7 124.6L122.2 126.3L122.2 125.1L120.9 124.7L121.1 122.0L123.1 121.0ZM125.6 122.0L127.1 123.0L127.2 126.6L128.2 127.6L127.4 129.9L127.0 127.6L125.3 126.7L126.1 122.5ZM127.3 124.4L130.2 124.4L133.2 123.1L133.2 127.6L131.7 129.8L126.8 132.9L127.0 137.2L123.5 139.7L123.1 135.4L124.7 133.5L125.2 129.8L122.7 129.0L122.6 127.9L125.8 127.0L127.0 127.6L127.4 129.9L128.2 127.6L127.0 125.2ZM123.5 139.7L122.2 139.8L122.6 138.8L123.4 139.3ZM104.6 117.3L103.7 118.4L104.2 116.9ZM103.9 118.7L108.2 118.5L109.4 120.8L112.2 119.6L114.0 120.0L114.4 124.0L116.4 124.2L116.3 125.9L114.1 125.9L114.0 129.2L115.4 130.7L103.5 130.5L105.5 124.3L103.8 118.9ZM123.4 114.7L123.7 115.7L122.2 117.0L121.8 115.2L122.8 114.7ZM141.7 125.2L142.0 128.5L141.3 128.6L137.3 137.8L135.7 138.5L134.7 137.9L134.5 135.8L136.1 132.4L135.9 130.4L136.5 129.2L139.7 127.4L141.4 124.7ZM75.7 97.2L78.2 97.3L75.5 97.6ZM102.1 80.6L100.7 77.0L101.8 74.5L102.7 74.1L104.0 74.3L103.0 76.8L104.1 77.9L102.5 80.4ZM85.3 83.2L85.6 81.8L92.7 78.7L92.5 76.0L93.4 75.5L101.8 74.5L100.7 77.0L102.3 81.4L101.6 84.7L104.1 87.3L97.5 91.2L95.0 91.7L88.1 85.6ZM129.0 96.6L129.2 93.9L130.6 92.8L131.6 94.9L135.6 98.3L132.5 96.4L130.4 96.0L130.2 96.8ZM92.5 76.0L92.7 78.7L85.6 81.8L85.1 83.5L82.9 83.7L78.8 89.0L76.9 89.0L80.2 84.2L85.1 80.7L85.2 79.6L86.7 77.7L89.6 75.4L92.2 76.0ZM128.6 88.7L117.0 88.8L116.6 79.4L120.1 80.0L121.9 79.4L124.9 79.7L125.7 81.3L125.3 82.9L123.3 81.1L127.2 87.6L128.4 88.5ZM117.0 88.8L117.1 90.8L115.9 91.3L107.9 87.4L106.1 88.3L102.4 86.4L101.6 84.7L102.1 80.6L104.1 77.9L111.0 80.6L112.6 78.3L114.5 78.4L116.6 79.4L116.8 85.1ZM140.5 103.2L138.0 106.5L132.7 108.3L129.3 107.2L125.9 103.7L129.0 96.6L130.2 96.8L130.4 96.0L133.4 96.8L135.0 98.5L134.5 100.1L135.5 100.2L136.5 102.0L139.7 103.3ZM135.0 98.5L135.9 98.6L135.5 100.2L134.5 100.1L134.7 98.9ZM141.3 99.6L141.4 101.7L140.5 103.2L136.5 102.0L135.3 100.6L135.8 99.6L136.8 100.7L141.3 99.6ZM127.0 113.1L122.4 113.6L124.1 109.7L123.7 108.3L127.0 107.5L128.2 110.0L127.0 112.0ZM123.3 113.3L123.7 114.6L121.8 115.2L122.7 113.7ZM123.7 108.3L122.5 107.1L120.7 107.4L116.3 102.8L117.5 101.1L119.3 101.9L121.6 102.0L122.7 101.0L124.1 101.5L125.1 100.1L124.7 99.2L125.9 99.0L126.9 102.7L125.9 103.7L128.4 106.1L126.4 108.0L124.2 108.0Z" fill="url(#globe-africa)" fill-rule="evenodd" stroke="#fff3d6" stroke-opacity="0.8" stroke-width="0.34" stroke-linejoin="round" />
-              <circle cx="110" cy="110" r="62" fill="url(#globe-shade)" />
-            </g>
-            <g fill="#e0f2fe">
-              <circle cx="92" cy="86" r="1.2" />
-              <circle cx="132" cy="80" r="1" />
-              <circle cx="121" cy="128" r="1.3" />
-              <circle cx="66" cy="70" r="0.9" fill="#fde68a" />
-              <circle cx="150" cy="142" r="0.8" fill="#fde68a" />
-            </g>
-            <g fill="none" stroke="#fde68a" stroke-opacity="0.55" stroke-width="0.5" stroke-linecap="round">
-              <path d="M66 86 Q96 40 142 62" stroke-dasharray="1.4 2.6" />
-              <path d="M142 62 Q158 98 121 128" stroke-dasharray="1.4 2.6" stroke="#7dd3fc" />
-              <path d="M66 86 Q64 118 96 142" stroke-dasharray="1.4 2.6" stroke="#7dd3fc" />
-            </g>
-            <g fill="none" stroke-linecap="round">
-              <ellipse cx="110" cy="112" rx="84" ry="20" transform="rotate(-18 110 112)" stroke="#7dd3fc" stroke-opacity="0.5" stroke-width="0.7" />
-              <ellipse cx="110" cy="112" rx="94" ry="26" transform="rotate(16 110 112)" stroke="#fbbf24" stroke-opacity="0.35" stroke-width="0.6" stroke-dasharray="4 5" />
-            </g>
-          </svg>
+              <g clip-path="url(#globe-wire-clip)">
+                <path
+                  d="M127.0 113.1L132.3 117.1L132.2 121.1L133.2 123.1L132.3 123.7L127.3 124.4L126.6 122.2L123.5 121.1L122.2 117.0L123.7 115.7L123.3 113.3L124.9 113.2ZM85.4 83.0L84.9 84.7L82.1 84.6L81.6 87.1L80.8 87.2L80.3 89.2L76.7 89.4L78.8 89.0L82.9 83.7L85.2 82.9ZM122.2 117.0L123.5 121.1L121.4 121.3L120.9 124.7L122.2 125.1L122.2 126.3L119.7 124.6L114.4 124.0L114.0 120.0L112.2 119.6L109.4 120.8L108.2 118.5L103.7 118.4L107.8 116.0L111.6 106.7L114.8 107.8L118.2 106.5L122.5 107.1L124.1 109.7L122.8 111.5L122.1 115.7ZM134.8 113.8L134.2 109.0L135.3 107.4L138.0 106.5L141.4 101.7L141.3 99.6L143.1 98.9L141.4 106.1L135.0 113.5ZM132.3 117.1L127.0 113.1L128.2 110.0L127.0 107.5L128.4 106.1L131.3 108.1L135.0 107.7L134.2 109.0L134.8 113.8L132.8 116.7ZM117.0 103.3L115.8 102.5L114.2 98.6L115.2 95.3L116.1 95.4L115.9 90.8L117.1 90.8L117.0 88.8L128.6 88.7L129.6 92.2L130.6 92.8L129.2 93.9L128.9 97.5L127.1 100.6L126.9 102.7L125.4 98.9L124.1 101.5L122.7 101.0L121.6 102.0L119.3 101.9L118.3 100.9L116.3 102.8ZM115.9 91.3L116.1 95.4L115.2 95.3L114.2 98.6L115.2 100.1L110.0 103.6L107.1 104.1L105.7 101.8L107.3 101.4L105.3 96.7L107.1 94.3L107.9 90.4L106.9 87.9L107.9 87.4L111.9 89.3ZM108.4 141.5L111.8 141.4L111.9 137.9L112.8 139.9L113.5 139.8L115.2 138.4L117.5 138.6L121.4 135.3L123.1 135.4L123.6 137.5L123.3 138.9L122.6 138.8L122.2 139.8L124.2 139.7L121.1 143.9L117.0 146.4L111.4 147.2L110.3 146.6L110.2 144.4L109.1 142.7ZM102.1 80.6L100.7 77.0L101.8 74.5L102.7 74.1L104.0 74.3L103.0 76.8L104.1 77.9L102.5 80.4ZM85.3 83.2L85.6 81.8L92.7 78.7L92.5 76.0L93.4 75.5L101.8 74.5L100.7 77.0L102.3 81.4L101.6 84.7L104.1 87.3L97.5 91.2L95.0 91.7L88.1 85.6ZM128.6 88.7L117.0 88.8L116.6 79.4L120.1 80.0L121.9 79.4L124.9 79.7L125.7 81.3L125.3 82.9L123.3 81.1L127.2 87.6L128.4 88.5ZM117.0 88.8L117.1 90.8L115.9 91.3L107.9 87.4L106.1 88.3L102.4 86.4L101.6 84.7L102.1 80.6L104.1 77.9L111.0 80.6L112.6 78.3L114.5 78.4L116.6 79.4L116.8 85.1Z"
+                  fill="#F4F5F7"
+                  fill-rule="evenodd"
+                  stroke="#0D0F12"
+                  stroke-width="0.65"
+                />
+              </g>
+              <rect x="97" y="96" width="4" height="4" fill="#0047FF" />
+              <rect x="120" y="130" width="3.5" height="3.5" fill="#0D0F12" />
+              <rect x="126" y="88" width="3.5" height="3.5" fill="#0D0F12" />
+            </svg>
+          </div>
+          <div class="pointer-events-none absolute bottom-2.5 left-3 border border-[#D8DCE3] bg-white px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[#4A505C]">
+            Globe 3D · Filaire · Glisser pour pivoter
+          </div>
         </div>
-        <div class="pointer-events-none absolute bottom-2 left-3 rounded-md border border-white/20 bg-blue-900/70 px-2 py-0.5 font-mono text-2xs text-white backdrop-blur">
-          Globe 3D · Afrique en rotation
-        </div>
-      </div>
-      <div class="grid grid-cols-3 gap-1.5 border-t border-white/20 bg-blue-950/25 p-2">
-        <div class="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5">
-          <div class="font-mono text-2xs uppercase tracking-[0.12em] text-blue-100">Pays</div>
-          <div class="stat-value text-xl text-white">{countryCount}</div>
-        </div>
-        <div class="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5">
-          <a href="/marketplace/?tab=data#catalogue" class="font-mono text-2xs uppercase tracking-[0.12em] text-blue-100 hover:text-amber-200">Indicateurs</a>
-          <div class="stat-value text-xl text-white">{indicatorCount}</div>
-        </div>
-        <div class="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1.5">
-          <a href="/marketplace/?tab=data#sources" class="font-mono text-2xs uppercase tracking-[0.12em] text-blue-100 hover:text-amber-200">Sources</a>
-          <div class="stat-value text-xl text-white">{sourceCount}/{configuredSources.length}</div>
+
+        <!-- 3 cellules KPI collées séparées par bordures 1px -->
+        <div class="grid grid-cols-3 border-t border-[#D8DCE3] bg-[#F4F5F7]">
+          <div class="border-r border-[#D8DCE3] px-4 py-3">
+            <div class="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7A818E]">Pays</div>
+            <div class="mt-1 font-mono text-2xl font-bold tabular-nums text-[#0D0F12]">{countryCount}</div>
+          </div>
+          <a href="/marketplace/?tab=data#catalogue" class="border-r border-[#D8DCE3] px-4 py-3 transition-colors hover:bg-[#EBEDF0]">
+            <div class="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7A818E]">Indicateurs</div>
+            <div class="mt-1 font-mono text-2xl font-bold tabular-nums text-[#0D0F12]">{indicatorCount}</div>
+          </a>
+          <a href="/marketplace/?tab=data#sources" class="px-4 py-3 transition-colors hover:bg-[#EBEDF0]">
+            <div class="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7A818E]">Sources</div>
+            <div class="mt-1 font-mono text-2xl font-bold tabular-nums text-[#0D0F12]">{sourceCount}/{configuredSources.length}</div>
+          </a>
         </div>
       </div>
-    </Fragment>
-  </PageHero>
+    </div>
+  </section>
 
   <SourceTicker />
 
-  <!-- ============ CARTOGRAPHIE ============ -->
+  <!-- ============ CARTOGRAPHIE & PALMARÈS ============ -->
   <section id="map-section" class="min-w-0 scroll-mt-6">
     <AfricaMap client:load />
   </section>
@@ -149,17 +153,11 @@ const overview = `${countryCount} pays, ${indicatorCount} indicateurs, ${sourceC
         initHeroGlobe3D("hero-globe-3d");
       } catch (error) {
         console.warn("Globe 3D indisponible", error);
-        container.innerHTML =
-          '<p class="p-4 text-center text-2xs text-muted">Visualisation 3D indisponible sur cet appareil. Les indicateurs restent accessibles via la carte.</p>';
       }
     };
 
-    // three.js is heavy. Boot it when the device can afford it (desktop or
-    // mobile), except for reduced motion, data saver and very low-end phones.
-    // The static SVG poster stays in place until the idle callback fires and
-    // also serves as the fallback if WebGL fails.
     if (canRender3D()) {
-      whenIdle(startGlobe, 2200);
+      whenIdle(startGlobe, 1200);
     }
   </script>
 </Layout>

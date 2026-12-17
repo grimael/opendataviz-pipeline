@@ -914,20 +914,20 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
       dragRotX *= Math.pow(0.94, delta * 60);
     }
 
-    // Flottement « drapeau » : lévitation, lacet et roulis sinusoïdaux doux.
-    const swayY = Math.sin(time * 0.8) * 0.32 + Math.sin(time * 0.34 + 0.8) * 0.08;
-    const rollZ = Math.sin(time * 0.95 + 0.4) * 0.07;
-    const pitchX = Math.sin(time * 0.68 + 1.1) * 0.05;
-    group.position.y = Math.sin(time * 1.55) * 0.26;
-    group.position.z = Math.sin(time * 1.25 + 0.6) * 0.2;
-    group.position.x = Math.sin(time * 0.62) * 0.14;
+    // Flottement « drapeau » sinusoïdal plus vif : lévitation, lacet et roulis.
+    const swayY = Math.sin(time * 1.45) * 0.44 + Math.sin(time * 0.68 + 0.8) * 0.12;
+    const rollZ = Math.sin(time * 1.7 + 0.4) * 0.11;
+    const pitchX = Math.sin(time * 1.25 + 1.1) * 0.08;
+    group.position.y = Math.sin(time * 2.5) * 0.42;
+    group.position.z = Math.sin(time * 2.0 + 0.6) * 0.28;
+    group.position.x = Math.sin(time * 1.15) * 0.22;
 
     const desiredRotY = swayY + pointerRotY + dragRotY;
     const desiredRotX = targetRotX + pitchX + dragRotX;
-    group.rotation.x += (desiredRotX - group.rotation.x) * Math.min(1, delta * 5);
-    group.rotation.y += (desiredRotY - group.rotation.y) * Math.min(1, delta * 5);
-    // Roulis doux : la carte se penche comme un drapeau qui ondule (jamais retournée).
-    group.rotation.z += (rollZ - group.rotation.z) * Math.min(1, delta * 4);
+    group.rotation.x += (desiredRotX - group.rotation.x) * Math.min(1, delta * 7);
+    group.rotation.y += (desiredRotY - group.rotation.y) * Math.min(1, delta * 7);
+    // Roulis sinusoïdal : la carte ondule comme un drapeau (jamais retournée).
+    group.rotation.z += (rollZ - group.rotation.z) * Math.min(1, delta * 6);
 
     glowBack.material.opacity = 0.46 + Math.sin(time * 0.9) * 0.1;
     innerRing.rotation.z = time * 2.0;

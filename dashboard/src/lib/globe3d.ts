@@ -2,19 +2,17 @@ import * as THREE from "three";
 import { webglPixelRatio } from "./render-mode";
 
 /**
- * Globe 3D holographique — Vue d'ensemble (index.astro)
+ * Globe 3D filaire monochrome — Brutalisme Suisse / Terminal Quant
  *
- * L'Afrique n'est plus un simple nuage de points : le continent est peint sur
- * une texture équirectangulaire à partir du GeoJSON officiel (africa.geojson),
- * puis drapé sur la sphère. Le globe tourne en continu autour de son axe incliné,
- * avec arcs de données entre capitales, marqueurs lumineux, anneaux orbitaux et
- * halo atmosphérique. Le glisser-déposer ajoute de l'inertie.
+ * Zéro glow, zéro halo, zéro dégradé néon : sphère blanche opaque pour occulter
+ * l'arrière-plan, graticule en #D8DCE3, contours du continent africain en #0D0F12,
+ * et nœuds des grandes économies en bleu cobalt #0047FF au survol ou à la sélection.
  */
 
 const DEG = Math.PI / 180;
-const GLOBE_RADIUS = 72;
-const LAND_RADIUS = GLOBE_RADIUS + 0.7;
-const CAMERA_Z = 292;
+const GLOBE_RADIUS = 74;
+const LAND_RADIUS = GLOBE_RADIUS + 0.35;
+const CAMERA_Z = 278;
 
 type LonLat = [number, number];
 type Ring = LonLat[];
@@ -25,16 +23,24 @@ interface AfricaFeature {
   geometry?: { type?: string; coordinates?: unknown };
 }
 
-/** Capitales reliées par les arcs de données (marqueurs + arcs). */
-const CITY_MARKERS: { name: string; lon: number; lat: number }[] = [
-  { name: "Dakar", lon: -17.45, lat: 14.69 },
-  { name: "Casablanca", lon: -7.59, lat: 33.57 },
-  { name: "Lagos", lon: 3.38, lat: 6.52 },
-  { name: "Kinshasa", lon: 15.27, lat: -4.44 },
-  { name: "Addis-Abeba", lon: 38.75, lat: 9.03 },
-  { name: "Nairobi", lon: 36.82, lat: -1.29 },
-  { name: "Johannesburg", lon: 28.05, lat: -26.2 },
-  { name: "Le Caire", lon: 31.24, lat: 30.04 },
+interface GlobeNode {
+  iso3: string;
+  name: string;
+  city: string;
+  lon: number;
+  lat: number;
+  kpi: string;
+}
+
+const CITY_NODES: GlobeNode[] = [
+  { iso3: "SEN", name: "Sénégal", city: "Dakar", lon: -17.45, lat: 14.69, kpi: "PIB +8,4 %" },
+  { iso3: "MAR", name: "Maroc", city: "Casablanca", lon: -7.59, lat: 33.57, kpi: "152 Md US$" },
+  { iso3: "NGA", name: "Nigeria", city: "Lagos", lon: 3.38, lat: 6.52, kpi: "291 Md US$" },
+  { iso3: "COD", name: "RD Congo", city: "Kinshasa", lon: 15.27, lat: -4.44, kpi: "73 Md US$" },
+  { iso3: "ETH", name: "Éthiopie", city: "Addis-Abeba", lon: 38.75, lat: 9.03, kpi: "164 Md US$" },
+  { iso3: "KEN", name: "Kenya", city: "Nairobi", lon: 36.82, lat: -1.29, kpi: "116 Md US$" },
+  { iso3: "ZAF", name: "Afrique du Sud", city: "Johannesburg", lon: 28.05, lat: -26.2, kpi: "400 Md US$" },
+  { iso3: "EGY", name: "Égypte", city: "Le Caire", lon: 31.24, lat: 30.04, kpi: "380 Md US$" },
 ];
 
 const ARC_PAIRS: [number, number][] = [
@@ -47,7 +53,6 @@ const ARC_PAIRS: [number, number][] = [
   [3, 6],
 ];
 
-/** Conversion longitude/latitude → point sur la sphère (même convention que SphereGeometry + texture équirect). */
 function llToVec(lon: number, lat: number, radius: number): THREE.Vector3 {
   const phi = (90 - lat) * DEG;
   const theta = (lon + 180) * DEG;
@@ -66,26 +71,11 @@ function featurePolygons(feature: AfricaFeature): Polygon[] {
   return [];
 }
 
-/** Halo radial doux (sprite) pour l'atmosphère et les lueurs chaudes. */
-function radialGlowTexture(stops: [number, string][], size = 256): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  for (const [offset, color] of stops) gradient.addColorStop(offset, color);
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, size, size);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 /**
- * Peint l'Afrique (et ses frontières) sur une texture équirectangulaire
- * transparente : dégradé or/ambre du nord au sud, liseré clair, halo chaud.
+ * Peint les frontières et contours de l'Afrique en monochrome net (#0D0F12)
+ * sur texture équirectangulaire transparente, avec léger remplissage #F4F5F7.
  */
-function buildAfricaTexture(features: AfricaFeature[]): THREE.CanvasTexture {
+function buildAfricaWireframeTexture(features: AfricaFeature[]): THREE.CanvasTexture {
   const W = 2048;
   const H = 1024;
   const px = (lon: number) => ((lon + 180) / 360) * W;
@@ -103,52 +93,22 @@ function buildAfricaTexture(features: AfricaFeature[]): THREE.CanvasTexture {
     }
   };
 
-  // 1. Masque blanc de tous les polygones (trous gérés par evenodd).
-  const mask = document.createElement("canvas");
-  mask.width = W;
-  mask.height = H;
-  const maskCtx = mask.getContext("2d")!;
-  maskCtx.fillStyle = "#ffffff";
-  for (const feature of features) {
-    for (const polygon of featurePolygons(feature)) {
-      tracePolygon(maskCtx, polygon);
-      maskCtx.fill("evenodd");
-    }
-  }
-
-  // 2. Dégradé or → ambre limité au continent.
-  const land = document.createElement("canvas");
-  land.width = W;
-  land.height = H;
-  const landCtx = land.getContext("2d")!;
-  const gradient = landCtx.createLinearGradient(0, 0, 0, H);
-  gradient.addColorStop(0, "#ffe7ae");
-  gradient.addColorStop(0.3, "#fbc667");
-  gradient.addColorStop(0.52, "#f2a43c");
-  gradient.addColorStop(0.76, "#dd8123");
-  gradient.addColorStop(1, "#b95f18");
-  landCtx.fillStyle = gradient;
-  landCtx.fillRect(0, 0, W, H);
-  landCtx.globalCompositeOperation = "destination-in";
-  landCtx.drawImage(mask, 0, 0);
-
-  // 3. Composition finale : halo chaud, continent, frontières.
   const out = document.createElement("canvas");
   out.width = W;
   out.height = H;
   const ctx = out.getContext("2d")!;
 
-  ctx.save();
-  ctx.shadowColor = "rgba(251, 191, 36, 0.95)";
-  ctx.shadowBlur = 22;
-  ctx.drawImage(land, 0, 0);
-  ctx.drawImage(land, 0, 0);
-  ctx.restore();
-  ctx.drawImage(land, 0, 0);
+  ctx.fillStyle = "#F4F5F7";
+  for (const feature of features) {
+    for (const polygon of featurePolygons(feature)) {
+      tracePolygon(ctx, polygon);
+      ctx.fill("evenodd");
+    }
+  }
 
-  ctx.strokeStyle = "rgba(255, 245, 222, 0.82)";
-  ctx.lineWidth = 2.2;
-  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#0D0F12";
+  ctx.lineWidth = 2.0;
+  ctx.lineJoin = "miter";
   for (const feature of features) {
     for (const polygon of featurePolygons(feature)) {
       tracePolygon(ctx, polygon);
@@ -167,80 +127,31 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
   const container = document.getElementById(containerId);
   if (!container) return;
 
-  let width = container.clientWidth || 320;
-  let height = container.clientHeight || 224;
+  let width = container.clientWidth || 360;
+  let height = container.clientHeight || 260;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 2000);
+  const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 2000);
   camera.position.set(0, 0, CAMERA_Z);
   camera.lookAt(0, 0, 0);
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
   renderer.setSize(width, height);
   renderer.setPixelRatio(webglPixelRatio());
-  // Purely decorative: the same information is available as text and charts.
   renderer.domElement.setAttribute("aria-hidden", "true");
   container.replaceChildren(renderer.domElement);
 
+  // Technical node label overlay
+  const hud = document.createElement("div");
+  hud.className =
+    "pointer-events-none absolute top-2.5 right-2.5 hidden border border-[#0D0F12] bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#0D0F12]";
+  container.appendChild(hud);
+
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  // --- Lumières -------------------------------------------------------------
-  scene.add(new THREE.AmbientLight(0x8ea8e0, 1.35));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.7);
-  keyLight.position.set(90, 130, 170);
-  scene.add(keyLight);
-  const rimLight = new THREE.PointLight(0x38bdf8, 120, 420, 1.6);
-  rimLight.position.set(-130, -60, 110);
-  scene.add(rimLight);
-
-  // --- Halos (derrière le globe) -------------------------------------------
-  const atmoTexture = radialGlowTexture([
-    [0, "rgba(37, 99, 235, 0.0)"],
-    [0.52, "rgba(37, 99, 235, 0.05)"],
-    [0.64, "rgba(56, 189, 248, 0.34)"],
-    [0.74, "rgba(37, 99, 235, 0.16)"],
-    [1, "rgba(14, 165, 233, 0)"],
-  ]);
-  const atmoHalo = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: atmoTexture, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-  );
-  atmoHalo.scale.setScalar(GLOBE_RADIUS * 3.05);
-  atmoHalo.position.z = -46;
-  scene.add(atmoHalo);
-
-  const warmTexture = radialGlowTexture([
-    [0, "rgba(251, 191, 36, 0.3)"],
-    [0.55, "rgba(245, 158, 11, 0.08)"],
-    [1, "rgba(245, 158, 11, 0)"],
-  ]);
-  const warmHalo = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: warmTexture, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-  );
-  warmHalo.scale.setScalar(GLOBE_RADIUS * 1.45);
-  warmHalo.position.set(6, 2, -24);
-  scene.add(warmHalo);
-
-  // --- Anneaux orbitaux (hors de l'axe du globe) ----------------------------
-  const orbitGroup = new THREE.Group();
-  scene.add(orbitGroup);
-
-  const createOrbitRing = (radius: number, tube: number, color: number, opacity: number, tiltX: number, tiltZ: number) => {
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(radius, tube, 8, 160),
-      new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
-    );
-    ring.rotation.x = Math.PI / 2 - tiltX;
-    ring.rotation.z = tiltZ;
-    orbitGroup.add(ring);
-    return ring;
-  };
-  const ringA = createOrbitRing(90, 0.3, 0x7dd3fc, 0.4, 0.46, 0.18);
-  const ringB = createOrbitRing(101, 0.22, 0x93c5fd, 0.22, 0.3, -0.35);
-  const ringC = createOrbitRing(84, 0.2, 0xfbbf24, 0.28, 0.62, 0.5);
 
   // --- Axe incliné + globe ---------------------------------------------------
   const tiltGroup = new THREE.Group();
-  tiltGroup.rotation.z = -0.3;
+  tiltGroup.rotation.z = -0.22;
   tiltGroup.rotation.x = 0.08;
   scene.add(tiltGroup);
 
@@ -249,18 +160,30 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
   globeGroup.rotation.y = -1.92;
   tiltGroup.add(globeGroup);
 
-  const oceanMat = new THREE.MeshPhongMaterial({
-    color: 0x0d2c62,
-    emissive: 0x061633,
-    specular: 0x1e40af,
-    shininess: 9,
-  });
-  const ocean = new THREE.Mesh(new THREE.SphereGeometry(GLOBE_RADIUS, 96, 64), oceanMat);
-  globeGroup.add(ocean);
+  // Sphère blanche opaque pour occulter les méridiens arrière
+  const coreSphere = new THREE.Mesh(
+    new THREE.SphereGeometry(GLOBE_RADIUS, 64, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  globeGroup.add(coreSphere);
 
-  // Graticule (méridiens / parallèles) fin et discret.
+  // Cercle équatorial / contour extérieur net
+  const rimRing = new THREE.LineLoop(
+    (() => {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i < 96; i++) {
+        const a = (i / 96) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * (GLOBE_RADIUS + 0.5), Math.sin(a) * (GLOBE_RADIUS + 0.5), 0));
+      }
+      return new THREE.BufferGeometry().setFromPoints(pts);
+    })(),
+    new THREE.LineBasicMaterial({ color: 0xd8dce3 })
+  );
+  scene.add(rimRing);
+
+  // Graticule (méridiens / parallèles) en #D8DCE3
   const graticulePositions: number[] = [];
-  const graticuleR = GLOBE_RADIUS + 0.25;
+  const graticuleR = GLOBE_RADIUS + 0.15;
   for (let lon = -180; lon < 180; lon += 20) {
     for (let lat = -80; lat < 80; lat += 4) {
       const a = llToVec(lon, lat, graticuleR);
@@ -279,131 +202,118 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
   graticuleGeo.setAttribute("position", new THREE.Float32BufferAttribute(graticulePositions, 3));
   const graticule = new THREE.LineSegments(
     graticuleGeo,
-    new THREE.LineBasicMaterial({ color: 0x7db6ff, transparent: true, opacity: 0.17, depthWrite: false })
+    new THREE.LineBasicMaterial({ color: 0xd8dce3 })
   );
   globeGroup.add(graticule);
 
-  // Marqueurs des grandes villes + arcs de données.
-  const markerPositions: number[] = [];
-  const markerColors: number[] = [];
-  const cyan = new THREE.Color(0x7dd3fc);
-  const gold = new THREE.Color(0xfff0c2);
-  CITY_MARKERS.forEach((city, index) => {
-    const p = llToVec(city.lon, city.lat, LAND_RADIUS + 0.9);
-    markerPositions.push(p.x, p.y, p.z);
-    const c = index % 2 === 0 ? gold : cyan;
-    markerColors.push(c.r, c.g, c.b);
-  });
-  const markerGeo = new THREE.BufferGeometry();
-  markerGeo.setAttribute("position", new THREE.Float32BufferAttribute(markerPositions, 3));
-  markerGeo.setAttribute("color", new THREE.Float32BufferAttribute(markerColors, 3));
-  const markers = new THREE.Points(
-    markerGeo,
-    new THREE.PointsMaterial({
-      size: 4.4,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      map: radialGlowTexture([
-        [0, "rgba(255,255,255,1)"],
-        [0.35, "rgba(255,255,255,0.85)"],
-        [1, "rgba(255,255,255,0)"],
-      ], 64),
-      alphaTest: 0.02,
-    })
-  );
-  globeGroup.add(markers);
-
-  const arcCurves: THREE.QuadraticBezierCurve3[] = [];
-  const arcMaterial = new THREE.MeshBasicMaterial({
-    color: 0x7dd3fc,
-    transparent: true,
-    opacity: 0.5,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
+  // Lignes de liaison inter-capitales en gris technique fin
+  const arcMaterial = new THREE.LineBasicMaterial({ color: 0x0047ff, transparent: true, opacity: 0.35 });
   for (const [fromIndex, toIndex] of ARC_PAIRS) {
-    const from = CITY_MARKERS[fromIndex];
-    const to = CITY_MARKERS[toIndex];
-    const start = llToVec(from.lon, from.lat, LAND_RADIUS + 0.6);
-    const end = llToVec(to.lon, to.lat, LAND_RADIUS + 0.6);
+    const from = CITY_NODES[fromIndex];
+    const to = CITY_NODES[toIndex];
+    const start = llToVec(from.lon, from.lat, LAND_RADIUS + 0.4);
+    const end = llToVec(to.lon, to.lat, LAND_RADIUS + 0.4);
     const angle = start.angleTo(end);
-    const lift = 8 + (angle / Math.PI) * 26;
+    const lift = 6 + (angle / Math.PI) * 18;
     const mid = start.clone().add(end).normalize().multiplyScalar(LAND_RADIUS + lift);
     const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-    arcCurves.push(curve);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.32, 6, false), arcMaterial);
-    globeGroup.add(tube);
+    const arcGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(28));
+    globeGroup.add(new THREE.Line(arcGeo, arcMaterial));
   }
 
-  // Impulsions lumineuses circulant sur les arcs.
-  const pulsesPerArc = 2;
-  const pulseCount = arcCurves.length * pulsesPerArc;
-  const pulsePositions = new Float32Array(pulseCount * 3);
-  const pulseColors = new Float32Array(pulseCount * 3);
-  const pulseOffsets = new Float32Array(pulseCount);
-  const pulseArcIndex = new Int16Array(pulseCount);
-  for (let i = 0; i < pulseCount; i++) {
-    pulseArcIndex[i] = Math.floor(i / pulsesPerArc);
-    pulseOffsets[i] = (i % pulsesPerArc) / pulsesPerArc;
-    const c = cyan.clone().lerp(gold, (i % 3) / 2);
-    pulseColors[i * 3] = c.r;
-    pulseColors[i * 3 + 1] = c.g;
-    pulseColors[i * 3 + 2] = c.b;
-  }
-  const pulseGeo = new THREE.BufferGeometry();
-  pulseGeo.setAttribute("position", new THREE.BufferAttribute(pulsePositions, 3));
-  pulseGeo.setAttribute("color", new THREE.BufferAttribute(pulseColors, 3));
-  const pulses = new THREE.Points(
-    pulseGeo,
-    new THREE.PointsMaterial({
-      size: 3.8,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-  );
-  globeGroup.add(pulses);
+  // Nœuds des grandes économies (interactifs au survol / clic)
+  const nodeMeshes: THREE.Mesh[] = [];
+  const nodeDefaultColor = 0x0d0f12;
+  const nodeActiveColor = 0x0047ff;
 
-  // --- Chargement du GeoJSON & drapé du continent ----------------------------
+  CITY_NODES.forEach((node, idx) => {
+    const pos = llToVec(node.lon, node.lat, LAND_RADIUS + 1.0);
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 2.6, 2.6),
+      new THREE.MeshBasicMaterial({ color: idx === 2 ? nodeActiveColor : nodeDefaultColor })
+    );
+    mesh.position.copy(pos);
+    mesh.userData = { node };
+    globeGroup.add(mesh);
+    nodeMeshes.push(mesh);
+  });
+
+  // --- Chargement du GeoJSON & drapé monochrome ----------------------------
   let disposed = false;
   fetch("/data/africa.geojson")
     .then((response) => (response.ok ? response.json() : null))
     .then((geo: { features?: AfricaFeature[] } | null) => {
       if (disposed || !geo?.features?.length) return;
-      const texture = buildAfricaTexture(geo.features);
-      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      const landMaterial = new THREE.MeshBasicMaterial({
-        map: texture,
-        transparent: true,
-        depthWrite: false,
-        alphaTest: 0.02,
-      });
-      const land = new THREE.Mesh(new THREE.SphereGeometry(LAND_RADIUS, 96, 64), landMaterial);
+      const texture = buildAfricaWireframeTexture(geo.features);
+      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      const land = new THREE.Mesh(
+        new THREE.SphereGeometry(LAND_RADIUS, 64, 48),
+        new THREE.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          depthWrite: false,
+          alphaTest: 0.02,
+        })
+      );
       land.renderOrder = 1;
       globeGroup.add(land);
-      markers.renderOrder = 2;
-      pulses.renderOrder = 3;
       if (reduceMotion) renderer.render(scene, camera);
     })
     .catch((error) => {
       console.warn("Carte d'Afrique 3D indisponible", error);
     });
 
-  // --- Interaction : glisser pour faire tourner, relâcher avec inertie -------
+  // --- Raycasting survol / clic sur nœuds ----------------------------------
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let activeIso: string | null = "NGA";
+
+  const updateHud = (node: GlobeNode | null) => {
+    if (!node) {
+      hud.classList.add("hidden");
+      return;
+    }
+    hud.innerHTML = `<span class="font-bold text-[#0047FF]">${node.iso3}</span> · ${node.name} <span class="text-[#4A505C]">(${node.kpi})</span>`;
+    hud.classList.remove("hidden");
+  };
+  updateHud(CITY_NODES[2]);
+
+  const highlightNode = (iso: string | null) => {
+    activeIso = iso;
+    nodeMeshes.forEach((m) => {
+      const n = m.userData.node as GlobeNode;
+      const isMatch = n.iso3 === activeIso;
+      (m.material as THREE.MeshBasicMaterial).color.setHex(isMatch ? nodeActiveColor : nodeDefaultColor);
+      m.scale.setScalar(isMatch ? 1.45 : 1);
+    });
+  };
+  highlightNode("NGA");
+
+  // --- Interaction : glisser pour faire tourner + clic nœud -----------------
   let isDragging = false;
+  let dragMoved = false;
   let dragPointerId: number | null = null;
   let lastPointer = { x: 0, y: 0 };
   let spinVelocity = 0;
   let tiltTarget = 0;
   let tiltCurrent = 0;
 
+  const pickNode = (clientX: number, clientY: number): GlobeNode | null => {
+    const rect = container.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(nodeMeshes, false);
+    if (hits.length > 0) {
+      return (hits[0].object.userData.node as GlobeNode) ?? null;
+    }
+    return null;
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     isDragging = true;
+    dragMoved = false;
     dragPointerId = event.pointerId;
     lastPointer = { x: event.clientX, y: event.clientY };
     spinVelocity = 0;
@@ -413,17 +323,31 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
       /* ignore */
     }
   };
+
   const onPointerMove = (event: PointerEvent) => {
-    if (!isDragging || event.pointerId !== dragPointerId) return;
+    if (!isDragging) {
+      const hovered = pickNode(event.clientX, event.clientY);
+      if (hovered) {
+        container.style.cursor = "pointer";
+        highlightNode(hovered.iso3);
+        updateHud(hovered);
+      } else {
+        container.style.cursor = "grab";
+      }
+      return;
+    }
+    if (event.pointerId !== dragPointerId) return;
     const deltaX = event.clientX - lastPointer.x;
     const deltaY = event.clientY - lastPointer.y;
+    if (Math.abs(deltaX) > 2 || Math.abs(deltaY) > 2) dragMoved = true;
     lastPointer = { x: event.clientX, y: event.clientY };
     globeGroup.rotation.y += deltaX * 0.0065;
     spinVelocity = deltaX * 0.0065;
-    tiltTarget = THREE.MathUtils.clamp(tiltTarget + deltaY * 0.003, -0.4, 0.4);
+    tiltTarget = THREE.MathUtils.clamp(tiltTarget + deltaY * 0.003, -0.35, 0.35);
   };
+
   const onPointerUp = (event: PointerEvent) => {
-    if (event.pointerId !== dragPointerId) return;
+    if (!isDragging || event.pointerId !== dragPointerId) return;
     isDragging = false;
     dragPointerId = null;
     try {
@@ -431,7 +355,17 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
     } catch {
       /* ignore */
     }
+    if (!dragMoved) {
+      const clicked = pickNode(event.clientX, event.clientY);
+      if (clicked) {
+        highlightNode(clicked.iso3);
+        updateHud(clicked);
+        const w = window as unknown as { __openCountry?: (iso: string) => void };
+        if (w.__openCountry) w.__openCountry(clicked.iso3);
+      }
+    }
   };
+
   const onPointerLeave = () => {
     if (!isDragging) tiltTarget = 0;
   };
@@ -461,56 +395,28 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
   }
   window.addEventListener("resize", resize);
 
-  // --- Boucle d'animation ----------------------------------------------------
+  // --- Boucle d'animation fluide (rotation rapide) ---------------------------
   let rafId = 0;
   let lastTime = performance.now();
-  let elapsed = 0;
-  // Rotation rapide : un tour complet en ~2,9 s (2,2 rad/s).
-  const baseSpin = 2.2;
+  const baseSpin = 2.6;
 
   const animate = (now: number) => {
     rafId = requestAnimationFrame(animate);
     const delta = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
     lastTime = now;
-    elapsed += delta;
 
     if (!isDragging) {
-      spinVelocity *= Math.pow(0.9, delta * 60);
+      spinVelocity *= Math.pow(0.92, delta * 60);
       globeGroup.rotation.y += (baseSpin + spinVelocity * 60) * delta;
-      // Retour progressif d'une inclinaison laissée par un glissement vertical.
       if (tiltTarget !== 0) tiltTarget *= Math.pow(0.95, delta * 60);
     }
     tiltCurrent += (tiltTarget - tiltCurrent) * Math.min(1, delta * 6);
     tiltGroup.rotation.x = 0.08 + tiltCurrent;
-    tiltGroup.rotation.z = -0.3 + Math.sin(elapsed * 0.8) * 0.035;
-
-    // Anneaux orbitaux contre-rotatifs (rotation rapide) et respiration du halo.
-    ringA.rotation.z = 0.18 + elapsed * 1.0;
-    ringB.rotation.z = -0.35 - elapsed * 0.72;
-    ringC.rotation.z = 0.5 + elapsed * 1.5;
-    ringB.rotation.x = Math.PI / 2 - (0.3 + Math.sin(elapsed * 0.3) * 0.05);
-    atmoHalo.material.opacity = 0.85 + Math.sin(elapsed * 0.8) * 0.12;
-    warmHalo.material.opacity = 0.8 + Math.cos(elapsed * 0.9) * 0.16;
-
-    // Marqueurs : léger battement de taille.
-    (markers.material as THREE.PointsMaterial).size = 4.4 + Math.sin(elapsed * 2.1) * 0.5;
-
-    // Impulsions le long des arcs.
-    const attr = pulseGeo.getAttribute("position") as THREE.BufferAttribute;
-    for (let i = 0; i < pulseCount; i++) {
-      const curve = arcCurves[pulseArcIndex[i]];
-      if (!curve) continue;
-      const t = (((pulseOffsets[i] + elapsed * 1.2) % 1) + 1) % 1;
-      const point = curve.getPoint(t);
-      attr.setXYZ(i, point.x, point.y, point.z);
-    }
-    attr.needsUpdate = true;
 
     renderer.render(scene, camera);
   };
 
   if (reduceMotion) {
-    // Image fixe bien cadrée pour les utilisateurs qui demandent moins de mouvement.
     renderer.render(scene, camera);
   } else {
     rafId = requestAnimationFrame(animate);

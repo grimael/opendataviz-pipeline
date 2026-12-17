@@ -1,7 +1,14 @@
 ---
 import countries from "../../public/data/countries.json";
 
-// Server-rendered fallback list keeps the component useful without JS.
+// Quick access flagship economies (4-5 items max)
+const quickCountries = [
+  { iso3: "NGA", label: "NGA · Nigeria" },
+  { iso3: "ZAF", label: "ZAF · Afrique du Sud" },
+  { iso3: "EGY", label: "EGY · Égypte" },
+  { iso3: "MAR", label: "MAR · Maroc" },
+  { iso3: "KEN", label: "KEN · Kenya" },
+];
 const topCountries = (countries as { iso3: string; name: string }[])
   .slice(0, 8)
   .map((country) => country.name);
@@ -9,9 +16,9 @@ const topCountries = (countries as { iso3: string; name: string }[])
 
 <form id="country-search-form" class="relative" role="search" aria-label="Rechercher un pays">
   <label for="country-search-input" class="sr-only">Rechercher un pays</label>
-  <div class="flex items-center gap-1.5 rounded-2xl border border-border bg-surface p-1.5 shadow-xs transition-colors focus-within:border-cyan/60 focus-within:ring-2 focus-within:ring-cyan/10">
-    <span class="w-9 h-9 rounded-xl bg-surface-2 text-cyan flex items-center justify-center shrink-0" aria-hidden="true">
-      <svg width="16" height="16"><use href="#ic-search"/></svg>
+  <div class="flex items-center gap-2 border border-[#D8DCE3] bg-[#F4F5F7] p-1 transition-colors focus-within:border-[#0D0F12] focus-within:bg-white">
+    <span class="grid h-9 w-9 shrink-0 place-items-center bg-white border border-[#D8DCE3] text-[#0D0F12]" aria-hidden="true">
+      <svg width="15" height="15"><use href="#ic-search"/></svg>
     </span>
     <input
       id="country-search-input"
@@ -24,18 +31,33 @@ const topCountries = (countries as { iso3: string; name: string }[])
       aria-autocomplete="list"
       aria-describedby="country-search-help"
       placeholder="Rechercher un pays : Kenya, Sénégal, Égypte…"
-      class="flex-1 min-w-0 bg-transparent px-1.5 py-2 text-xs outline-none placeholder:text-muted/80"
+      class="flex-1 min-w-0 bg-transparent px-1.5 py-1.5 text-xs font-medium text-[#0D0F12] outline-none placeholder:text-[#7A818E]"
     />
-    <button type="submit" class="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-2xs font-bold text-white hover:bg-brand-light transition-colors shrink-0">
+    <kbd class="hidden sm:inline-flex h-6 items-center border border-[#D8DCE3] bg-white px-2 font-mono text-[11px] font-semibold text-[#4A505C]" aria-hidden="true">
+      K
+    </kbd>
+    <button type="submit" class="hidden sm:inline-flex items-center gap-1.5 bg-[#0D0F12] px-3.5 py-2 text-2xs font-bold text-white hover:bg-[#0047FF] transition-colors shrink-0">
       Ouvrir
       <svg width="12" height="12" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
     </button>
-    <button type="submit" class="sm:hidden w-10 h-10 rounded-xl bg-brand text-white flex items-center justify-center shrink-0" aria-label="Ouvrir la fiche pays">
+    <button type="submit" class="sm:hidden w-9 h-9 bg-[#0D0F12] text-white flex items-center justify-center shrink-0" aria-label="Ouvrir la fiche pays">
       <svg width="14" height="14" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
     </button>
   </div>
+  <div class="mt-2.5 flex flex-wrap items-center gap-1.5" aria-label="Accès rapides pays">
+    <span class="font-mono text-[11px] uppercase tracking-[0.08em] text-[#7A818E] mr-1">Accès :</span>
+    {quickCountries.map((c) => (
+      <button
+        type="button"
+        data-quick-iso={c.iso3}
+        class="border border-[#D8DCE3] bg-white px-2 py-0.5 font-mono text-[11px] font-medium text-[#4A505C] transition-colors hover:border-[#0047FF] hover:text-[#0047FF]"
+      >
+        {c.label}
+      </button>
+    ))}
+  </div>
   <p id="country-search-help" class="sr-only">Tapez le nom du pays ou son code ISO à trois lettres, puis choisissez une suggestion.</p>
-  <div id="country-search-results" class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-40 rounded-2xl border border-border bg-surface shadow-xl overflow-hidden" role="listbox" aria-label="Pays correspondants"></div>
+  <div id="country-search-results" class="hidden absolute left-0 right-0 top-[46px] z-40 border border-[#0D0F12] bg-white overflow-hidden" role="listbox" aria-label="Pays correspondants"></div>
   <p id="country-search-status" class="sr-only" aria-live="polite"></p>
   <noscript>
     <ul class="mt-2 flex flex-wrap gap-1.5 text-2xs text-muted">
@@ -158,6 +180,24 @@ const topCountries = (countries as { iso3: string; name: string }[])
     input.addEventListener("input", () => input.setCustomValidity(""));
     document.addEventListener("click", (event) => {
       if (event.target instanceof Node && !form.contains(event.target)) close();
+    });
+    form.querySelectorAll<HTMLButtonElement>("[data-quick-iso]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const iso3 = btn.dataset.quickIso;
+        if (iso3) navigate(iso3);
+      });
+    });
+    document.addEventListener("keydown", (event) => {
+      if (
+        (event.key === "k" || event.key === "K") &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !(document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLSelectElement)
+      ) {
+        event.preventDefault();
+        input.focus();
+      }
     });
   }
 </script>

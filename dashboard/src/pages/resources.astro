@@ -329,7 +329,7 @@ const glossary = [
         const toggleId = `pipeline-toggle-${step.slug}`;
         const isOpen = index === 0;
         return (
-          <li class:list={["pipeline-step", { "is-open": isOpen }]} data-pipeline-step>
+          <li id={step.slug} data-step-slug={step.slug} class:list={["pipeline-step", { "is-open": isOpen }]} data-pipeline-step>
             <div class="pipeline-step-mark" aria-hidden="true">
               <span class="pipeline-step-index">{step.badge}</span>
               {index < pipelineSteps.length - 1 && <span class="pipeline-step-line" />}
@@ -591,6 +591,18 @@ const glossary = [
         steps.forEach((other) => setOpen(other, other === step && willOpen));
       });
     });
+
+    const openFromHash = () => {
+      const slug = window.location.hash.replace(/^#/, "");
+      if (!slug) return;
+      const target = steps.find((step) => step.dataset.stepSlug === slug);
+      if (!target) return;
+      steps.forEach((other) => setOpen(other, other === target));
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
   };
 
   if (document.readyState === "loading") {

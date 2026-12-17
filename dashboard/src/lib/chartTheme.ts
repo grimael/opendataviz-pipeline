@@ -61,7 +61,7 @@ const tooltip = {
   titleColor: "#0b1220",
   bodyColor: "#334155",
   titleFont: { weight: "bold" as const, size: 12 },
-  bodyFont: { size: 11.5 },
+  bodyFont: { size: 12 },
   padding: 12,
   boxPadding: 6,
   cornerRadius: 10,
@@ -83,11 +83,11 @@ export function barOpts() {
     layout: { padding: { right: 16, left: 4, bottom: 8, top: 4 } },
     scales: {
       x: {
-        ticks: { color: textColor(), font: { size: 10.5 }, callback: (v: unknown) => compactNumber(Number(v)) },
+        ticks: { color: textColor(), font: { size: 12 }, callback: (v: unknown) => compactNumber(Number(v)) },
         grid: { color: gridColor() },
         border: { display: false },
       },
-      y: { ticks: { color: textColor(), font: { size: 10.5, weight: 500 } }, grid: { display: false }, border: { display: false } },
+      y: { ticks: { color: textColor(), font: { size: 12, weight: 500 } }, grid: { display: false }, border: { display: false } },
     },
     plugins: { legend: { display: false }, tooltip },
   };
@@ -101,12 +101,12 @@ export function lineOpts() {
     layout: { padding: { bottom: 12, top: 16, left: 6, right: 12 } },
     scales: {
       x: {
-        ticks: { color: textColor(), autoSkip: true, maxTicksLimit: 8, maxRotation: 0, minRotation: 0, font: { size: 10.5 } },
+        ticks: { color: textColor(), autoSkip: true, maxTicksLimit: 8, maxRotation: 0, minRotation: 0, font: { size: 12 } },
         grid: { color: gridColor() },
         border: { display: false },
       },
       y: {
-        ticks: { color: textColor(), font: { size: 10.5 }, callback: (v: unknown) => compactNumber(Number(v)) },
+        ticks: { color: textColor(), font: { size: 12 }, callback: (v: unknown) => compactNumber(Number(v)) },
         grid: { color: gridColor() },
         border: { display: false },
       },
@@ -115,7 +115,7 @@ export function lineOpts() {
       legend: {
         position: "top" as const,
         align: "end" as const,
-        labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", color: textColor(), font: { size: 10.5, weight: 600 } },
+        labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", color: textColor(), font: { size: 12, weight: 600 } },
       },
       tooltip,
     },
@@ -130,7 +130,7 @@ export function donutOpts() {
     plugins: {
       legend: {
         position: "bottom" as const,
-        labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", color: textColor(), font: { size: 11 } },
+        labels: { boxWidth: 8, boxHeight: 8, usePointStyle: true, pointStyle: "circle", color: textColor(), font: { size: 12 } },
       },
       tooltip,
     },
@@ -145,7 +145,7 @@ export function radarOpts() {
       r: {
         angleLines: { color: gridColor() },
         grid: { color: gridColor() },
-        pointLabels: { color: textColor(), font: { size: 10.5, weight: 600 } },
+        pointLabels: { color: textColor(), font: { size: 12, weight: 600 } },
         ticks: { display: false, stepSize: 25 },
         suggestedMin: 0,
         suggestedMax: 100,
@@ -192,7 +192,7 @@ export function averageLine(value: number, label: string, color = "#b45309"): Pl
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
 
-      ctx.font = "600 10px 'Plus Jakarta Sans', sans-serif";
+      ctx.font = "600 12px 'Plus Jakarta Sans', sans-serif";
       const text = `${label} ${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(value)} %`;
       const width = ctx.measureText(text).width + 12;
       const x = chartArea.right - width - 4;

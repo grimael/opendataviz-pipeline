@@ -60,9 +60,10 @@ et publiées ici sous forme de JSON, rafraîchies chaque jour.
 ### Vue d'ensemble et carte de l'Afrique
 
 - **Globe 3D** : contours réels de l'Afrique (`africa.geojson`) drapés sur une
-  sphère, rotation continue autour d'un axe incliné (~26 s par tour),
+  sphère, rotation rapide autour d'un axe incliné (~3 s par tour, 2,2 rad/s),
   arcs de données entre capitales avec impulsions lumineuses, marqueurs,
-  anneaux orbitaux. Glisser-déposer pour incliner le globe avec inertie.
+  anneaux orbitaux contre-rotatifs accélérés. Glisser-déposer pour incliner
+  le globe avec inertie.
 - **Cartographie interactive** : choroplèthe, bulles ou flux, choix de
   l'indicateur (124), de l'année, de la région ; palette, médiane, couverture
   et palmarès recalculés en direct.
@@ -102,15 +103,23 @@ Un atelier BI **figé** (pas de héros ni de carrousel), organisé en **pages** 
 - Carte 3D du pays **extrudée au drapeau** : flottement de type drapeau
   (lévitation, léger balancement lacet/roulis/tangage, glisser borné), sans
   rotation à 360° qui retournerait le drapeau. Anneaux gravitationnels
-  contre-rotatifs, particules montantes, halo.
+  contre-rotatifs rapides, particules montantes accélérées, halo.
 - Sélecteur de **pôle** (10 pôles) : KPI clés, indicateurs du pôle, séries
   comparées, comparaison régionale (jusqu'à 3 pays), projections ML.
+- **Projections en temps réel** : cocher ou décocher « Projections disponibles »
+  (prévisions FMI et projections ODIP) reconstruit immédiatement le tableau et
+  la courbe. La fenêtre d'années suit les bornes disponibles lorsqu'elle était
+  déjà au bord (elle s'étend jusqu'à l'horizon projeté, puis revient aux
+  observations si on décoche), sans écraser une plage personnalisée. L'état des
+  cases est resynchronisé au retour sur la page (`pageshow`, bfcache,
+  changement d'onglet).
 
 ### Données & indicateurs (`/marketplace/`)
 
 - Catalogue des 124 indicateurs par pôle, recherche, aperçu des séries.
-- Scène 3D *Data Vault* : strates hexagonales en rotation continue, anneau de
-  scan vertical, colis d'export en orbite, particules montantes.
+- Scène 3D *Data Vault* : strates hexagonales en rotation rapide (~2 s par
+  tour, 3 rad/s), anneaux de confinement accélérés, scan vertical, colis
+  d'export en orbite rapide, particules montantes.
 - Export CSV / JSON, périmètre « Observé pur » ou « Toutes valeurs ».
 
 ### Méthodologie (`/resources/`)
@@ -124,7 +133,27 @@ Un atelier BI **figé** (pas de héros ni de carrousel), organisé en **pages** 
   la fois, repli sans JavaScript) ; les schémas SVG sont des `<figure>` avec
   titre, légende et défilement horizontal sur mobile.
 - Scène 3D *Pipeline ETL* : 5 nœuds reliés par un flux cyan → ambre et une
-  boucle de retour « contrôle qualité », balayage rotatif doux.
+  boucle de retour « contrôle qualité », rotation rapide de l'ensemble
+  (~1,8 rad/s), tori et flux de paquets accélérés.
+
+### Typographie et lisibilité
+
+- **Échelle unique** (tokens dans `global.css`) : `text-2xs` 12 px pour les
+  légendes, métadonnées et en-têtes de tableau, `text-xs` 14 px pour le petit
+  texte, `text-sm` 15 px pour le corps, `text-base` 16 px. Aucun texte ne
+  descend sous 12 px (y compris les libellés de graphiques Chart.js/SVG).
+- **Graisses maîtrisées** : 400 (texte courant), 600 (boutons, contrôles,
+  libellés secondaires), 700 (titres et libellés majuscules). Les variantes
+  `font-extrabold`/`font-black` ont été retirées des composants.
+- **Interlettrage normalisé** : `0.12em` pour les majuscules/labels,
+  `0.08em` pour les badges et tableaux mobiles.
+- **Débordements** : `min-width: 0` sur les cartes, retour à la ligne autorisé
+  sur les libellés de statistiques et les titres, tableaux à défilement
+  horizontal ou cartes empilées sur mobile ; vérifié sans débordement
+  horizontal de 390 px à 1440 px.
+- **Polices cohérentes partout** : Plus Jakarta Sans (interface), Instrument
+  Serif (chiffres et titres éditoriaux), JetBrains Mono (provenance et
+  labels) — y compris dans les graphiques du studio d'analyse.
 
 ---
 
@@ -328,10 +357,10 @@ valeurs imputées.
 
 | Page | Scène | Animation |
 |---|---|---|
-| `/` | Globe 3D Afrique | Rotation continue (~26 s/tour), glisser avec inertie |
-| `/marketplace/` | Data Vault 3D | Rotation continue des strates, scan vertical, orbites |
-| `/resources/` | Pipeline ETL 3D | Balayage doux, flux de paquets avant / retour |
-| `/country/{iso3}/` | Carte au drapeau | Flottement type drapeau (pas de rotation 360°) |
+| `/` | Globe 3D Afrique | Rotation rapide (~3 s/tour, 2,2 rad/s), glisser avec inertie |
+| `/marketplace/` | Data Vault 3D | Rotation rapide des strates (~2 s/tour), scan vertical, orbites accélérées |
+| `/resources/` | Pipeline ETL 3D | Rotation rapide (~1,8 rad/s), flux de paquets avant / retour accélérés |
+| `/country/{iso3}/` | Carte au drapeau | Flottement type drapeau (pas de rotation 360°), anneaux contre-rotatifs rapides |
 | `/statistiques/` | — | Studio figé, sans scène 3D |
 
 - Chaque scène est un `<canvas>` Three.js `aria-hidden="true"`, monté
@@ -339,6 +368,8 @@ valeurs imputées.
   cœurs suffisants, `prefers-reduced-motion` inactif, pas de data-saver).
 - Sinon, un **poster SVG ou image** sert de repli statique.
 - Le rendu respecte `devicePixelRatio` plafonné (`webglPixelRatio()`).
+- Toutes les vitesses de rotation sont accélérées ; `prefers-reduced-motion`
+  fige chaque scène sur une image fixe (aucune boucle d'animation).
 - Les scènes sont montées au repos (`whenIdle`) et disposent d'écouteurs de
   redimensionnement et d'un nettoyage complet.
 

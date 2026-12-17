@@ -424,10 +424,10 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
-              <h2 className="font-display text-[14px] font-semibold tracking-tight">Cartographie de l’Afrique</h2>
+              <h2 className="font-display text-base font-bold tracking-tight">Cartographie de l’Afrique</h2>
               <Badge variant="brand">54 pays</Badge>
             </div>
-            <p className="mt-1 text-[11.5px] text-muted">
+            <p className="mt-1 text-2xs text-muted">
               {payload
                 ? `${payload.stats.metrics} indicateurs · ${payload.stats.sources} sources · mise à jour ${payload.generated_at}`
                 : "Chargement de la couche cartographique…"}
@@ -472,8 +472,8 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
               onClick={() => setPickerOpen((open) => !open)}
             >
               <span className="flex min-w-0 flex-col items-start">
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Indicateur</span>
-                <span className="truncate text-[12.5px] font-semibold text-ink">
+                <span className="text-2xs font-bold uppercase tracking-[0.12em] text-muted">Indicateur</span>
+                <span className="truncate text-xs font-semibold text-ink">
                   {metric?.name ?? "Choisir un indicateur"}
                 </span>
               </span>
@@ -499,17 +499,17 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                       onChange={(event) => setQuery(event.target.value)}
                       placeholder="Rechercher un indicateur…"
                       aria-label="Rechercher un indicateur"
-                      className="bg-transparent text-[12px] outline-none placeholder:text-muted/70"
+                      className="bg-transparent text-2xs outline-none placeholder:text-muted/70"
                     />
                     <kbd className="africa-map-kbd">Échap</kbd>
                   </div>
                   <div className="max-h-[290px] overflow-y-auto p-1.5" role="listbox" aria-label="Indicateurs disponibles">
                     {grouped.length === 0 && (
-                      <p className="px-2.5 py-4 text-center text-[12px] text-muted">Aucun indicateur ne correspond.</p>
+                      <p className="px-2.5 py-4 text-center text-2xs text-muted">Aucun indicateur ne correspond.</p>
                     )}
                     {grouped.map(([pole, list]) => (
                       <div key={pole} className="mb-1">
-                        <div className="px-2.5 pb-1 pt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">{pole}</div>
+                        <div className="px-2.5 pb-1 pt-2 text-2xs font-bold uppercase tracking-[0.12em] text-muted">{pole}</div>
                         {list.map((item) => (
                           <button
                             key={item.key}
@@ -524,10 +524,10 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                             }}
                           >
                             <span className="flex min-w-0 flex-col items-start">
-                              <span className="truncate text-[12px] font-semibold text-ink">{item.name}</span>
-                              <span className="truncate text-[11px] text-muted">{item.full_name}</span>
+                              <span className="truncate text-2xs font-semibold text-ink">{item.name}</span>
+                              <span className="truncate text-2xs text-muted">{item.full_name}</span>
                             </span>
-                            <span className="ml-2 shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold text-muted">
+                            <span className="ml-2 shrink-0 rounded border border-border bg-surface-2 px-1.5 py-0.5 text-2xs font-semibold text-muted">
                               {payload?.sources[item.source]?.short ?? item.source}
                             </span>
                           </button>
@@ -582,7 +582,7 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                 {family.label}
               </button>
             ))}
-            <span className="ml-auto text-[11px] text-muted">
+            <span className="ml-auto text-2xs text-muted">
               Agrégats régionaux dérivés · pas de volumes bilatéraux
             </span>
           </div>
@@ -595,7 +595,7 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
           {!payload || !geojson ? (
             <div className="africa-map-skeleton" aria-hidden="true">
               <div className="africa-map-skeleton-shape" />
-              <span className="text-[11.5px] text-muted">Chargement de la carte…</span>
+              <span className="text-2xs text-muted">Chargement de la carte…</span>
             </div>
           ) : (
             <div
@@ -798,13 +798,13 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                   }}
                   aria-hidden="true"
                 >
-                  <div className="text-[12px] font-semibold text-ink">{hovered.name}</div>
-                  <div className="text-[11px] text-muted">{hovered.region_fr} · {hovered.income}</div>
-                  <div className="mt-1 font-display text-[16px] font-extrabold tabular-nums text-ink">
+                  <div className="text-2xs font-semibold text-ink">{hovered.name}</div>
+                  <div className="text-2xs text-muted">{hovered.region_fr} · {hovered.income}</div>
+                  <div className="mt-1 font-display text-base font-bold tabular-nums text-ink">
                     {formatValue(valueOf(hovered))}
-                    {metric?.unit && <span className="ml-1 text-[11px] font-semibold text-muted">{metric.unit}</span>}
+                    {metric?.unit && <span className="ml-1 text-2xs font-semibold text-muted">{metric.unit}</span>}
                   </div>
-                  <div className="text-[11px] text-muted">
+                  <div className="text-2xs text-muted">
                     {metric?.name} · {hovered.years[metric.key] ?? "année n.d."}
                   </div>
                 </div>
@@ -813,10 +813,10 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
               {/* Legend */}
               <div className="africa-map-legend">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[11px] font-bold uppercase tracking-[0.14em] text-muted">
+                  <span className="truncate text-2xs font-bold uppercase tracking-[0.12em] text-muted">
                     {metric?.name ?? "Légende"}
                   </span>
-                  <span className="shrink-0 text-[11px] text-muted">{metric?.unit}</span>
+                  <span className="shrink-0 text-2xs text-muted">{metric?.unit}</span>
                 </div>
                 <div
                   className="mt-1.5 h-1.5 w-full"
@@ -828,11 +828,11 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                   }}
                   aria-hidden="true"
                 />
-                <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted">
+                <div className="mt-1 flex justify-between text-2xs tabular-nums text-muted">
                   <span>{viewValues.length ? formatMetric(Math.min(...viewValues), metric?.format ?? "number", metric?.unit ?? "") : "—"}</span>
                   <span>{viewValues.length ? formatMetric(Math.max(...viewValues), metric?.format ?? "number", metric?.unit ?? "") : "—"}</span>
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] leading-snug text-muted">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs leading-snug text-muted">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2 w-2 shrink-0 border border-border bg-surface-3" aria-hidden="true"></span>
                     Aucune donnée
@@ -845,7 +845,7 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                   )}
                   <span className="ml-auto shrink-0">{viewValues.length} pays couverts</span>
                 </div>
-                <p className="mt-0.5 flex items-start justify-between gap-2 text-[11px] leading-snug text-muted">
+                <p className="mt-0.5 flex items-start justify-between gap-2 text-2xs leading-snug text-muted">
                   <span className="line-clamp-2">{payload?.sources[metric?.source ?? ""]?.name ?? "Source officielle"}</span>
                   <span className="shrink-0 tabular-nums">{activeYear === "latest" ? "Dernière valeur" : activeYear}</span>
                 </p>
@@ -863,23 +863,23 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
         <div className="flex min-w-0 flex-col">
           <div className="grid grid-cols-3 gap-2 border-b border-border/70 p-3">
             <div className="africa-map-stat">
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Médiane</div>
-              <div className="mt-0.5 truncate text-[12px] font-bold tabular-nums text-ink">{viewValues.length ? formatMetric(medianValue, metric?.format ?? "number", metric?.unit ?? "") : "—"}</div>
+              <div className="text-2xs font-semibold text-muted">Médiane</div>
+              <div className="mt-0.5 truncate text-2xs font-bold tabular-nums text-ink">{viewValues.length ? formatMetric(medianValue, metric?.format ?? "number", metric?.unit ?? "") : "—"}</div>
             </div>
             <div className="africa-map-stat">
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Couverture</div>
-              <div className="mt-0.5 truncate text-[12px] font-bold tabular-nums text-ink">{viewValues.length}<span className="text-[11px] font-medium text-muted">/54</span></div>
+              <div className="text-2xs font-semibold text-muted">Couverture</div>
+              <div className="mt-0.5 truncate text-2xs font-bold tabular-nums text-ink">{viewValues.length}<span className="text-2xs font-medium text-muted">/54</span></div>
             </div>
             <div className="africa-map-stat">
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Leader</div>
-              <div className="mt-0.5 line-clamp-2 text-[11.5px] font-bold leading-tight text-ink">{ranking[0]?.country.name ?? "—"}</div>
+              <div className="text-2xs font-semibold text-muted">Leader</div>
+              <div className="mt-0.5 line-clamp-2 text-2xs font-bold leading-tight text-ink">{ranking[0]?.country.name ?? "—"}</div>
             </div>
           </div>
 
           <div className="flex-1 p-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-[11.5px] font-semibold text-ink">Palmarès</h3>
-              <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-brand">{region === "all" ? "Afrique" : payload?.regions[region] ?? ""}</span>
+              <h3 className="text-2xs font-semibold text-ink">Palmarès</h3>
+              <span className="truncate text-2xs font-semibold uppercase tracking-wide text-brand">{region === "all" ? "Afrique" : payload?.regions[region] ?? ""}</span>
             </div>
             <div className="mt-2.5 flex flex-col gap-1.5">
               {ranking.map((row, index) => {
@@ -894,11 +894,11 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                     }}
                     className="africa-map-rank group"
                   >
-                    <span className="w-4 shrink-0 text-[11px] font-bold tabular-nums text-muted">{index + 1}</span>
+                    <span className="w-4 shrink-0 text-2xs font-bold tabular-nums text-muted">{index + 1}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[11px] font-semibold text-ink group-hover:text-brand">{row.country.name}</span>
-                        <span className="shrink-0 text-[11px] font-semibold tabular-nums text-muted">{formatMetric(row.value, metric?.format ?? "number", "")}</span>
+                        <span className="truncate text-2xs font-semibold text-ink group-hover:text-brand">{row.country.name}</span>
+                        <span className="shrink-0 text-2xs font-semibold tabular-nums text-muted">{formatMetric(row.value, metric?.format ?? "number", "")}</span>
                       </span>
                       <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-surface-2">
                         <span className="block h-full bg-brand/60 transition-[width] duration-500 group-hover:bg-brand" style={{ width: `${Math.max(3, share)}%` }} />
@@ -908,7 +908,7 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                 );
               })}
             </div>
-            <p className="mt-3 border-t border-border-subtle pt-2 text-[11px] leading-snug text-muted">
+            <p className="mt-3 border-t border-border-subtle pt-2 text-2xs leading-snug text-muted">
               Cliquez un pays sur la carte ou dans le palmarès pour ouvrir directement sa fiche complète. Les valeurs imputées y restent signalées.
             </p>
           </div>

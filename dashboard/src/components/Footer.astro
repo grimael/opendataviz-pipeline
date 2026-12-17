@@ -38,23 +38,23 @@ const sources = publishedSources.map((source) => ({
 const sourceLoop = [...sources, ...sources];
 ---
 
-<footer class="mt-auto border-t border-border/70 bg-white/60 text-[12px] text-muted">
+<footer class="mt-auto border-t border-border/70 bg-white/60 text-2xs text-muted">
   <div class="px-5 py-10 pb-24 sm:px-8 lg:px-9">
     <div class="grid gap-9 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr]">
       <!-- Brand -->
       <div class="min-w-0 sm:col-span-2 lg:col-span-1">
         <a href="/" class="group inline-flex items-center gap-2.5" aria-label="OV — OpenDataViz Africa Intelligence — accueil">
-          <span class="grid h-9 w-9 place-items-center bg-blue-700 text-[11.5px] font-black tracking-tight text-white">OV</span>
+          <span class="grid h-9 w-9 place-items-center bg-blue-700 text-2xs font-bold tracking-tight text-white">OV</span>
           <span class="leading-none">
-            <span class="block text-[15px] font-extrabold tracking-tight text-ink">Open<span class="text-brand">Data</span>Viz</span>
-            <span class="mt-1 block font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">Africa Intelligence</span>
+            <span class="block text-sm font-bold tracking-tight text-ink">Open<span class="text-brand">Data</span>Viz</span>
+            <span class="mt-1 block font-mono text-2xs font-semibold uppercase tracking-[0.12em] text-slate-400">Africa Intelligence</span>
           </span>
         </a>
         <p class="mt-4 max-w-sm leading-relaxed">
           Observatoire économique africain. {countryCount} pays, {indicatorCount} indicateurs et {publishedSources.length} sources officielles —
           provenance, couverture et incertitude affichées à chaque étape.
         </p>
-        <p class="mt-4 inline-flex items-center gap-2 border border-border bg-canvas px-2.5 py-1.5 font-mono text-[11px] font-semibold text-ink">
+        <p class="mt-4 inline-flex items-center gap-2 border border-border bg-canvas px-2.5 py-1.5 font-mono text-2xs font-semibold text-ink">
           <span class="relative flex h-1.5 w-1.5" aria-hidden="true">
             <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"></span>
             <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
@@ -105,7 +105,7 @@ const sourceLoop = [...sources, ...sources];
     <div class="mt-10 flex flex-col gap-3 border-t border-border/70 pt-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="footer-heading">Sources officielles</h2>
-        <a href="/marketplace/#sources" class="footer-link font-mono !text-[11px] uppercase tracking-[0.12em]">
+        <a href="/marketplace/#sources" class="footer-link font-mono !text-2xs uppercase tracking-[0.12em]">
           Voir le catalogue →
         </a>
       </div>
@@ -138,9 +138,9 @@ const sourceLoop = [...sources, ...sources];
     </div>
 
     <!-- Legal bar -->
-    <div class="mt-6 flex flex-col gap-2 border-t border-border/70 pt-5 text-[11px] sm:flex-row sm:items-center sm:justify-between">
+    <div class="mt-6 flex flex-col gap-2 border-t border-border/70 pt-5 text-2xs sm:flex-row sm:items-center sm:justify-between">
       <p>© {new Date().getFullYear()} OpenDataViz</p>
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono uppercase tracking-[0.1em]">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono uppercase tracking-[0.12em]">
         <a href="/resources/" class="hover:text-brand">Méthodologie</a>
         <span class="text-border">/</span>
         <a href="/marketplace/" class="hover:text-brand">Conditions d'usage</a>

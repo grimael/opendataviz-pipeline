@@ -385,6 +385,7 @@ function updateYears(options: { expandFor?: string } = {}) {
     ]),
   );
   const years = [...new Set([...perCountry.values()].flat())].sort((a, b) => a - b);
+  const previousYears = Array.from(fromSelect.options).map((option) => Number(option.value));
   const previousFrom = fromSelect.value;
   const previousTo = toSelect.value;
   [fromSelect, toSelect].forEach((control) => {
@@ -401,8 +402,15 @@ function updateYears(options: { expandFor?: string } = {}) {
   if (hasPrevious) {
     const prevFrom = Number(previousFrom);
     const prevTo = Number(previousTo);
-    const keepFrom = years.includes(prevFrom) ? prevFrom : years[0];
-    const keepTo = years.includes(prevTo) ? prevTo : years[years.length - 1];
+    // Keep the reader's window, but follow the edge when it was already at the
+    // boundary: ticking "Projections disponibles" must immediately reveal the
+    // new horizon, and unticking must never leave orphaned years behind.
+    const wasAtStart = !previousYears.length || prevFrom <= Math.min(...previousYears);
+    const wasAtEnd = !previousYears.length || prevTo >= Math.max(...previousYears);
+    let keepFrom = years.includes(prevFrom) ? prevFrom : years[0];
+    let keepTo = years.includes(prevTo) ? prevTo : years[years.length - 1];
+    if (wasAtStart) keepFrom = Math.min(keepFrom, ...years);
+    if (wasAtEnd) keepTo = Math.max(keepTo, ...years);
     fromYear = keepFrom;
     toYear = keepTo;
     if (options.expandFor) {
@@ -702,9 +710,9 @@ function renderRegional() {
       return `<tr data-indicator="${escapeHtml(item.short_name)}" data-active="false" class="border-b border-border last:border-0">
         <td data-label="Indicateur" class="py-2 pr-3">
           <span class="font-semibold text-ink">${escapeHtml(item.labelShort)}</span>
-          <span class="block text-[11px] leading-snug text-muted">${escapeHtml(item.labelFull)}</span>
+          <span class="block text-2xs leading-snug text-muted">${escapeHtml(item.labelFull)}</span>
         </td>
-        <td data-label="Valeur" class="py-2 pr-3 text-right tabular-nums">${own ? `${escapeHtml(displayValue(own.value, item))}${own.isImputed ? ' <span class="text-[10px] text-muted">est.</span>' : ""}` : "—"}</td>
+        <td data-label="Valeur" class="py-2 pr-3 text-right tabular-nums">${own ? `${escapeHtml(displayValue(own.value, item))}${own.isImputed ? ' <span class="text-2xs text-muted">est.</span>' : ""}` : "—"}</td>
         <td data-label="Médiane région" title="${escapeHtml(regionTitle)}" class="py-2 pr-3 text-right tabular-nums">${regionMedian != null ? escapeHtml(displayValue(regionMedian, item)) : "—"}</td>
         <td data-label="Rang Afrique" title="${escapeHtml(continentTitle)}" class="py-2 pr-3 text-right tabular-nums">${rank.continent != null ? `${rank.continent} / ${rank.continentSize}` : "—"}</td>
         <td data-label="Rang région" title="${escapeHtml(regionRankTitle)}" class="py-2 text-right tabular-nums">${rank.region != null ? `${rank.region} / ${rank.regionSize}` : "—"}</td>
@@ -832,8 +840,23 @@ function initControls() {
   compareSelect.addEventListener("change", () => {
     if (compareSelect.value) addComparison(compareSelect.value);
   });
-  estimatesInput.addEventListener("change", () => updateYears());
-  forecastsInput.addEventListener("change", () => updateYears());
+  let lastToggleState = `${estimatesInput.checked}|${forecastsInput.checked}`;
+  const syncToggles = () => {
+    lastToggleState = `${estimatesInput.checked}|${forecastsInput.checked}`;
+    updateYears();
+  };
+  const resyncToggles = () => {
+    if (`${estimatesInput.checked}|${forecastsInput.checked}` === lastToggleState) return;
+    syncToggles();
+  };
+  estimatesInput.addEventListener("change", syncToggles);
+  forecastsInput.addEventListener("change", syncToggles);
+  // Restoring a page from the bfcache (or returning to the tab) can leave the
+  // checkboxes and selects at different states than the chart; resync them.
+  window.addEventListener("pageshow", resyncToggles);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") resyncToggles();
+  });
   fromSelect.addEventListener("change", () => {
     if (Number(fromSelect.value) > Number(toSelect.value)) toSelect.value = fromSelect.value;
     renderTrend();

@@ -317,7 +317,7 @@ const glossary = [
           Cinq étapes séquentielles, chacune avec sa sortie vérifiable. Cliquez sur une étape pour déplier sa méthode, son schéma et ses chiffres clés.
         </p>
       </div>
-      <p class="inline-flex items-center gap-2 border border-border bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+      <p class="inline-flex items-center gap-2 border border-border bg-surface px-3 py-1.5 font-mono text-2xs font-semibold uppercase tracking-[0.12em] text-muted">
         <span class="h-1.5 w-1.5 bg-brand" aria-hidden="true"></span>
         Fréquence quotidienne
       </p>
@@ -352,13 +352,13 @@ const glossary = [
                       </span>
                     </button>
                   </h3>
-                  <span class="border border-brand/25 bg-brand-soft px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-brand">
+                  <span class="border border-brand/25 bg-brand-soft px-2 py-0.5 font-mono text-2xs font-semibold uppercase tracking-[0.12em] text-brand">
                     {step.status}
                   </span>
                 </div>
-                <p class="mt-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-brand">{step.tech}</p>
+                <p class="mt-1.5 font-mono text-2xs uppercase tracking-[0.12em] text-brand">{step.tech}</p>
                 <p class="mt-2 max-w-[72ch] text-sm leading-relaxed text-muted">{step.text}</p>
-                <div class="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/70 pt-3 font-mono text-[11px] text-muted">
+                <div class="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/70 pt-3 font-mono text-2xs text-muted">
                   {step.outputs.map((output) => (
                     <span class="inline-flex items-center gap-1.5">
                       <span class="h-1 w-1 shrink-0 bg-gold" aria-hidden="true" />
@@ -437,7 +437,7 @@ const glossary = [
           <h2 id="glossary-title" class="display-md mt-2 text-foreground">Terminologie standard</h2>
           <p class="mt-1.5 text-sm text-muted">Définitions appliquées à chaque point de métrique.</p>
         </div>
-        <span class="hidden shrink-0 border border-border bg-surface-2 px-2.5 py-1 font-mono text-[11px] font-semibold text-muted sm:inline-block">
+        <span class="hidden shrink-0 border border-border bg-surface-2 px-2.5 py-1 font-mono text-2xs font-semibold text-muted sm:inline-block">
           {glossary.length} concepts
         </span>
       </div>
@@ -446,12 +446,12 @@ const glossary = [
         {glossary.map((item, index) => (
           <div class="grid gap-1.5 px-5 py-4 sm:grid-cols-[190px_minmax(0,1fr)] sm:gap-5 sm:px-6">
             <dt class="flex items-baseline gap-2.5">
-              <span class="font-mono text-[11px] font-bold text-brand" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              <span class="font-mono text-2xs font-bold text-brand" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
               <span class="font-display text-sm font-bold leading-snug text-foreground">{item.term}</span>
             </dt>
             <dd class="text-sm leading-relaxed text-muted">
               {item.def}
-              <span class="ml-1.5 inline-block border border-border bg-surface-2 px-1.5 py-0.5 align-middle font-mono text-[11px] font-semibold text-ink-3">{item.tag}</span>
+              <span class="ml-1.5 inline-block border border-border bg-surface-2 px-1.5 py-0.5 align-middle font-mono text-2xs font-semibold text-ink-3">{item.tag}</span>
             </dd>
           </div>
         ))}
@@ -495,7 +495,7 @@ const glossary = [
         <a href="/marketplace/#exports" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">
           Catalogue & exports <svg width="13" height="13" aria-hidden="true"><use href="#ic-arrow-right"/></svg>
         </a>
-        <span class="font-mono text-[11px] text-muted">Référentiel v1.0</span>
+        <span class="font-mono text-2xs text-muted">Référentiel v1.0</span>
       </div>
     </section>
   </div>
@@ -511,30 +511,30 @@ const glossary = [
 
       <div class="grid grid-cols-1 sm:grid-cols-3">
         <div class="border-b border-border p-5 sm:border-b-0 sm:border-r sm:p-6">
-          <span class="font-mono text-[11px] font-bold text-brand">01</span>
+          <span class="font-mono text-2xs font-bold text-brand">01</span>
           <h3 class="mt-2 font-display text-base font-bold text-foreground">Complétude réelle</h3>
           <p class="mt-1.5 text-sm leading-relaxed text-muted">
             Densité des points empiriques sur la matrice {countryCount} pays × {indicatorCount} indicateurs × 25 ans.
           </p>
-          <p class="mt-3 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Hors comblement ML</p>
+          <p class="mt-3 font-mono text-2xs font-semibold uppercase tracking-[0.12em] text-muted">Hors comblement ML</p>
         </div>
 
         <div class="border-b border-border p-5 sm:border-b-0 sm:border-r sm:p-6">
-          <span class="font-mono text-[11px] font-bold text-brand">02</span>
+          <span class="font-mono text-2xs font-bold text-brand">02</span>
           <h3 class="mt-2 font-display text-base font-bold text-foreground">Bornes & validité</h3>
           <p class="mt-1.5 text-sm leading-relaxed text-muted">
             Les taux restent bornés à [0, 100 %] ; les stocks monétaires et démographiques sont strictement positifs.
           </p>
-          <p class="mt-3 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Anomalies écartées</p>
+          <p class="mt-3 font-mono text-2xs font-semibold uppercase tracking-[0.12em] text-muted">Anomalies écartées</p>
         </div>
 
         <div class="p-5 sm:p-6">
-          <span class="font-mono text-[11px] font-bold text-brand">03</span>
+          <span class="font-mono text-2xs font-bold text-brand">03</span>
           <h3 class="mt-2 font-display text-base font-bold text-foreground">Fraîcheur temporelle</h3>
           <p class="mt-1.5 text-sm leading-relaxed text-muted">
             Délai médian d'actualisation de la dernière valeur observée. Une imputation ne rajeunit jamais une série.
           </p>
-          <p class="mt-3 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Millésime transparent</p>
+          <p class="mt-3 font-mono text-2xs font-semibold uppercase tracking-[0.12em] text-muted">Millésime transparent</p>
         </div>
       </div>
     </section>
@@ -563,7 +563,7 @@ const glossary = [
         </a>
       </div>
 
-      <p class="mt-auto border-t border-border px-5 py-4 font-mono text-[11px] text-muted sm:px-6">
+      <p class="mt-auto border-t border-border px-5 py-4 font-mono text-2xs text-muted sm:px-6">
         OpenDataViz Africa — données d'intérêt public
       </p>
     </section>

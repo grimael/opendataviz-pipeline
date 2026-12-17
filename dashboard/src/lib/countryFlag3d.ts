@@ -803,7 +803,7 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
     dustSeeds.push({
       angle: Math.random() * Math.PI * 2,
       radius: 4.2 + Math.random() * 5.2,
-      speed: 0.04 + Math.random() * 0.05,
+      speed: 0.12 + Math.random() * 0.14,
       offset: Math.random(),
       z: -2.4 + Math.random() * 3.4,
     });
@@ -930,18 +930,18 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
     group.rotation.z += (rollZ - group.rotation.z) * Math.min(1, delta * 4);
 
     glowBack.material.opacity = 0.46 + Math.sin(time * 0.9) * 0.1;
-    innerRing.rotation.z = time * 0.42;
-    segmentRing.rotation.z = -time * 0.3;
-    ringTiltGroup.rotation.x = Math.sin(time * 0.45) * 0.08;
-    ringTiltGroup.rotation.y = Math.cos(time * 0.38) * 0.06;
-    ringTiltGroup.scale.setScalar(1 + Math.sin(time * 1.2) * 0.012);
+    innerRing.rotation.z = time * 2.0;
+    segmentRing.rotation.z = -time * 1.5;
+    ringTiltGroup.rotation.x = Math.sin(time * 1.2) * 0.08;
+    ringTiltGroup.rotation.y = Math.cos(time * 1.0) * 0.06;
+    ringTiltGroup.scale.setScalar(1 + Math.sin(time * 2.2) * 0.012);
 
     const dustAttr = dustGeo.getAttribute("position") as THREE.BufferAttribute;
     for (let i = 0; i < dustCount; i++) {
       const seed = dustSeeds[i];
       const t = (seed.offset + time * seed.speed) % 1;
       const y = -5.2 + t * 10.4;
-      const angle = seed.angle + time * 0.22;
+      const angle = seed.angle + time * 0.7;
       const radius = seed.radius * (0.8 + Math.sin(t * Math.PI) * 0.3);
       dustAttr.setXYZ(i, Math.cos(angle) * radius, y, seed.z + Math.sin(angle) * radius * 0.25);
     }

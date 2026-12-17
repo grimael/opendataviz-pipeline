@@ -1684,7 +1684,7 @@ const sliceLabelsPlugin = {
     if (!meta?.data?.length || !(total > 0)) return;
     const ctx = chart.ctx as CanvasRenderingContext2D;
     ctx.save();
-    ctx.font = "700 9.5px Manrope, system-ui, sans-serif";
+    ctx.font = "700 9.5px Plus Jakarta Sans, system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     meta.data.forEach((arc: any, index: number) => {
@@ -2180,14 +2180,14 @@ function buildHeatmapSvg(data: HeatmapData): string {
   data.vars.forEach((short, index) => {
     const center = labelWidth + index * cell + cell / 2;
     parts.push(
-      `<text x="${center}" y="${top - 12}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="7.5" font-weight="700" fill="#5b6b80">${esc(truncate(shortLabel(short), 11))}</text>`
+      `<text x="${center}" y="${top - 12}" text-anchor="middle" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="7.5" font-weight="700" fill="#5b6b80">${esc(truncate(shortLabel(short), 11))}</text>`
     );
   });
 
   for (let row = 0; row < n; row++) {
     const y = top + row * rowHeight;
     parts.push(
-      `<text x="${labelWidth - 8}" y="${y + rowHeight / 2 + 3}" text-anchor="end" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#0b1220">${esc(truncate(shortLabel(data.vars[row]), 14))}</text>`
+      `<text x="${labelWidth - 8}" y="${y + rowHeight / 2 + 3}" text-anchor="end" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#0b1220">${esc(truncate(shortLabel(data.vars[row]), 14))}</text>`
     );
     for (let col = 0; col < n; col++) {
       const x = labelWidth + col * cell;
@@ -2204,7 +2204,7 @@ function buildHeatmapSvg(data: HeatmapData): string {
     }
   }
   parts.push(
-    `<text x="${labelWidth}" y="${height - 3}" font-family="Manrope, system-ui, sans-serif" font-size="7.5" fill="#5b6b80">Pearson · bleu = négatif · or = positif</text>`
+    `<text x="${labelWidth}" y="${height - 3}" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="7.5" fill="#5b6b80">Pearson · bleu = négatif · or = positif</text>`
   );
   parts.push("</svg>");
   return parts.join("");
@@ -2284,7 +2284,7 @@ function buildBoxSvg(boxes: BoxDatum[]): string {
     });
     parts.push("</g>");
     parts.push(
-      `<text x="${center}" y="${height - bottom + 18}" text-anchor="middle" font-family="Manrope, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#0b1220">${esc(truncate(item.label, 13))}</text>`
+      `<text x="${center}" y="${height - bottom + 18}" text-anchor="middle" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="8.5" font-weight="600" fill="#0b1220">${esc(truncate(item.label, 13))}</text>`
     );
     parts.push(
       `<text x="${center}" y="${height - bottom + 31}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="7.5" fill="#5b6b80">n=${summary.n}</text>`
@@ -2339,7 +2339,7 @@ function buildTreemapSvg(data: TreemapData): string {
     if (labelRoom >= 3 && h >= 22) {
       const name = truncate(rect.tile.label, Math.min(labelRoom, 26));
       parts.push(
-        `<text x="${(x + 8).toFixed(1)}" y="${(y + 16).toFixed(1)}" font-family="Manrope, system-ui, sans-serif" font-size="10" font-weight="700" fill="${foreground}">${esc(name)}</text>`
+        `<text x="${(x + 8).toFixed(1)}" y="${(y + 16).toFixed(1)}" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="10" font-weight="700" fill="${foreground}">${esc(name)}</text>`
       );
     }
     if (h >= 40 && w >= 92) {
@@ -2423,7 +2423,7 @@ function insightHtml(panel: PanelModel): string {
               ? "axes"
               : "pays";
   const parts = [
-    `<span class="inline-flex items-baseline gap-1"><b class="num text-[11.5px] font-bold text-ink">${insight.n}</b>${unit}</span>`,
+    `<span class="inline-flex items-baseline gap-1"><b class="num text-2xs font-bold text-ink">${insight.n}</b>${unit}</span>`,
   ];
   if (insight.r != null) {
     const tone = insight.r >= 0 ? "text-cyan" : "text-error";
@@ -2436,7 +2436,7 @@ function insightHtml(panel: PanelModel): string {
 }
 
 function scopeChipHtml(label: string, title: string): string {
-  return `<button type="button" data-action="config" title="${esc(title)}" class="max-w-[148px] truncate rounded border border-cyan/25 bg-cyan/[0.06] px-1.5 py-[1px] font-mono text-[11px] font-semibold text-cyan/90 transition-colors hover:border-cyan/50 hover:text-cyan">${esc(label)}</button>`;
+  return `<button type="button" data-action="config" title="${esc(title)}" class="max-w-[148px] truncate rounded border border-cyan/25 bg-cyan/[0.06] px-1.5 py-[1px] font-mono text-2xs font-semibold text-cyan/90 transition-colors hover:border-cyan/50 hover:text-cyan">${esc(label)}</button>`;
 }
 
 function chipsHtml(panel: PanelModel): string {
@@ -2445,10 +2445,10 @@ function chipsHtml(panel: PanelModel): string {
   const chips = shown
     .map(
       (short) =>
-        `<button type="button" data-action="config" title="${esc(indicator(short).name)} — configurer les variables" class="max-w-[124px] truncate rounded border border-border/80 bg-surface-2/50 px-1.5 py-[1px] font-mono text-[11px] font-semibold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${esc(shortLabel(short))}</button>`
+        `<button type="button" data-action="config" title="${esc(indicator(short).name)} — configurer les variables" class="max-w-[124px] truncate rounded border border-border/80 bg-surface-2/50 px-1.5 py-[1px] font-mono text-2xs font-semibold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${esc(shortLabel(short))}</button>`
     )
     .join("");
-  const more = ys.length > shown.length ? `<span class="font-mono text-[11px] text-muted/70">+${ys.length - shown.length}</span>` : "";
+  const more = ys.length > shown.length ? `<span class="font-mono text-2xs text-muted/70">+${ys.length - shown.length}</span>` : "";
   const region = panel.region === "all" ? "Toutes régions" : REGION_LABELS[panel.region] ?? panel.region;
   const income = panel.income === "all" ? "Tous revenus" : INCOME_LABELS[panel.income] ?? panel.income;
   const countriesLabel =
@@ -2485,10 +2485,10 @@ function panelCardHtml(panel: PanelModel, index: number, total: number): string 
           <span class="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${CHART_DOTS[panel.chart]} shadow-[0_0_8px_rgba(34,211,238,0.65)]"></span>
           <span class="min-w-0">
             <span class="flex min-w-0 items-center gap-1.5">
-              <span class="truncate font-display text-[12.5px] font-bold tracking-tight text-ink">${esc(title)}</span>
-              <span class="shrink-0 rounded border border-border bg-surface-2/60 px-1 py-[1px] font-mono text-[7.5px] font-bold uppercase tracking-wide text-muted">${CHART_LABELS[panel.chart]}</span>
+              <span class="truncate font-display text-xs font-bold tracking-tight text-ink">${esc(title)}</span>
+              <span class="shrink-0 rounded border border-border bg-surface-2/60 px-1 py-[1px] font-mono text-2xs font-bold uppercase tracking-wide text-muted">${CHART_LABELS[panel.chart]}</span>
             </span>
-            <span class="mt-0.5 block truncate text-[11px] font-medium text-muted">${esc(subtitle)}</span>
+            <span class="mt-0.5 block truncate text-2xs font-medium text-muted">${esc(subtitle)}</span>
           </span>
         </button>
         <div class="mt-1 min-w-0 pl-3.5">${chipsHtml(panel)}</div>
@@ -2504,17 +2504,17 @@ function panelCardHtml(panel: PanelModel, index: number, total: number): string 
     <div class="relative min-w-0 ${heightClass} px-1.5 pb-1 pt-2">
       <canvas role="img" aria-label="${esc(title)} — ${esc(subtitle)}"></canvas>
       <div data-panel-custom class="absolute inset-1.5 hidden overflow-hidden rounded-lg"></div>
-      <div data-panel-message class="absolute inset-2 hidden flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/70 bg-surface/85 px-4 text-center text-[11px] leading-snug text-muted"></div>
+      <div data-panel-message class="absolute inset-2 hidden flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/70 bg-surface/85 px-4 text-center text-2xs leading-snug text-muted"></div>
     </div>
     <footer class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/70 px-3 py-1.5">
-      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-muted">${insightHtml(panel)}</div>
+      <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs font-medium text-muted">${insightHtml(panel)}</div>
       <div class="flex shrink-0 items-center gap-1">
         ${
           custom
-            ? `<button type="button" data-action="svg" title="Exporter ce graphique SVG" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[11px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.svg}SVG</button>`
+            ? `<button type="button" data-action="svg" title="Exporter ce graphique SVG" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-2xs font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.svg}SVG</button>`
             : ""
         }
-        <button type="button" data-action="csv" title="Exporter les données de ce panneau en CSV" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-[11px] font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.csv}CSV</button>
+        <button type="button" data-action="csv" title="Exporter les données de ce panneau en CSV" class="inline-flex items-center gap-1 rounded-md border border-border/80 bg-surface-2/50 px-1.5 py-1 text-2xs font-bold text-muted transition-colors hover:border-cyan/50 hover:text-cyan">${ICONS.csv}CSV</button>
       </div>
     </footer>
   </article>`;
@@ -2665,13 +2665,13 @@ function renderPageTabs(): void {
     .map((page) => {
       const active = page.id === activePageId;
       if (renamingPageId === page.id) {
-        return `<input data-page-name-input="${esc(page.id)}" type="text" maxlength="32" value="${esc(page.name)}" aria-label="Nom de la page" class="h-7 w-[164px] shrink-0 rounded-lg border border-cyan/60 bg-white px-2 text-[11px] font-bold text-ink outline-none" />`;
+        return `<input data-page-name-input="${esc(page.id)}" type="text" maxlength="32" value="${esc(page.name)}" aria-label="Nom de la page" class="h-7 w-[164px] shrink-0 rounded-lg border border-cyan/60 bg-white px-2 text-2xs font-bold text-ink outline-none" />`;
       }
       const count = page.panels.length;
       return `<div class="inline-flex shrink-0 items-center rounded-lg border transition-colors ${active ? "border-cyan/55 bg-cyan/[0.08]" : "border-transparent hover:border-border hover:bg-surface-2/70"}">
-        <button type="button" role="tab" aria-selected="${active}" data-page-tab="${esc(page.id)}" title="${esc(page.name)} — double-clic pour renommer" class="inline-flex h-7 max-w-[200px] items-center gap-1.5 rounded-lg pl-2.5 pr-1.5 text-[11px] font-bold ${active ? "text-cyan" : "text-muted hover:text-ink"}">
+        <button type="button" role="tab" aria-selected="${active}" data-page-tab="${esc(page.id)}" title="${esc(page.name)} — double-clic pour renommer" class="inline-flex h-7 max-w-[200px] items-center gap-1.5 rounded-lg pl-2.5 pr-1.5 text-2xs font-bold ${active ? "text-cyan" : "text-muted hover:text-ink"}">
           <span class="truncate">${esc(page.name)}</span>
-          <span class="rounded px-1 font-mono text-[9px] font-bold ${active ? "bg-cyan/15 text-cyan" : "bg-surface-2 text-muted/70"}">${count}</span>
+          <span class="rounded px-1 font-mono text-2xs font-bold ${active ? "bg-cyan/15 text-cyan" : "bg-surface-2 text-muted/70"}">${count}</span>
         </button>
         ${
           pages.length > 1
@@ -2980,20 +2980,20 @@ function variableRow(short: string, mode: "drawer" | "picker"): string {
     return `<label data-var-row data-search="${esc(search)}" class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-2/70">
       <input type="checkbox" data-y-key="${short}" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[11px] font-semibold text-ink">${esc(meta.name)}</span>
-        <span class="block font-mono text-[11px] text-muted/80">${short}</span>
+        <span class="block truncate text-2xs font-semibold text-ink">${esc(meta.name)}</span>
+        <span class="block font-mono text-2xs text-muted/80">${short}</span>
       </span>
     </label>`;
   }
   return `<div data-var-row data-search="${esc(search)}" class="flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-surface-2/70">
-    <label class="flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border/70 bg-surface-2/50 px-1 py-0.5 font-mono text-[11px] font-bold text-muted transition-colors hover:text-cyan" title="Définir comme variable X">
+    <label class="flex shrink-0 cursor-pointer items-center gap-1 rounded border border-border/70 bg-surface-2/50 px-1 py-0.5 font-mono text-2xs font-bold text-muted transition-colors hover:text-cyan" title="Définir comme variable X">
       <input type="radio" name="picker-x" data-picker-x value="${short}" class="h-3 w-3 accent-cyan" />X
     </label>
     <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
       <input type="checkbox" data-picker-y value="${short}" class="h-3.5 w-3.5 shrink-0 rounded accent-cyan" />
       <span class="min-w-0">
-        <span class="block truncate text-[11px] font-semibold text-ink">${esc(meta.name)}</span>
-        <span class="block font-mono text-[11px] text-muted/80">${short}</span>
+        <span class="block truncate text-2xs font-semibold text-ink">${esc(meta.name)}</span>
+        <span class="block font-mono text-2xs text-muted/80">${short}</span>
       </span>
     </label>
   </div>`;
@@ -3010,7 +3010,7 @@ function renderVariableLists(): void {
         .map((meta) => variableRow(meta.short_name, mode))
         .join("");
       return `<div data-var-group>
-          <p class="sticky top-0 z-[1] bg-surface/95 px-2 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-muted/80 backdrop-blur-sm">${poleLabel(pole)}</p>
+          <p class="sticky top-0 z-[1] bg-surface/95 px-2 py-1 text-2xs font-bold uppercase tracking-[0.12em] text-muted/80 backdrop-blur-sm">${poleLabel(pole)}</p>
           <div class="pb-1">${rows}</div>
         </div>`;
     }).join("");
@@ -3384,10 +3384,10 @@ function exportPanelPNG(id: string): void {
 
   context.textBaseline = "middle";
   context.fillStyle = "#0b1220";
-  context.font = `700 ${Math.round(16 * dpr)}px Fraunces, Manrope, system-ui, sans-serif`;
+  context.font = `700 ${Math.round(16 * dpr)}px Instrument Serif, Georgia, serif`;
   context.fillText(displayTitle(panel), Math.round(18 * dpr), Math.round(22 * dpr), output.width - Math.round(200 * dpr));
   context.fillStyle = "#5b6b80";
-  context.font = `500 ${Math.round(10 * dpr)}px Manrope, system-ui, sans-serif`;
+  context.font = `500 ${Math.round(10 * dpr)}px Plus Jakarta Sans, system-ui, sans-serif`;
   context.fillText(panelSubtitle(panel), Math.round(18 * dpr), Math.round(41 * dpr), output.width - Math.round(160 * dpr));
   context.fillStyle = "#1d4ed8";
   context.font = `700 ${Math.round(8.5 * dpr)}px "JetBrains Mono", monospace`;
@@ -3469,7 +3469,7 @@ function exportAllPNG(): void {
     context.textBaseline = "middle";
     context.textAlign = "left";
     context.fillStyle = "#0b1220";
-    context.font = `700 ${Math.round(12.5 * dpr)}px Fraunces, Manrope, system-ui, sans-serif`;
+    context.font = `700 ${Math.round(12.5 * dpr)}px Instrument Serif, Georgia, serif`;
     context.fillText(
       displayTitle(entry.panel),
       pad + Math.round(14 * dpr),
@@ -3477,7 +3477,7 @@ function exportAllPNG(): void {
       width - pad * 2 - Math.round(90 * dpr)
     );
     context.fillStyle = "#5b6b80";
-    context.font = `500 ${Math.round(8.5 * dpr)}px Manrope, system-ui, sans-serif`;
+    context.font = `500 ${Math.round(8.5 * dpr)}px Plus Jakarta Sans, system-ui, sans-serif`;
     context.fillText(
       panelSubtitle(entry.panel),
       pad + Math.round(14 * dpr),
@@ -3788,8 +3788,8 @@ function syncFilterPanel(): void {
   countBadge.textContent = count === 0 ? "Tous" : `${count}/${total}`;
   countBadge.className =
     count === 0
-      ? "rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-blue-700"
-      : "rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-amber-800";
+      ? "rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-2xs font-bold text-blue-700"
+      : "rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-2xs font-bold text-amber-800";
 
   byId("flt-country-hint").textContent =
     count === 0
@@ -3805,7 +3805,7 @@ function syncFilterPanel(): void {
   byId("flt-country-chips").innerHTML = countries
     .map(
       (iso) =>
-        `<button type="button" data-country-remove="${esc(iso)}" title="Retirer ${esc(countryNameForUi(iso))}" class="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-800 transition-colors hover:border-blue-400 hover:bg-blue-100"><span class="truncate">${esc(countryNameForUi(iso))}</span><span aria-hidden="true" class="font-mono text-[10px] leading-none text-blue-500">×</span></button>`
+        `<button type="button" data-country-remove="${esc(iso)}" title="Retirer ${esc(countryNameForUi(iso))}" class="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-2xs font-bold text-blue-800 transition-colors hover:border-blue-400 hover:bg-blue-100"><span class="truncate">${esc(countryNameForUi(iso))}</span><span aria-hidden="true" class="font-mono text-2xs leading-none text-blue-500">×</span></button>`
     )
     .join("");
 
@@ -3826,8 +3826,8 @@ function renderCountryFilterList(): void {
       const search = normalizeSearch(`${profile.name} ${iso3} ${profile.region} ${profile.income_level}`);
       return `<label data-country-row data-search="${esc(search)}" class="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-surface-2/70">
         <input type="checkbox" data-country-iso="${esc(iso3)}" class="h-3.5 w-3.5 shrink-0 rounded accent-blue-700" />
-        <span class="min-w-0 flex-1 truncate text-[11px] font-semibold text-ink">${esc(profile.name)}</span>
-        <span class="shrink-0 font-mono text-[9px] font-semibold text-muted/70">${esc(iso3)}</span>
+        <span class="min-w-0 flex-1 truncate text-2xs font-semibold text-ink">${esc(profile.name)}</span>
+        <span class="shrink-0 font-mono text-2xs font-semibold text-muted/70">${esc(iso3)}</span>
       </label>`;
     })
     .join("");
@@ -3849,7 +3849,7 @@ function filterCountryList(query: string): void {
     if (!empty) {
       empty = document.createElement("p");
       empty.dataset.countryEmpty = "true";
-      empty.className = "px-2 py-3 text-[11px] text-muted";
+      empty.className = "px-2 py-3 text-2xs text-muted";
       empty.textContent = "Aucun pays ne correspond à cette recherche.";
       list.appendChild(empty);
     }
@@ -4255,7 +4255,7 @@ main().catch((error) => {
   if (status) status.textContent = "Impossible de charger /data/*.json — vérifiez les fichiers publics.";
   const grid = document.getElementById("studio-grid");
   if (grid) {
-    grid.innerHTML = `<div class="rounded-2xl border border-dashed border-error/40 bg-error/[0.04] px-5 py-10 text-center text-[11.5px] leading-relaxed text-muted">
+    grid.innerHTML = `<div class="rounded-2xl border border-dashed border-error/40 bg-error/[0.04] px-5 py-10 text-center text-2xs leading-relaxed text-muted">
       Les données n'ont pas pu être chargées. Vérifiez que le pipeline a généré <span class="font-mono text-ink">public/data/</span> (pays, indicateurs, séries).
     </div>`;
   }

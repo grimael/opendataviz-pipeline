@@ -44,9 +44,9 @@ const POLE_BADGE: Record<string, string> = {
 };
 const poleBadgeClass = (pole: string): string => POLE_BADGE[poleMeta(pole).accent] ?? POLE_BADGE.economy;
 const BADGE_BASE =
-  "inline-flex items-center rounded-none px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.1em] ";
+  "inline-flex items-center rounded-none px-2 py-0.5 text-2xs font-bold uppercase tracking-[0.12em] ";
 const META_CHIP =
-  "inline-flex items-center gap-1.5 rounded-none border border-border bg-surface-2/60 px-2.5 py-1 text-[11px] font-semibold text-muted";
+  "inline-flex items-center gap-1.5 rounded-none border border-border bg-surface-2/60 px-2.5 py-1 text-2xs font-semibold text-muted";
 
 const fmtInt = new Intl.NumberFormat("fr-FR");
 const formatCount = (value: number) => fmtInt.format(value);
@@ -442,8 +442,8 @@ function renderMulti(entries: CatalogueEntry[]): void {
             <svg width="12" height="12"><use href="#ic-check"/></svg>
           </span>
           <span class="min-w-0">
-            <span class="block break-words font-display text-[12.5px] font-semibold leading-snug text-ink">${escapeHtml(entry.name)}</span>
-            <span class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-muted">
+            <span class="block break-words font-display text-xs font-semibold leading-snug text-ink">${escapeHtml(entry.name)}</span>
+            <span class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-2xs text-muted">
               <span class="break-all">${escapeHtml(entry.code)}</span>
               <span class="text-border">·</span>
               <span>${periodOf(entry)}</span>
@@ -453,7 +453,7 @@ function renderMulti(entries: CatalogueEntry[]): void {
           </span>
         </span>
         <span class="flex shrink-0 items-center gap-2 sm:pl-3">
-          <span class="inline-flex items-center rounded-none px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.1em] ${badge}">${escapeHtml(entry.poleLabel)}</span>
+          <span class="inline-flex items-center rounded-none px-2 py-0.5 text-2xs font-bold uppercase tracking-[0.12em] ${badge}">${escapeHtml(entry.poleLabel)}</span>
           <button
             type="button"
             data-remove="${escapeHtml(entry.short_name)}"
@@ -845,7 +845,7 @@ async function openPreviewModal(entry: CatalogueEntry): Promise<void> {
   setText("modal-indicator-pole", entry.poleLabel);
   const poleEl = document.getElementById("modal-indicator-pole");
   if (poleEl) {
-    poleEl.className = `px-2 py-0.5 rounded-none text-[11px] font-bold uppercase tracking-wider ${POLE_BADGE[entry.pole] || "bg-blue-100 text-blue-700"}`;
+    poleEl.className = `px-2 py-0.5 rounded-none text-2xs font-bold uppercase tracking-wider ${POLE_BADGE[entry.pole] || "bg-blue-100 text-blue-700"}`;
   }
 
   const tbody = document.getElementById("modal-table-body");
@@ -966,8 +966,8 @@ function renderPreviewTable(): void {
       const statusBadge = row.value == null
         ? '<span class="text-muted">N/A</span>'
         : row.isImputed
-        ? '<span class="inline-flex px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20">Imputée (ML)</span>'
-        : '<span class="inline-flex px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">Observée</span>';
+        ? '<span class="inline-flex px-1.5 py-0.5 rounded text-2xs font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20">Imputée (ML)</span>'
+        : '<span class="inline-flex px-1.5 py-0.5 rounded text-2xs font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">Observée</span>';
 
       let deltaStr = '<span class="text-muted">—</span>';
       if (row.delta != null) {
@@ -979,7 +979,7 @@ function renderPreviewTable(): void {
       return `<tr class="hover:bg-surface-2/40 transition-colors">
         <td data-label="Pays (ISO3)" class="py-2.5 px-4">
           <div class="font-bold text-slate-800">${row.country}</div>
-          <div class="font-mono text-[11px] text-muted">${row.iso3}</div>
+          <div class="font-mono text-2xs text-muted">${row.iso3}</div>
         </td>
         <td data-label="Région" class="py-2.5 px-3 text-muted">${row.region}</td>
         <td data-label="Valeur" class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${valStr}</td>

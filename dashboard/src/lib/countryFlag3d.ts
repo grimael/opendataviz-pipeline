@@ -556,6 +556,26 @@ function computeFeatureBounds(feature: any): Bounds {
   return { minX, maxX, minY, maxY, width: maxX - minX || 1, height: maxY - minY || 1 };
 }
 
+function countryGlowTexture(hex: number, size = 128): THREE.CanvasTexture {
+  const color = new THREE.Color(hex);
+  const r = Math.round(color.r * 255);
+  const g = Math.round(color.g * 255);
+  const b = Math.round(color.b * 255);
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0.8)`);
+  gradient.addColorStop(0.4, `rgba(${r}, ${g}, ${b}, 0.26)`);
+  gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 /**
  * Mount interactive 3D Country Map with draped Flag Texture
  */
@@ -737,81 +757,219 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
     scene.add(glowMesh);
   }
 
-  // Smooth Interactive Physics & Gyro Tilt
-  let targetRotX = 0.25;
-  let targetRotY = -0.2;
-  let isHovered = false;
+  // --- Décor holographique : halo, anneaux gravitationnels, particules ------
+  const glowBack = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: countryGlowTexture(0x2563eb),
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  glowBack.scale.setScalar(26);
+  glowBack.position.z = -3.2;
+  scene.add(glowBack);
 
-  const onMouseMove = (e: MouseEvent) => {
-    const b = container.getBoundingClientRect();
-    const nx = ((e.clientX - b.left) / b.width) * 2 - 1;
-    const ny = -(((e.clientY - b.top) / b.height) * 2 - 1);
-    targetRotY = nx * 0.45;
-    targetRotX = -ny * 0.35 + 0.2;
+  const ringTiltGroup = new THREE.Group();
+  ringTiltGroup.position.z = -0.4;
+  scene.add(ringTiltGroup);
+
+  const innerRing = new THREE.Mesh(
+    new THREE.TorusGeometry(8.3, 0.05, 8, 128),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.5, depthWrite: false })
+  );
+  ringTiltGroup.add(innerRing);
+
+  const segmentRing = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const arc = new THREE.Mesh(
+      new THREE.TorusGeometry(9.5, 0.04, 8, 28, Math.PI * 0.38),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.42, depthWrite: false })
+    );
+    arc.rotation.z = (i * Math.PI) / 2;
+    segmentRing.add(arc);
+  }
+  ringTiltGroup.add(segmentRing);
+
+  // Particules montantes autour du pays.
+  const dustCount = 26;
+  const dustPositions = new Float32Array(dustCount * 3);
+  const dustColors = new Float32Array(dustCount * 3);
+  const dustSeeds: { angle: number; radius: number; speed: number; offset: number; z: number }[] = [];
+  const dustCyan = new THREE.Color(0x7dd3fc);
+  const dustGold = new THREE.Color(0xfbbf24);
+  for (let i = 0; i < dustCount; i++) {
+    dustSeeds.push({
+      angle: Math.random() * Math.PI * 2,
+      radius: 4.2 + Math.random() * 5.2,
+      speed: 0.04 + Math.random() * 0.05,
+      offset: Math.random(),
+      z: -2.4 + Math.random() * 3.4,
+    });
+    const blend = dustCyan.clone().lerp(dustGold, Math.random());
+    dustColors[i * 3] = blend.r;
+    dustColors[i * 3 + 1] = blend.g;
+    dustColors[i * 3 + 2] = blend.b;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
+  dustGeo.setAttribute("color", new THREE.BufferAttribute(dustColors, 3));
+  const dust = new THREE.Points(
+    dustGeo,
+    new THREE.PointsMaterial({
+      size: 0.22,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    })
+  );
+  scene.add(dust);
+
+  // --- Rotation continue + interactions (survol, glisser, toucher) -----------
+  let targetRotX = 0.24;
+  let targetRotYOffset = 0;
+  let autoRotY = 0;
+  let spinVelocity = 0;
+  let isDragging = false;
+  let dragPointerId: number | null = null;
+  let lastPointerX = 0;
+  let lastPointerY = 0;
+
+  const onPointerDown = (e: PointerEvent) => {
+    isDragging = true;
+    dragPointerId = e.pointerId;
+    lastPointerX = e.clientX;
+    lastPointerY = e.clientY;
+    spinVelocity = 0;
+    try {
+      container.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
   };
 
-  container.addEventListener("mouseenter", () => (isHovered = true));
-  container.addEventListener("mouseleave", () => {
-    isHovered = false;
-    targetRotX = 0.25;
-    targetRotY = -0.2;
-  });
-  container.addEventListener("mousemove", onMouseMove);
-
-  // Touch Support
-  container.addEventListener("touchmove", (e: TouchEvent) => {
-    if (e.touches.length > 0) {
-      const b = container.getBoundingClientRect();
-      const t = e.touches[0];
-      const nx = ((t.clientX - b.left) / b.width) * 2 - 1;
-      const ny = -(((t.clientY - b.top) / b.height) * 2 - 1);
-      targetRotY = nx * 0.35;
-      targetRotX = -ny * 0.25 + 0.2;
+  const onPointerMove = (e: PointerEvent) => {
+    const b = container.getBoundingClientRect();
+    if (!b.width || !b.height) return;
+    if (isDragging && e.pointerId === dragPointerId) {
+      const dx = e.clientX - lastPointerX;
+      const dy = e.clientY - lastPointerY;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      autoRotY += dx * 0.008;
+      spinVelocity = dx * 0.008;
+      targetRotX = THREE.MathUtils.clamp(targetRotX + dy * 0.004, -0.15, 0.75);
+      return;
     }
-  }, { passive: true });
+    const nx = ((e.clientX - b.left) / b.width) * 2 - 1;
+    const ny = -(((e.clientY - b.top) / b.height) * 2 - 1);
+    targetRotYOffset = nx * 0.42;
+    targetRotX = 0.24 - ny * 0.3;
+  };
 
-  // Animation Loop with gentle floating waving effect
+  const onPointerUp = (e: PointerEvent) => {
+    if (e.pointerId !== dragPointerId) return;
+    isDragging = false;
+    dragPointerId = null;
+    try {
+      container.releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const onPointerLeave = () => {
+    if (isDragging) return;
+    targetRotYOffset = 0;
+    targetRotX = 0.24;
+  };
+
+  container.addEventListener("pointerdown", onPointerDown);
+  container.addEventListener("pointermove", onPointerMove);
+  container.addEventListener("pointerup", onPointerUp);
+  container.addEventListener("pointercancel", onPointerUp);
+  container.addEventListener("pointerleave", onPointerLeave);
+
+  // --- Boucle d'animation -----------------------------------------------------
   let animId = 0;
-  let clock = new THREE.Clock();
-
-  function animate() {
-    animId = requestAnimationFrame(animate);
-    const time = clock.getElapsedTime();
-
-    // Subtle breathing float
-    group.position.z = Math.sin(time * 1.5) * 0.15;
-    group.position.y = Math.cos(time * 1.2) * 0.08;
-
-    // Smooth lerp rotation
-    const baseRotY = isHovered ? targetRotY : targetRotY + Math.sin(time * 0.8) * 0.1;
-    const baseRotX = isHovered ? targetRotX : targetRotX + Math.cos(time * 0.8) * 0.05;
-
-    group.rotation.x += (baseRotX - group.rotation.x) * 0.06;
-    group.rotation.y += (baseRotY - group.rotation.y) * 0.06;
-
-    renderer.render(scene, camera);
-  }
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let lastTime = performance.now();
+  let elapsed = 0;
+
+  const renderFrame = (delta: number) => {
+    const time = elapsed;
+
+    if (!isDragging) {
+      spinVelocity *= Math.pow(0.92, delta * 60);
+      autoRotY += (0.2 + spinVelocity * 60) * delta;
+    }
+
+    // Lévitation douce + rotation continue sur l'axe vertical.
+    group.position.z = Math.sin(time * 1.4) * 0.16;
+    group.position.y = Math.cos(time * 1.1) * 0.1;
+
+    const desiredRotY = autoRotY + targetRotYOffset;
+    group.rotation.x += (targetRotX - group.rotation.x) * Math.min(1, delta * 5);
+    group.rotation.y += (desiredRotY - group.rotation.y) * Math.min(1, delta * 5);
+
+    glowBack.material.opacity = 0.46 + Math.sin(time * 0.9) * 0.1;
+    innerRing.rotation.z = time * 0.28;
+    segmentRing.rotation.z = -time * 0.2;
+    ringTiltGroup.rotation.x = Math.sin(time * 0.45) * 0.08;
+    ringTiltGroup.scale.setScalar(1 + Math.sin(time * 1.2) * 0.012);
+
+    const dustAttr = dustGeo.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < dustCount; i++) {
+      const seed = dustSeeds[i];
+      const t = (seed.offset + time * seed.speed) % 1;
+      const y = -5.2 + t * 10.4;
+      const angle = seed.angle + time * 0.16;
+      const radius = seed.radius * (0.8 + Math.sin(t * Math.PI) * 0.3);
+      dustAttr.setXYZ(i, Math.cos(angle) * radius, y, seed.z + Math.sin(angle) * radius * 0.25);
+    }
+    dustAttr.needsUpdate = true;
+  };
+
+  const animate = (now: number) => {
+    animId = requestAnimationFrame(animate);
+    const delta = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
+    lastTime = now;
+    elapsed += delta;
+    renderFrame(delta);
+    renderer.render(scene, camera);
+  };
+
   if (reduceMotion) {
-    // Static render for users who ask their system to reduce motion.
+    // Image fixe pour les utilisateurs qui demandent moins de mouvement.
+    autoRotY = 0;
+    renderFrame(0.016);
     renderer.render(scene, camera);
   } else {
-    animate();
+    animId = requestAnimationFrame(animate);
   }
 
-  // Resize handler
+  // --- Redimensionnement -----------------------------------------------------
   const resizeObserver = new ResizeObserver(() => {
     const b = container.getBoundingClientRect();
     if (!b.width || !b.height) return;
     camera.aspect = b.width / b.height;
     camera.updateProjectionMatrix();
     renderer.setSize(b.width, b.height);
+    if (reduceMotion) renderer.render(scene, camera);
   });
   resizeObserver.observe(container);
 
   return () => {
     cancelAnimationFrame(animId);
     resizeObserver.disconnect();
+    container.removeEventListener("pointerdown", onPointerDown);
+    container.removeEventListener("pointermove", onPointerMove);
+    container.removeEventListener("pointerup", onPointerUp);
+    container.removeEventListener("pointercancel", onPointerUp);
+    container.removeEventListener("pointerleave", onPointerLeave);
     renderer.dispose();
   };
 }

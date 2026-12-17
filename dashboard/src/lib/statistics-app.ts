@@ -19,7 +19,17 @@
 import Chart from "chart.js/auto";
 import { loadDashboardData } from "./data";
 import { downloadCSV, formatValue } from "./format";
-import { COLORS, POLE_COLORS, compactNumber, gridColor, radarOpts, textColor, chartAria } from "./chartTheme";
+import {
+  COLORS,
+  COUNTRY_BASE_COLOR,
+  COUNTRY_COMPARE_COLORS,
+  POLE_COLORS,
+  compactNumber,
+  gridColor,
+  radarOpts,
+  textColor,
+  chartAria,
+} from "./chartTheme";
 import { linearRegression, pearson, sturgesBinCount, summarize } from "./stats";
 import { POLES, poleMeta, sortPoles } from "./types";
 import type { CountryProfile, DashboardData, IndicatorMeta, Pole, TrendPoint } from "./types";
@@ -29,13 +39,17 @@ type ChartKind =
   | "bubble"
   | "line"
   | "area"
+  | "combo"
   | "bar"
   | "groupedBar"
   | "stackedBar"
   | "histogram"
   | "donut"
+  | "pie"
   | "radar"
+  | "radarCountries"
   | "polarArea"
+  | "treemap"
   | "heatmap"
   | "box";
 type GroupKind = "region" | "income" | "pole";
@@ -47,6 +61,8 @@ interface PanelScope {
   region: string;
   income: string;
   includeImputed: boolean;
+  /** Vide = tous les pays ; sinon liste d'ISO3 ciblés (vue mono-pays possible). */
+  countries: string[];
 }
 
 interface PanelModel {
@@ -62,6 +78,7 @@ interface PanelModel {
   region: string;
   income: string;
   includeImputed: boolean;
+  countries: string[];
   group: GroupKind;
   width: PanelWidth;
 }
@@ -147,6 +164,27 @@ interface BoxDatum {
   values: number[];
 }
 
+interface TreemapTile {
+  label: string;
+  color: string;
+  value: number;
+}
+
+interface TreemapData {
+  tiles: TreemapTile[];
+  mode: "sum" | "count";
+  by: "country" | "group" | "variable";
+}
+
+interface TreemapRect {
+  tile: TreemapTile;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  share: number;
+}
+
 const DEFAULT_X = "gdp_per_capita_ppp";
 const DEFAULT_Y = "life_expectancy";
 const DEFAULT_SIZE = "population";
@@ -154,7 +192,9 @@ const MAX_Y = 6;
 const FIRST_YEAR = 2000;
 const BAR_LIMIT = 15;
 const MULTI_BAR_LIMIT = 10;
+const COMBO_BAR_LIMIT = 12;
 const RADAR_MAX_AXES = 6;
+const RADAR_COUNTRY_LIMIT = 6;
 const RADAR_COMPANIONS = [
   "gdp_per_capita_ppp",
   "life_expectancy",
@@ -169,13 +209,17 @@ const CHART_LABELS: Record<ChartKind, string> = {
   bubble: "Bulles",
   line: "Ligne",
   area: "Aire",
+  combo: "Combo",
   bar: "Classement",
   groupedBar: "Groupées",
   stackedBar: "Empilées",
   histogram: "Histo",
   donut: "Donut",
+  pie: "Camembert",
   radar: "Radar",
+  radarCountries: "Radar pays",
   polarArea: "Polaire",
+  treemap: "Treemap",
   heatmap: "Heatmap",
   box: "Boîtes",
 };
@@ -185,13 +229,17 @@ const CHART_DOTS: Record<ChartKind, string> = {
   bubble: "bg-cyan",
   line: "bg-blue-600",
   area: "bg-blue-400",
+  combo: "bg-blue-500",
   bar: "bg-gold",
   groupedBar: "bg-orange-600",
   stackedBar: "bg-error",
   histogram: "bg-slate-500",
   donut: "bg-orange-500",
+  pie: "bg-amber-500",
   radar: "bg-slate-700",
+  radarCountries: "bg-blue-800",
   polarArea: "bg-amber-500",
+  treemap: "bg-teal-600",
   heatmap: "bg-warning",
   box: "bg-blue-900",
 };
@@ -205,6 +253,8 @@ const CHART_NOTES: Record<ChartKind, string> = {
     "Ligne : une courbe par variable Y (moyenne Afrique), ou une courbe par groupe quand une seule Y est sélectionnée. Période 2000 → année choisie.",
   area:
     "Aire : mêmes séries que la ligne, avec remplissage translucide pour lire volumes et tendances. Une couleur par variable Y.",
+  combo:
+    "Combo : barres classées (top 12 pays) sur la 1re variable Y et courbe sur la 2e variable Y, avec axe secondaire à droite. Ajoutez une 2e variable Y pour activer la courbe.",
   bar:
     "Barres de classement : les 15 pays les mieux classés sur la 1re variable Y, colorés selon le groupe choisi.",
   groupedBar:
@@ -214,11 +264,17 @@ const CHART_NOTES: Record<ChartKind, string> = {
   histogram:
     "Histogramme : distribution de la 1re variable Y sur les pays filtrés (bins de Sturges). En mode région / revenu, les barres sont empilées par groupe.",
   donut:
-    "Donut : répartition par groupe de la somme de la 1re Y (ou du nombre de pays si des valeurs sont négatives). En mode pôle, les parts sont calculées par variable Y.",
+    "Donut : répartition par groupe de la somme de la 1re Y (ou du nombre de pays si des valeurs sont négatives). En mode pôle, les parts sont calculées par variable Y. Les parts ≥ 6 % sont affichées sur les secteurs.",
+  pie:
+    "Camembert : mêmes parts que le donut, sans anneau central, avec pourcentages directement sur les secteurs. Idéal pour une composition régionale ou par pôle.",
   radar:
     "Radar : profils normalisés 0–100 sur les variables Y sélectionnées (+ indicateurs de référence si moins de 3). Un polygone par groupe région / revenu ; en mode pôle, une enveloppe Afrique colorée par pôle.",
+  radarCountries:
+    "Radar pays : un polygone par pays sélectionné dans les filtres (ou top 6 pays sur la 1re Y). Chaque axe est normalisé 0–100 sur l'ensemble des pays du périmètre ; un pays seul est comparé à la moyenne du périmètre.",
   polarArea:
     "Aire polaire : valeurs normalisées 0–100 par variable Y, en rayons. Un anneau par groupe région / revenu ; en mode pôle, une seule aire colorée par pôle.",
+  treemap:
+    "Treemap (SVG) : poids relatifs en rectangles proportionnels (algorithme squarifié). Par pays si 2 pays ou plus sont filtrés, sinon par groupe (région / revenu) ou par variable Y en mode pôle. Export SVG disponible.",
   heatmap:
     "Heatmap de corrélation (SVG) : matrice de Pearson entre X et les variables Y, suppression par paire, n minimal affiché au survol. Export SVG disponible.",
   box:
@@ -292,28 +348,45 @@ const SHORT_LABELS: Record<string, string> = {
 };
 
 const DEFAULT_SCOPE: PanelScope = {
-  year: 2025,
+  year: 2024,
   region: "all",
   income: "all",
   includeImputed: true,
+  countries: [],
 };
 
 /** Défauts appliqués UNIQUEMENT aux nouveaux panneaux. */
-const defaultScope: PanelScope = { ...DEFAULT_SCOPE };
+const defaultScope: PanelScope = { ...DEFAULT_SCOPE, countries: [] };
 
 let profiles: [string, CountryProfile][] = [];
+const profileByIso = new Map<string, CountryProfile>();
 const orderedIndicators: IndicatorMeta[] = [];
 const indicatorByShort = new Map<string, IndicatorMeta>();
 const poleByIndicator = new Map<string, Pole>();
+/** Une page du studio (pagination façon Power BI) : ses panneaux et son panneau actif. */
+interface StudioPage {
+  id: string;
+  name: string;
+  panels: PanelModel[];
+  activePanelId: string | null;
+}
+
 let panelSeq = 0;
 let activePoles: string[] = [...POLES];
+/** Toujours le tableau `panels` de la page active. */
 let panels: PanelModel[] = [];
 let activePanelId: string | null = null;
+let pages: StudioPage[] = [];
+let activePageId: string | null = null;
+let pageSeq = 0;
+let renamingPageId: string | null = null;
 let editingId: string | null = null;
 let draftType: ChartKind = "scatter";
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let dataReady = false;
 let listsRendered = false;
+let countryListRendered = false;
+let filterTarget: "all" | "active" = "all";
 
 const charts = new Map<string, Chart>();
 const customSvgs = new Map<string, SVGSVGElement>();
@@ -423,15 +496,21 @@ function formatBin(value: number): string {
 }
 
 function isCustomType(chart: ChartKind): boolean {
-  return chart === "heatmap" || chart === "box";
+  return chart === "heatmap" || chart === "box" || chart === "treemap";
 }
 
 // ── Data access (périmètre du panneau) ──────────────────────────────────────
 
+/** Même périmètre mais sans le filtre pays : sert de référence de normalisation. */
+function peerScope(scope: PanelScope): PanelScope {
+  return { ...scope, countries: [] };
+}
+
 function inScope(profile: CountryProfile, scope: PanelScope): boolean {
   return (
     (scope.region === "all" || profile.region === scope.region) &&
-    (scope.income === "all" || profile.income_level === scope.income)
+    (scope.income === "all" || profile.income_level === scope.income) &&
+    (scope.countries.length === 0 || scope.countries.includes(profile.iso3))
   );
 }
 
@@ -515,7 +594,10 @@ function normalizedMean(
   groupValue: string | null,
   scope: PanelScope
 ): number | null {
-  const scale = axisScale(short, scope);
+  // Normalisation sur tout le périmètre (hors filtre pays) pour qu'un pays
+  // seul garde un profil lisible au lieu d'être écrasé sur 0 ou 50.
+  const scale = axisScale(short, peerScope(scope));
+  const span = scale.max - scale.min || 1;
   let total = 0;
   let count = 0;
   for (const [, profile] of profiles) {
@@ -526,7 +608,31 @@ function normalizedMean(
     }
     const point = trendPoint(profile, short, scope.year);
     if (!usablePoint(point, scope)) continue;
-    total += ((point.value - scale.min) / (scale.max - scale.min)) * 100;
+    total += ((point.value - scale.min) / span) * 100;
+    count += 1;
+  }
+  return count > 0 ? total / count : null;
+}
+
+/** Valeur d'un pays sur un axe, normalisée 0–100 sur le périmètre de référence. */
+function countryNormalized(profile: CountryProfile, short: string, scope: PanelScope): number | null {
+  const scale = axisScale(short, peerScope(scope));
+  const point = trendPoint(profile, short, scope.year);
+  if (!usablePoint(point, scope)) return null;
+  const span = scale.max - scale.min || 1;
+  return Math.max(0, Math.min(100, ((point.value - scale.min) / span) * 100));
+}
+
+/** Moyenne des pays du périmètre (hors filtre pays) sur un axe normalisé. */
+function peerNormalizedMean(short: string, scope: PanelScope): number | null {
+  const peer = peerScope(scope);
+  let total = 0;
+  let count = 0;
+  for (const [, profile] of profiles) {
+    if (!inScope(profile, peer)) continue;
+    const value = countryNormalized(profile, short, peer);
+    if (value == null) continue;
+    total += value;
     count += 1;
   }
   return count > 0 ? total / count : null;
@@ -586,6 +692,7 @@ function makePanel(seed: Partial<PanelModel>): PanelModel {
     region: seed.region ?? defaultScope.region,
     income: seed.income ?? defaultScope.income,
     includeImputed: seed.includeImputed ?? defaultScope.includeImputed,
+    countries: [...(seed.countries ?? defaultScope.countries)],
     group: seed.group ?? "region",
     width: seed.width ?? 1,
   };
@@ -600,7 +707,7 @@ function defaultPanels(): PanelModel[] {
       y: [DEFAULT_Y],
       size: "population",
       group: "region",
-      year: 2025,
+      year: 2024,
       region: "all",
       income: "all",
       includeImputed: true,
@@ -643,6 +750,8 @@ function autoTitle(chart: ChartKind, x: string, ys: string[]): string {
       return `Évolution — ${first}${more}`;
     case "area":
       return `Aire — ${first}${more}`;
+    case "combo":
+      return `Combo — ${first}${more}`;
     case "bar":
       return `Classement — ${first}`;
     case "groupedBar":
@@ -653,10 +762,16 @@ function autoTitle(chart: ChartKind, x: string, ys: string[]): string {
       return `Distribution — ${first}`;
     case "donut":
       return `Répartition — ${first}`;
+    case "pie":
+      return `Camembert — ${first}`;
     case "radar":
       return `Radar — ${first}${more}`;
+    case "radarCountries":
+      return `Radar pays — ${first}${more}`;
     case "polarArea":
       return `Polaire — ${first}${more}`;
+    case "treemap":
+      return `Treemap — ${first}${more}`;
     case "heatmap":
       return `Corrélations — ${first}${more}`;
     case "box":
@@ -670,19 +785,50 @@ function displayTitle(panel: PanelModel): string {
   return panel.title?.trim() || autoTitle(panel.chart, panel.x, panelY(panel));
 }
 
+function countryScopeLabel(panel: PanelModel): string {
+  if (!panel.countries.length) return "";
+  if (panel.countries.length === 1) {
+    const iso = panel.countries[0];
+    return profileByIso.get(iso)?.name ?? iso;
+  }
+  return `${panel.countries.length} pays`;
+}
+
 function panelSubtitle(panel: PanelModel): string {
   const group = groupDimensionName(panel.group);
   const yCount = panelY(panel).length > 1 ? ` · ${panelY(panel).length} var. Y` : "";
+  const country = countryScopeLabel(panel);
+  const scopeSuffix = country ? ` · ${country}` : "";
   if (panel.chart === "line" || panel.chart === "area") {
-    return `${CHART_LABELS[panel.chart]} · moyennes par ${group} · ${FIRST_YEAR}–${endYear(panel)}${yCount}`;
+    return `${CHART_LABELS[panel.chart]} · moyennes par ${group} · ${FIRST_YEAR}–${endYear(panel)}${yCount}${scopeSuffix}`;
   }
-  if (panel.chart === "heatmap") return `${CHART_LABELS.heatmap} · ${heatmapVariables(panel).length} variables · ${panel.year}`;
-  if (panel.chart === "box") return `${CHART_LABELS.box} · ${group} · ${panel.year}`;
-  if (panel.chart === "donut") {
-    const mode = panel.group === "pole" ? "parts par variable" : group === "région" ? "parts par région" : `parts par ${group}`;
-    return `${CHART_LABELS.donut} · ${mode} · ${panel.year}`;
+  if (panel.chart === "heatmap") return `${CHART_LABELS.heatmap} · ${heatmapVariables(panel).length} variables · ${panel.year}${scopeSuffix}`;
+  if (panel.chart === "box") return `${CHART_LABELS.box} · ${group} · ${panel.year}${scopeSuffix}`;
+  if (panel.chart === "donut" || panel.chart === "pie") {
+    const mode =
+      panel.group === "pole"
+        ? "parts par variable"
+        : group === "région"
+          ? "parts par région"
+          : `parts par ${group}`;
+    return `${CHART_LABELS[panel.chart]} · ${mode} · ${panel.year}${scopeSuffix}`;
   }
-  return `${CHART_LABELS[panel.chart]} · ${group} · ${panel.year}${yCount}`;
+  if (panel.chart === "treemap") {
+    const mode =
+      panel.countries.length >= 2
+        ? "poids par pays"
+        : panel.group === "pole"
+          ? "poids par variable"
+          : `poids par ${group}`;
+    return `${CHART_LABELS.treemap} · ${mode} · ${panel.year}${scopeSuffix}`;
+  }
+  if (panel.chart === "radarCountries") {
+    return `${CHART_LABELS.radarCountries} · ${panel.year} · normalisé 0–100${scopeSuffix}`;
+  }
+  if (panel.chart === "combo") {
+    return `${CHART_LABELS.combo} · ${group} · ${panel.year}${yCount}${scopeSuffix}`;
+  }
+  return `${CHART_LABELS[panel.chart]} · ${group} · ${panel.year}${yCount}${scopeSuffix}`;
 }
 
 // ── Données dérivées par panneau ────────────────────────────────────────────
@@ -770,7 +916,9 @@ function lineSeries(panel: PanelModel): Series[] {
     }
   }
   const africa = meanSeries(short, () => true, from, to, panel);
-  if (africa.length > 1) {
+  // Un pays seul rend la moyenne « Afrique » identique à sa courbe : on
+  // n'ajoute la référence que si elle apporte une information distincte.
+  if (africa.length > 1 && panel.countries.length !== 1) {
     series.push({ label: "Moyenne Afrique", short, color: "#94a3b8", dashed: true, points: africa });
   }
   return series;
@@ -911,6 +1059,142 @@ function boxData(panel: PanelModel): BoxDatum[] | null {
   return boxes.length ? boxes : null;
 }
 
+// ── Treemap & radar pays ────────────────────────────────────────────────────
+
+function treemapData(panel: PanelModel): TreemapData | null {
+  interface RawTile {
+    label: string;
+    color: string;
+    values: number[];
+  }
+  let raw: RawTile[] = [];
+  let by: TreemapData["by"] = "group";
+
+  if (panel.countries.length >= 2) {
+    by = "country";
+    const palette = [COUNTRY_BASE_COLOR, ...COUNTRY_COMPARE_COLORS, "#4f74d8", "#7d9fe8", "#c2673d", "#9a3412", "#5b6b80", "#e3b04b"];
+    const cells = crossSection(primaryY(panel), panel);
+    raw = cells.map((cell, index) => ({
+      label: cell.name,
+      color: palette[index % palette.length],
+      values: [cell.value],
+    }));
+  } else if (panel.group === "pole") {
+    by = "variable";
+    raw = panelY(panel)
+      .map((short) => ({
+        label: shortLabel(short),
+        color: POLE_COLORS[poleOf(short)] ?? COLORS[0],
+        values: crossSection(short, panel).map((cell) => cell.value),
+      }))
+      .filter((item) => item.values.length > 0);
+  } else {
+    const cells = crossSection(primaryY(panel), panel);
+    raw = groupDefs(panel.group)
+      .map((group) => ({
+        label: group.label,
+        color: group.color,
+        values: cells.filter((cell) => groupKeyOfCell(panel, cell) === group.value).map((cell) => cell.value),
+      }))
+      .filter((item) => item.values.length > 0);
+  }
+
+  if (!raw.length) return null;
+  const allValues = raw.flatMap((item) => item.values);
+  const useSum = allValues.every((value) => value >= 0) && allValues.some((value) => value > 0);
+  const tiles = raw
+    .map((item) => ({
+      label: item.label,
+      color: item.color,
+      value: useSum ? sum(item.values) : item.values.length,
+    }))
+    .filter((tile) => tile.value > 0)
+    .sort((a, b) => b.value - a.value);
+  return tiles.length ? { tiles, mode: useSum ? "sum" : "count", by } : null;
+}
+
+function squarify(tiles: TreemapTile[], x: number, y: number, width: number, height: number): TreemapRect[] {
+  const total = sum(tiles.map((tile) => tile.value));
+  if (!(total > 0) || !(width > 0) || !(height > 0)) return [];
+  const items = tiles.map((tile) => ({ tile, area: (tile.value / total) * width * height })).filter((item) => item.area > 0);
+  const rects: TreemapRect[] = [];
+  let index = 0;
+  let cx = x;
+  let cy = y;
+  let cw = width;
+  let ch = height;
+
+  const worst = (row: typeof items, side: number): number => {
+    const areaSum = sum(row.map((item) => item.area));
+    const largest = Math.max(...row.map((item) => item.area));
+    const smallest = Math.min(...row.map((item) => item.area));
+    if (areaSum <= 0 || largest <= 0 || smallest <= 0 || side <= 0) return Number.POSITIVE_INFINITY;
+    return Math.max((side * side * largest) / (areaSum * areaSum), (areaSum * areaSum) / (side * side * smallest));
+  };
+
+  while (index < items.length && cw > 0.01 && ch > 0.01) {
+    const side = Math.min(cw, ch);
+    const row = [items[index]];
+    index += 1;
+    while (index < items.length && worst([...row, items[index]], side) <= worst(row, side)) {
+      row.push(items[index]);
+      index += 1;
+    }
+    const rowArea = sum(row.map((item) => item.area));
+    if (cw >= ch) {
+      const colWidth = Math.min(cw, rowArea / ch);
+      let yy = cy;
+      for (const item of row) {
+        const rectHeight = Math.min(ch - (yy - cy), item.area / Math.max(colWidth, 0.001));
+        rects.push({ tile: item.tile, x: cx, y: yy, w: colWidth, h: Math.max(0, rectHeight), share: item.tile.value / total });
+        yy += Math.max(0, rectHeight);
+      }
+      cx += colWidth;
+      cw -= colWidth;
+    } else {
+      const rowHeight = Math.min(ch, rowArea / cw);
+      let xx = cx;
+      for (const item of row) {
+        const rectWidth = Math.min(cw - (xx - cx), item.area / Math.max(rowHeight, 0.001));
+        rects.push({ tile: item.tile, x: xx, y: cy, w: Math.max(0, rectWidth), h: rowHeight, share: item.tile.value / total });
+        xx += Math.max(0, rectWidth);
+      }
+      cy += rowHeight;
+      ch -= rowHeight;
+    }
+  }
+  return rects;
+}
+
+function radarCountrySeries(panel: PanelModel): { iso3: string; name: string; color: string; values: (number | null)[] }[] | null {
+  const axes = radarAxes(panel);
+  if (axes.length < 3) return null;
+  let chosen: CountryProfile[] = [];
+  if (panel.countries.length) {
+    chosen = panel.countries
+      .map((iso) => profileByIso.get(iso))
+      .filter((profile): profile is CountryProfile => !!profile && inScope(profile, panel));
+  } else {
+    chosen = [...crossSection(primaryY(panel), panel)]
+      .sort((a, b) => b.value - a.value)
+      .slice(0, RADAR_COUNTRY_LIMIT)
+      .map((cell) => profileByIso.get(cell.iso3))
+      .filter((profile): profile is CountryProfile => !!profile);
+  }
+  if (!chosen.length) return null;
+  const palette = [COUNTRY_BASE_COLOR, ...COUNTRY_COMPARE_COLORS, "#4f74d8", "#7d9fe8", "#c2673d"];
+  const series = chosen.slice(0, RADAR_COUNTRY_LIMIT).map((profile, index) => ({
+    iso3: profile.iso3,
+    name: profile.name,
+    color: palette[index % palette.length],
+    values: axes.map((short) => {
+      const value = countryNormalized(profile, short, panel);
+      return value == null ? null : round1(value);
+    }),
+  }));
+  return series.some((item) => item.values.some((value) => value != null)) ? series : null;
+}
+
 // ── Insights par panneau ────────────────────────────────────────────────────
 
 function panelInsight(panel: PanelModel): PanelInsight {
@@ -934,10 +1218,23 @@ function panelInsight(panel: PanelModel): PanelInsight {
     const bins = data ? data.edges.length - 1 : 0;
     return { n: crossSection(primaryY(panel), panel).length, r: null, extra: `${bins} bins · ${panel.year}` };
   }
-  if (panel.chart === "donut") {
+  if (panel.chart === "donut" || panel.chart === "pie") {
     const data = donutData(panel);
     const mode = data?.mode === "count" ? "effectifs" : "somme";
     return { n: data?.labels.length ?? 0, r: null, extra: `${mode} · ${panel.year}` };
+  }
+  if (panel.chart === "treemap") {
+    const data = treemapData(panel);
+    const mode = data?.mode === "count" ? "effectifs" : "somme";
+    return { n: data?.tiles.length ?? 0, r: null, extra: `${mode} · ${panel.year}` };
+  }
+  if (panel.chart === "radarCountries") {
+    const series = radarCountrySeries(panel);
+    return { n: series?.length ?? 0, r: null, extra: `${panel.year} · 0–100` };
+  }
+  if (panel.chart === "combo") {
+    const ys = panelY(panel);
+    return { n: barCells(panel).slice(0, COMBO_BAR_LIMIT).length, r: null, extra: `${panel.year} · ${ys.length > 1 ? "2 axes" : "1 var. Y"}` };
   }
   if (panel.chart === "heatmap") {
     return { n: heatmapVariables(panel).length, r: null, extra: `${panel.year} · Pearson` };
@@ -1011,10 +1308,10 @@ function buildScatter(panel: PanelModel): BuildResult {
   const isBubble = panel.chart === "bubble";
   const yShort = primaryY(panel);
   const rows = scatterRows(panel);
-  if (rows.length < 3) {
+  if (!rows.length) {
     return {
       message:
-        "Pas assez de pays communs aux deux variables (minimum 3). Élargissez les filtres ou activez les valeurs imputées.",
+        "Aucun pays ne réunit les deux variables pour cette année. Élargissez les filtres ou activez les valeurs imputées.",
     };
   }
 
@@ -1050,13 +1347,13 @@ function buildScatter(panel: PanelModel): BuildResult {
     });
   }
 
-  const regression = linearRegression(
-    rows.map((row) => row.x),
-    rows.map((row) => row.y)
-  );
   const minX = Math.min(...rows.map((row) => row.x));
   const maxX = Math.max(...rows.map((row) => row.x));
-  if (maxX > minX) {
+  if (rows.length >= 3 && maxX > minX) {
+    const regression = linearRegression(
+      rows.map((row) => row.x),
+      rows.map((row) => row.y)
+    );
     datasets.push({
       type: "line",
       label: `Tendance OLS (r = ${regression.r.toFixed(2)})`,
@@ -1377,20 +1674,56 @@ function buildHistogram(panel: PanelModel): BuildResult {
   };
 }
 
-function buildDonut(panel: PanelModel): BuildResult {
+/** Étiquettes de pourcentage dessinées directement sur les secteurs. */
+const sliceLabelsPlugin = {
+  id: "studioSliceLabels",
+  afterDatasetsDraw(chart: any) {
+    const meta = chart.getDatasetMeta(0);
+    const values: number[] = (chart.data?.datasets?.[0]?.data ?? []).map((value: unknown) => Number(value));
+    const total = values.reduce((acc, value) => acc + (Number.isFinite(value) && value > 0 ? value : 0), 0);
+    if (!meta?.data?.length || !(total > 0)) return;
+    const ctx = chart.ctx as CanvasRenderingContext2D;
+    ctx.save();
+    ctx.font = "700 9.5px Manrope, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    meta.data.forEach((arc: any, index: number) => {
+      const value = values[index];
+      if (!Number.isFinite(value) || value <= 0) return;
+      const share = value / total;
+      if (share < 0.055) return;
+      const angle = (arc.startAngle + arc.endAngle) / 2;
+      const radius = (arc.innerRadius + arc.outerRadius) / 2;
+      const x = arc.x + Math.cos(angle) * radius;
+      const y = arc.y + Math.sin(angle) * radius;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      const label = `${Math.round(share * 100)} %`;
+      const width = ctx.measureText(label).width + 8;
+      ctx.fillStyle = "rgba(11, 18, 32, 0.58)";
+      ctx.beginPath();
+      ctx.roundRect(x - width / 2, y - 7, width, 14, 7);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(label, x, y + 0.5);
+    });
+    ctx.restore();
+  },
+};
+
+function buildPieLike(panel: PanelModel, chart: "donut" | "pie"): BuildResult {
   const data = donutData(panel);
   if (!data) {
     return { message: "Pas assez de données pour calculer une répartition." };
   }
   return {
     config: {
-      type: "doughnut",
+      type: chart === "pie" ? "pie" : "doughnut",
       data: {
         labels: data.labels,
         datasets: [
           {
             data: data.values,
-            backgroundColor: data.colors.map((color) => withAlpha(color, 0.82)),
+            backgroundColor: data.colors.map((color) => withAlpha(color, 0.86)),
             borderColor: "#ffffff",
             borderWidth: 2,
             hoverOffset: 6,
@@ -1400,7 +1733,7 @@ function buildDonut(panel: PanelModel): BuildResult {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: "62%",
+        ...(chart === "donut" ? { cutout: "58%" } : {}),
         layout: { padding: { top: 4, right: 6, bottom: 0, left: 6 } },
         plugins: {
           legend: {
@@ -1413,13 +1746,204 @@ function buildDonut(panel: PanelModel): BuildResult {
             callbacks: {
               label: (context: any) => {
                 const value = Number(context.raw);
+                const total = data.values.reduce((acc, item) => acc + item, 0);
+                const share = total > 0 ? ` (${((value / total) * 100).toFixed(1).replace(".", ",")} %)` : "";
                 const formatted = data.mode === "sum" ? compactNumber(value) : `${value} pays`;
-                return `${context.label ?? ""} : ${formatted}`;
+                return `${context.label ?? ""} : ${formatted}${share}`;
               },
             },
           },
         },
       },
+      plugins: [sliceLabelsPlugin],
+    },
+  };
+}
+
+function buildDonut(panel: PanelModel): BuildResult {
+  return buildPieLike(panel, "donut");
+}
+
+function buildPie(panel: PanelModel): BuildResult {
+  return buildPieLike(panel, "pie");
+}
+
+function buildCombo(panel: PanelModel): BuildResult {
+  const ys = panelY(panel);
+  if (ys.length < 2) {
+    return {
+      message:
+        "Le combo superpose une courbe : ajoutez une 2e variable Y dans le panneau « Visualisation » (1re Y = barres, 2e Y = courbe).",
+    };
+  }
+  const [yBar, yLine] = ys;
+  const cells = barCells(panel);
+  if (!cells.length) {
+    return { message: "Aucun pays ne dispose de la première variable Y pour cette année." };
+  }
+  const top = cells.slice(0, COMBO_BAR_LIMIT);
+  const lineMap = new Map(crossSection(yLine, panel).map((cell) => [cell.iso3, cell.value] as const));
+  const labels = top.map((cell) => cell.name);
+  const barMeta = indicator(yBar);
+  const lineMeta = indicator(yLine);
+
+  return {
+    config: {
+      type: "bar",
+      data: {
+        labels,
+        datasets: [
+          {
+            type: "bar",
+            label: `${shortLabel(yBar)} (barres)`,
+            data: top.map((cell) => cell.value),
+            yAxisID: "y",
+            backgroundColor: withAlpha("#1d4ed8", 0.76),
+            borderColor: "#1d4ed8",
+            borderWidth: 1,
+            borderRadius: 5,
+            borderSkipped: false,
+            maxBarThickness: 24,
+            order: 2,
+          },
+          {
+            type: "line",
+            label: `${shortLabel(yLine)} (courbe)`,
+            data: top.map((cell) => lineMap.get(cell.iso3) ?? null),
+            yAxisID: "y1",
+            borderColor: "#b45309",
+            backgroundColor: "#b45309",
+            borderWidth: 2.2,
+            pointRadius: 3,
+            pointHoverRadius: 5,
+            pointBackgroundColor: "#ffffff",
+            pointBorderColor: "#b45309",
+            pointBorderWidth: 1.6,
+            tension: 0.25,
+            spanGaps: true,
+            order: 1,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 4, right: 4, bottom: 0, left: 0 } },
+        interaction: { mode: "index", intersect: false },
+        scales: {
+          x: {
+            ticks: {
+              color: textColor(),
+              font: { size: 8.5 },
+              autoSkip: false,
+              maxRotation: 38,
+              minRotation: 28,
+            },
+            grid: { display: false },
+            border: { display: false },
+          },
+          y: {
+            ...linearAxis(axisTitle(yBar)),
+            position: "left",
+          },
+          y1: {
+            ...linearAxis(axisTitle(yLine)),
+            position: "right",
+            grid: { display: false },
+          },
+        },
+        plugins: {
+          legend: legendOptions(),
+          tooltip: {
+            ...tooltipOptions(),
+            callbacks: {
+              title: (items: any[]) => items[0]?.label ?? "",
+              label: (context: any) => {
+                const value = Number(context.raw);
+                if (context.dataset?.yAxisID === "y1") {
+                  return `${lineMeta.name} : ${formatValue(value, yLine)}`;
+                }
+                return `${barMeta.name} : ${formatValue(value, yBar)}`;
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+function buildRadarCountries(panel: PanelModel): BuildResult {
+  const axes = radarAxes(panel);
+  if (axes.length < 3) {
+    return { message: "Le radar pays nécessite au moins 3 variables disponibles dans le jeu de données." };
+  }
+  const series = radarCountrySeries(panel);
+  if (!series) {
+    return { message: "Aucune donnée normalisable pour cette sélection de pays." };
+  }
+  const datasets: any[] = series.map((item) => ({
+    label: item.name,
+    data: item.values,
+    borderColor: item.color,
+    backgroundColor: withAlpha(item.color, 0.14),
+    borderWidth: 2,
+    pointRadius: 2.5,
+    pointHoverRadius: 4.5,
+    pointBackgroundColor: item.color,
+    pointBorderColor: item.color,
+    fill: series.length === 1,
+    spanGaps: false,
+  }));
+  if (series.length === 1) {
+    const reference = axes.map((short) => {
+      const value = peerNormalizedMean(short, panel);
+      return value == null ? null : round1(value);
+    });
+    if (reference.some((value) => value != null)) {
+      datasets.push({
+        label: panel.region === "all" && panel.income === "all" ? "Moyenne Afrique" : "Moyenne du périmètre",
+        data: reference,
+        borderColor: "#94a3b8",
+        backgroundColor: "rgba(148, 163, 184, 0.08)",
+        borderWidth: 1.6,
+        borderDash: [5, 4],
+        pointRadius: 0,
+        pointHoverRadius: 3,
+        fill: false,
+        spanGaps: false,
+      });
+    }
+  }
+
+  const options: any = radarOpts();
+  options.scales.r.min = 0;
+  options.scales.r.max = 100;
+  options.scales.r.ticks = { display: false, backdropColor: "transparent" };
+  options.scales.r.pointLabels = {
+    ...(options.scales.r.pointLabels || {}),
+    font: { size: 8.5, weight: 600 },
+  };
+  options.layout = { padding: { top: 4, bottom: 4, left: 26, right: 26 } };
+  options.plugins = {
+    ...(options.plugins || {}),
+    legend: legendOptions(),
+    tooltip: {
+      ...tooltipOptions(),
+      callbacks: {
+        label: (context: any) => {
+          const value = Number(context.raw);
+          return Number.isFinite(value) ? `${context.dataset?.label ?? ""} : ${value.toFixed(1)} / 100` : "";
+        },
+      },
+    },
+  };
+
+  return {
+    config: {
+      type: "radar",
+      data: { labels: axes.map((short) => shortLabel(short)), datasets },
+      options,
     },
   };
 }
@@ -1593,6 +2117,8 @@ function buildPanelConfig(panel: PanelModel): BuildResult {
         return buildLine(panel, false);
       case "area":
         return buildLine(panel, true);
+      case "combo":
+        return buildCombo(panel);
       case "bar":
         return buildBar(panel);
       case "groupedBar":
@@ -1603,8 +2129,12 @@ function buildPanelConfig(panel: PanelModel): BuildResult {
         return buildHistogram(panel);
       case "donut":
         return buildDonut(panel);
+      case "pie":
+        return buildPie(panel);
       case "radar":
         return buildRadar(panel);
+      case "radarCountries":
+        return buildRadarCountries(panel);
       case "polarArea":
         return buildPolar(panel);
       default:
@@ -1768,12 +2298,78 @@ function buildBoxSvg(boxes: BoxDatum[]): string {
   return parts.join("");
 }
 
+function hexIsLight(hex: string): boolean {
+  const clean = hex.replace("#", "");
+  const full = clean.length === 3 ? clean.split("").map((char) => char + char).join("") : clean;
+  const value = Number.parseInt(full, 16);
+  if (!Number.isFinite(value)) return false;
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 168;
+}
+
+function buildTreemapSvg(data: TreemapData): string {
+  const width = 560;
+  const height = 300;
+  const gap = 2;
+  const rects = squarify(data.tiles, 0, 0, width, height);
+  const parts: string[] = [];
+  parts.push(
+    `<svg viewBox="0 0 ${width} ${height}" class="block h-full w-full" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Treemap des poids relatifs" xmlns="http://www.w3.org/2000/svg">`
+  );
+  parts.push(`<rect x="0" y="0" width="${width}" height="${height}" rx="10" fill="#ffffff"/>`);
+
+  rects.forEach((rect) => {
+    const x = rect.x + gap / 2;
+    const y = rect.y + gap / 2;
+    const w = Math.max(1, rect.w - gap);
+    const h = Math.max(1, rect.h - gap);
+    if (w < 2 || h < 2) return;
+    const share = Math.round(rect.share * 100);
+    const fill = withAlpha(rect.tile.color, 0.9);
+    const foreground = hexIsLight(rect.tile.color) ? "#0b1220" : "#ffffff";
+    const valueText = data.mode === "sum" ? compactNumber(rect.tile.value) : `${rect.tile.value} val.`;
+    const title = `${rect.tile.label} — ${valueText} (${share} %)`;
+    parts.push(`<g><title>${esc(title)}</title>`);
+    parts.push(
+      `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="4" fill="${fill}"/>`
+    );
+    const labelRoom = Math.max(0, Math.floor((w - 14) / 5.4));
+    if (labelRoom >= 3 && h >= 22) {
+      const name = truncate(rect.tile.label, Math.min(labelRoom, 26));
+      parts.push(
+        `<text x="${(x + 8).toFixed(1)}" y="${(y + 16).toFixed(1)}" font-family="Manrope, system-ui, sans-serif" font-size="10" font-weight="700" fill="${foreground}">${esc(name)}</text>`
+      );
+    }
+    if (h >= 40 && w >= 92) {
+      const detail = `${valueText} · ${share} %`;
+      parts.push(
+        `<text x="${(x + 8).toFixed(1)}" y="${(y + 31).toFixed(1)}" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="600" fill="${foreground}" opacity="0.86">${esc(detail)}</text>`
+      );
+    } else if (h >= 24 && w >= 50 && share >= 4) {
+      parts.push(
+        `<text x="${(x + w - 8).toFixed(1)}" y="${(y + 16).toFixed(1)}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" fill="${foreground}" opacity="0.86">${share} %</text>`
+      );
+    }
+    parts.push("</g>");
+  });
+
+  parts.push("</svg>");
+  return parts.join("");
+}
+
 function renderCustomPanel(panel: PanelModel): BuildResult {
   try {
     if (panel.chart === "heatmap") {
       const data = heatmapData(panel);
       if (!data) return { message: "La heatmap nécessite au moins 2 variables valides (X + Y)." };
       return { svg: buildHeatmapSvg(data) };
+    }
+    if (panel.chart === "treemap") {
+      const data = treemapData(panel);
+      if (!data) return { message: "Pas assez de données pour dessiner un treemap (valeurs positives requises ou effectifs)." };
+      return { svg: buildTreemapSvg(data) };
     }
     const boxes = boxData(panel);
     if (!boxes) return { message: "Pas assez de valeurs (minimum 2) pour dessiner des boîtes à moustaches." };
@@ -1817,13 +2413,15 @@ function insightHtml(panel: PanelModel): string {
   const unit =
     panel.chart === "heatmap"
       ? "var."
-      : panel.chart === "donut"
+      : panel.chart === "donut" || panel.chart === "pie"
         ? "gr."
         : panel.chart === "box"
           ? "boîtes"
-          : panel.chart === "radar" || panel.chart === "polarArea"
-            ? "axes"
-            : "pays";
+          : panel.chart === "treemap"
+            ? "tuiles"
+            : panel.chart === "radar" || panel.chart === "polarArea"
+              ? "axes"
+              : "pays";
   const parts = [
     `<span class="inline-flex items-baseline gap-1"><b class="num text-[11.5px] font-bold text-ink">${insight.n}</b>${unit}</span>`,
   ];
@@ -1853,10 +2451,17 @@ function chipsHtml(panel: PanelModel): string {
   const more = ys.length > shown.length ? `<span class="font-mono text-[11px] text-muted/70">+${ys.length - shown.length}</span>` : "";
   const region = panel.region === "all" ? "Toutes régions" : REGION_LABELS[panel.region] ?? panel.region;
   const income = panel.income === "all" ? "Tous revenus" : INCOME_LABELS[panel.income] ?? panel.income;
+  const countriesLabel =
+    panel.countries.length === 0
+      ? "Tous pays"
+      : panel.countries.length === 1
+        ? profileByIso.get(panel.countries[0])?.name ?? panel.countries[0]
+        : `${panel.countries.length} pays`;
   const scopeChips = [
     scopeChipHtml(String(panel.year), `Année ${panel.year}`),
     scopeChipHtml(region, `Région : ${region}`),
     scopeChipHtml(income, `Revenu : ${income}`),
+    scopeChipHtml(countriesLabel, `Pays : ${countriesLabel}`),
     scopeChipHtml(
       panel.includeImputed ? "ML inclus" : "Observé seul",
       panel.includeImputed ? "Valeurs imputées incluses" : "Valeurs imputées exclues"
@@ -1868,13 +2473,12 @@ function chipsHtml(panel: PanelModel): string {
 function panelCardHtml(panel: PanelModel, index: number, total: number): string {
   const isActive = panel.id === activePanelId;
   const custom = isCustomType(panel.chart);
-  const widthClass = panel.width === 2 ? "lg:col-span-2" : "";
   const activeClass = isActive ? "border-cyan/60 ring-1 ring-cyan/20" : "border-border hover:border-border/90";
-  const heightClass = panel.width === 2 ? "h-[300px] sm:h-[350px]" : "h-[260px] sm:h-[300px]";
+  const heightClass = "h-[260px] sm:h-[300px] xl:h-[340px]";
   const title = displayTitle(panel);
   const subtitle = panelSubtitle(panel);
 
-  return `<article data-panel-id="${panel.id}" data-panel-chart="${panel.chart}" class="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-surface/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors ${widthClass} ${activeClass}">
+  return `<article data-panel-id="${panel.id}" data-panel-chart="${panel.chart}" class="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-surface/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.03)] transition-colors ${activeClass}">
     <header class="flex items-start gap-2 border-b border-border/70 px-3 py-2.5">
       <div class="min-w-0 flex-1">
         <button type="button" data-action="activate" class="flex w-full min-w-0 items-start gap-2 text-left" title="Activer ce panneau pour l'export">
@@ -1894,7 +2498,6 @@ function panelCardHtml(panel: PanelModel, index: number, total: number): string 
         ${iconButton("duplicate", "Dupliquer", ICONS.duplicate)}
         ${iconButton("up", "Monter", ICONS.up, { disabled: index === 0 })}
         ${iconButton("down", "Descendre", ICONS.down, { disabled: index === total - 1 })}
-        <button type="button" data-action="width" title="${panel.width === 1 ? `Élargir sur 2 colonnes (${panel.width}c)` : `Réduire à 1 colonne (${panel.width}c)`}" aria-label="${panel.width === 1 ? `Élargir sur 2 colonnes (${panel.width}c)` : `Réduire à 1 colonne (${panel.width}c)`}" class="flex h-6 shrink-0 items-center justify-center gap-0.5 rounded-md px-1 text-muted transition-colors hover:bg-surface-2 hover:text-cyan">${ICONS.width}<span class="font-mono text-[11px] font-bold">${panel.width}c</span></button>
         ${iconButton("remove", "Supprimer le panneau", ICONS.trash)}
       </div>
     </header>
@@ -1978,13 +2581,16 @@ function renderPanelChart(panel: PanelModel): void {
 function updateStatus(): void {
   const status = byId("studio-status");
   const active = activePanel();
+  const page = activePage();
+  const prefix = page ? `${page.name} · ` : "";
   if (!panels.length) {
-    status.textContent = "Aucun graphique — ajoutez-en un ou choisissez un preset.";
+    status.textContent = `${prefix}aucun graphique — ajoutez-en un ou choisissez un modèle.`;
   } else if (active) {
-    status.textContent = `${panels.length} graphique${panels.length > 1 ? "s" : ""} · actif : ${displayTitle(active)}`;
+    status.textContent = `${prefix}${panels.length} graphique${panels.length > 1 ? "s" : ""} · actif : ${displayTitle(active)}`;
   } else {
-    status.textContent = `${panels.length} graphique${panels.length > 1 ? "s" : ""}`;
+    status.textContent = `${prefix}${panels.length} graphique${panels.length > 1 ? "s" : ""}`;
   }
+  syncPageButtons();
 }
 
 function syncExportButtons(): void {
@@ -2012,6 +2618,8 @@ function renderGrid(): void {
     empty.style.display = "flex";
     updateStatus();
     syncExportButtons();
+    syncVisualsPanel();
+    if (!renamingPageId) renderPageTabs();
     return;
   }
 
@@ -2022,6 +2630,263 @@ function renderGrid(): void {
   panels.forEach(renderPanelChart);
   updateStatus();
   syncExportButtons();
+  syncVisualsPanel();
+  if (!renamingPageId) renderPageTabs();
+}
+
+// ── Pages du studio (pagination façon Power BI) ─────────────────────────────
+
+function activePage(): StudioPage | undefined {
+  return pages.find((page) => page.id === activePageId) ?? pages[0];
+}
+
+function saveCurrentPageState(): void {
+  const current = activePage();
+  if (current) current.activePanelId = activePanelId;
+}
+
+function syncPageButtons(): void {
+  const rename = document.getElementById("btn-rename-page") as HTMLButtonElement | null;
+  const duplicate = document.getElementById("btn-duplicate-page") as HTMLButtonElement | null;
+  const remove = document.getElementById("btn-delete-page") as HTMLButtonElement | null;
+  const hasPage = !!activePage();
+  if (rename) rename.disabled = !hasPage;
+  if (duplicate) duplicate.disabled = !hasPage;
+  if (remove) {
+    remove.disabled = !hasPage || pages.length <= 1;
+    remove.title = pages.length <= 1 ? "Au moins une page est requise" : "Supprimer la page active";
+  }
+}
+
+function renderPageTabs(): void {
+  const container = document.getElementById("page-tabs");
+  if (!container) return;
+  container.innerHTML = pages
+    .map((page) => {
+      const active = page.id === activePageId;
+      if (renamingPageId === page.id) {
+        return `<input data-page-name-input="${esc(page.id)}" type="text" maxlength="32" value="${esc(page.name)}" aria-label="Nom de la page" class="h-7 w-[164px] shrink-0 rounded-lg border border-cyan/60 bg-white px-2 text-[11px] font-bold text-ink outline-none" />`;
+      }
+      const count = page.panels.length;
+      return `<div class="inline-flex shrink-0 items-center rounded-lg border transition-colors ${active ? "border-cyan/55 bg-cyan/[0.08]" : "border-transparent hover:border-border hover:bg-surface-2/70"}">
+        <button type="button" role="tab" aria-selected="${active}" data-page-tab="${esc(page.id)}" title="${esc(page.name)} — double-clic pour renommer" class="inline-flex h-7 max-w-[200px] items-center gap-1.5 rounded-lg pl-2.5 pr-1.5 text-[11px] font-bold ${active ? "text-cyan" : "text-muted hover:text-ink"}">
+          <span class="truncate">${esc(page.name)}</span>
+          <span class="rounded px-1 font-mono text-[9px] font-bold ${active ? "bg-cyan/15 text-cyan" : "bg-surface-2 text-muted/70"}">${count}</span>
+        </button>
+        ${
+          pages.length > 1
+            ? `<button type="button" data-page-delete="${esc(page.id)}" title="Supprimer ${esc(page.name)}" aria-label="Supprimer la page ${esc(page.name)}" class="mr-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-muted/70 transition-colors hover:bg-error/10 hover:text-error"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`
+            : ""
+        }
+      </div>`;
+    })
+    .join("");
+  if (renamingPageId) {
+    const input = container.querySelector<HTMLInputElement>("[data-page-name-input]");
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.select();
+    });
+  }
+  syncPageButtons();
+}
+
+function loadPage(page: StudioPage): void {
+  closeSides();
+  activePageId = page.id;
+  panels = page.panels;
+  activePanelId =
+    page.activePanelId && page.panels.some((panel) => panel.id === page.activePanelId)
+      ? page.activePanelId
+      : page.panels[0]?.id ?? null;
+  page.activePanelId = activePanelId;
+  renamingPageId = null;
+  editingId = null;
+  renderPageTabs();
+  renderGrid();
+  syncFilterPanel();
+}
+
+function uniquePageName(base: string): string {
+  const names = new Set(pages.map((page) => page.name.toLowerCase()));
+  const clean = base.replace(/\s+/g, " ").trim().slice(0, 32) || "Page";
+  if (!names.has(clean.toLowerCase())) return clean;
+  let index = 2;
+  while (names.has(`${clean} ${index}`.toLowerCase())) index += 1;
+  return `${clean} ${index}`.slice(0, 32);
+}
+
+function createPage(name: string): StudioPage {
+  pageSeq += 1;
+  const page: StudioPage = { id: `page-${pageSeq}`, name, panels: [], activePanelId: null };
+  pages.push(page);
+  return page;
+}
+
+function nextDefaultPageName(): string {
+  const names = new Set(pages.map((page) => page.name.toLowerCase()));
+  let index = pages.length + 1;
+  while (names.has(`page ${index}`)) index += 1;
+  return `Page ${index}`;
+}
+
+function addPage(): void {
+  saveCurrentPageState();
+  const page = createPage(uniquePageName(nextDefaultPageName()));
+  loadPage(page);
+  showToast(`« ${page.name} » ajoutée.`);
+}
+
+function duplicateActivePage(): void {
+  const source = activePage();
+  if (!source) return;
+  saveCurrentPageState();
+  const index = pages.indexOf(source);
+  const idMap = new Map<string, string>();
+  const copies = source.panels.map((panel) => {
+    const copy = makePanel({
+      title: panel.title,
+      chart: panel.chart,
+      x: panel.x,
+      y: [...panel.y],
+      size: panel.size,
+      year: panel.year,
+      region: panel.region,
+      income: panel.income,
+      includeImputed: panel.includeImputed,
+      countries: [...panel.countries],
+      group: panel.group,
+      width: panel.width,
+    });
+    idMap.set(panel.id, copy.id);
+    return copy;
+  });
+  pageSeq += 1;
+  const page: StudioPage = {
+    id: `page-${pageSeq}`,
+    name: uniquePageName(`${source.name} (copie)`),
+    panels: copies,
+    activePanelId: source.activePanelId
+      ? idMap.get(source.activePanelId) ?? copies[0]?.id ?? null
+      : copies[0]?.id ?? null,
+  };
+  pages.splice(index + 1, 0, page);
+  loadPage(page);
+  showToast(`Page dupliquée : « ${page.name} ».`);
+}
+
+function deletePage(id: string): void {
+  if (pages.length <= 1) {
+    showToast("Au moins une page est requise.");
+    return;
+  }
+  const index = pages.findIndex((page) => page.id === id);
+  if (index < 0) return;
+  const [removed] = pages.splice(index, 1);
+  if (activePageId === id) {
+    loadPage(pages[Math.min(index, pages.length - 1)]);
+  } else {
+    renderPageTabs();
+  }
+  showToast(`Page « ${removed.name} » supprimée.`);
+}
+
+function deleteActivePage(): void {
+  const page = activePage();
+  if (page) deletePage(page.id);
+}
+
+function startPageRename(id?: string): void {
+  const page = id ? pages.find((item) => item.id === id) : activePage();
+  if (!page) return;
+  if (page.id !== activePageId) {
+    saveCurrentPageState();
+    loadPage(page);
+  }
+  renamingPageId = page.id;
+  renderPageTabs();
+}
+
+function commitPageRename(save: boolean): void {
+  const targetId = renamingPageId;
+  if (!targetId) return;
+  const input = document.querySelector<HTMLInputElement>("[data-page-name-input]");
+  const raw = input?.value ?? "";
+  renamingPageId = null;
+  const page = pages.find((item) => item.id === targetId);
+  if (save && page) {
+    const clean = raw.replace(/\s+/g, " ").trim().slice(0, 32);
+    if (clean && clean !== page.name) {
+      page.name = clean;
+      showToast("Page renommée.");
+    }
+  }
+  renderPageTabs();
+  updateStatus();
+}
+
+function bindPages(): void {
+  const tabs = byId("page-tabs");
+  tabs.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const deleteButton = target.closest<HTMLElement>("[data-page-delete]");
+    if (deleteButton) {
+      event.stopPropagation();
+      deletePage(deleteButton.dataset.pageDelete ?? "");
+      return;
+    }
+    const tab = target.closest<HTMLElement>("[data-page-tab]");
+    if (!tab) return;
+    const id = tab.dataset.pageTab ?? "";
+    if (id === activePageId) return;
+    const page = pages.find((item) => item.id === id);
+    if (!page) return;
+    saveCurrentPageState();
+    loadPage(page);
+  });
+
+  tabs.addEventListener("dblclick", (event) => {
+    const target = event.target as HTMLElement;
+    if (target.closest("[data-page-delete]")) return;
+    const tab = target.closest<HTMLElement>("[data-page-tab]");
+    if (tab) startPageRename(tab.dataset.pageTab ?? "");
+  });
+
+  tabs.addEventListener("keydown", (event) => {
+    const target = event.target as HTMLElement;
+    if (target.matches("[data-page-name-input]")) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        commitPageRename(true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        commitPageRename(false);
+      }
+      return;
+    }
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const tab = target.closest<HTMLElement>("[data-page-tab]");
+    if (!tab) return;
+    const current = pages.findIndex((page) => page.id === tab.dataset.pageTab);
+    if (current < 0) return;
+    event.preventDefault();
+    const step = event.key === "ArrowRight" ? 1 : -1;
+    const next = pages[(current + step + pages.length) % pages.length];
+    saveCurrentPageState();
+    loadPage(next);
+    document.querySelector<HTMLElement>(`[data-page-tab="${next.id}"]`)?.focus();
+  });
+
+  tabs.addEventListener("focusout", (event) => {
+    const target = event.target as HTMLElement;
+    if (target.matches("[data-page-name-input]")) commitPageRename(true);
+  });
+
+  byId("btn-add-page").addEventListener("click", addPage);
+  byId("btn-rename-page").addEventListener("click", () => startPageRename());
+  byId("btn-duplicate-page").addEventListener("click", duplicateActivePage);
+  byId("btn-delete-page").addEventListener("click", deleteActivePage);
 }
 
 function setActivePanel(id: string | null): void {
@@ -2036,6 +2901,8 @@ function setActivePanel(id: string | null): void {
   });
   updateStatus();
   syncExportButtons();
+  syncVisualsPanel();
+  syncFilterPanel();
 }
 
 // ── Actions structurelles ───────────────────────────────────────────────────
@@ -2046,7 +2913,7 @@ function addPanel(seed: Partial<PanelModel> = {}, options: { silent?: boolean; o
   activePanelId = panel.id;
   renderGrid();
   requestAnimationFrame(() => {
-    document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`)?.scrollIntoView({ block: "nearest" });
   });
   if (options.openConfig) {
     openDrawer(panel);
@@ -2069,6 +2936,7 @@ function duplicatePanel(id: string): void {
     region: source.region,
     income: source.income,
     includeImputed: source.includeImputed,
+    countries: [...source.countries],
     group: source.group,
     width: source.width,
   });
@@ -2084,13 +2952,6 @@ function movePanel(id: string, direction: -1 | 1): void {
   if (index < 0 || target < 0 || target >= panels.length) return;
   const [panel] = panels.splice(index, 1);
   panels.splice(target, 0, panel);
-  renderGrid();
-}
-
-function togglePanelWidth(id: string): void {
-  const panel = panelById(id);
-  if (!panel) return;
-  panel.width = panel.width === 1 ? 2 : 1;
   renderGrid();
 }
 
@@ -2231,6 +3092,55 @@ function paintDraftTypes(): void {
   });
 }
 
+function yHintFor(type: ChartKind): string {
+  switch (type) {
+    case "scatter":
+    case "bubble":
+    case "bar":
+    case "histogram":
+      return "Seule la 1re variable Y est utilisée par ce type.";
+    case "line":
+    case "area":
+      return "Une courbe par variable Y (moyenne du périmètre) si plusieurs Y.";
+    case "groupedBar":
+    case "stackedBar":
+      return "Une série / une strate par variable Y (top 10 pays).";
+    case "combo":
+      return "1re Y = barres (top 12 pays), 2e Y = courbe sur axe secondaire.";
+    case "donut":
+    case "pie":
+      return "En mode pôle, les parts sont calculées par variable Y ; sinon 1re Y.";
+    case "radar":
+      return "Axes = variables Y (complétées à 6 max si moins de 3).";
+    case "radarCountries":
+      return "Axes = variables Y ; polygones = pays filtrés (ou top 6 pays).";
+    case "polarArea":
+      return "Axes = variables Y (complétées si moins de 3).";
+    case "heatmap":
+      return "Matrice X + toutes les variables Y (7 max).";
+    case "treemap":
+      return "Poids par pays si 2+ pays filtrés, par groupe sinon (ou par variable en mode pôle).";
+    default:
+      return "En mode pôle : une boîte par variable Y ; sinon 1re variable Y par groupe.";
+  }
+}
+
+function updateCfgCountriesNote(countries: string[]): void {
+  const note = document.getElementById("cfg-countries-note");
+  if (!note) return;
+  if (!countries.length) {
+    note.textContent = "Pays : tous — modifiable dans la barre « Filtres ».";
+  } else if (countries.length === 1) {
+    note.textContent = `Pays : ${profileByIso.get(countries[0])?.name ?? countries[0]} (vue mono-pays) — modifiable dans « Filtres ».`;
+  } else {
+    const names = countries
+      .slice(0, 3)
+      .map((iso) => profileByIso.get(iso)?.name ?? iso)
+      .join(", ");
+    note.textContent = `Pays (${countries.length}) : ${names}${countries.length > 3 ? "…" : ""} — modifiable dans « Filtres ».`;
+  }
+}
+
 function syncDrawerHints(): void {
   const xUsed = draftType === "scatter" || draftType === "bubble" || draftType === "heatmap";
   const sizeUsed = draftType === "bubble";
@@ -2239,25 +3149,12 @@ function syncDrawerHints(): void {
   cfgSize().disabled = !sizeUsed;
   byId("hint-size").textContent = sizeUsed ? "rayon des bulles" : "non utilisée";
   byId("cfg-type-hint").textContent = CHART_NOTES[draftType];
-  byId("hint-y").textContent =
-    draftType === "scatter" || draftType === "bubble" || draftType === "bar" || draftType === "histogram"
-      ? "Seule la 1re variable Y est utilisée par ce type."
-      : draftType === "line" || draftType === "area"
-        ? "Une courbe par variable Y (moyenne Afrique) si plusieurs Y."
-        : draftType === "groupedBar" || draftType === "stackedBar"
-          ? "Une série / une strate par variable Y (top 10 pays)."
-          : draftType === "donut"
-            ? "En mode pôle, les parts sont calculées par variable Y."
-            : draftType === "radar" || draftType === "polarArea"
-              ? "Axes = variables Y (complétées si moins de 3)."
-              : draftType === "heatmap"
-                ? "Matrice X + toutes les variables Y (7 max)."
-                : "En mode pôle : une boîte par variable Y ; sinon 1re variable Y par groupe.";
+  byId("hint-y").textContent = yHintFor(draftType);
   byId("cfg-note").textContent =
-    "Le périmètre (année, région, revenu, imputées) est propre à ce panneau ; les autres ne bougent pas. " +
+    "Le périmètre (année, région, revenu, pays, imputées) est propre à ce panneau ; les autres ne bougent pas. " +
     (draftType === "bubble"
       ? "La taille est réservée aux bulles."
-      : draftType === "heatmap" || draftType === "box"
+      : isCustomType(draftType)
         ? "Ce type est rendu en SVG : export SVG disponible."
         : "");
   updateAutoTitlePlaceholder();
@@ -2282,6 +3179,9 @@ function syncDrawer(panel: PanelModel): void {
   cfgRegion().value = panel.region;
   cfgIncome().value = panel.income;
   cfgImputed().checked = panel.includeImputed;
+  updateCfgCountriesNote(panel.countries);
+  const activeName = document.getElementById("visuals-active-name");
+  if (activeName) activeName.textContent = `${displayTitle(panel)} · ${CHART_LABELS[panel.chart]}`;
   const selected = new Set(panelY(panel));
   cfgYList().querySelectorAll<HTMLInputElement>("input[data-y-key]").forEach((input) => {
     input.checked = selected.has(input.dataset.yKey ?? "");
@@ -2293,19 +3193,53 @@ function syncDrawer(panel: PanelModel): void {
   updateYCounter();
 }
 
+function isDesktopStudio(): boolean {
+  return window.matchMedia("(min-width: 1024px)").matches;
+}
+
+/** Affiche/masque le formulaire de configuration selon le panneau actif. */
+function syncVisualsPanel(): void {
+  const panel = activePanel();
+  const form = byId("panel-form");
+  const empty = byId("visuals-empty");
+  const name = byId("visuals-active-name");
+  if (panel && dataReady) {
+    form.classList.remove("hidden");
+    form.classList.add("flex");
+    empty.classList.add("hidden");
+    syncDrawer(panel);
+  } else {
+    form.classList.add("hidden");
+    form.classList.remove("flex");
+    empty.classList.remove("hidden");
+    editingId = null;
+    name.textContent = "Aucun panneau actif";
+  }
+}
+
 function openDrawer(panel: PanelModel): void {
   if (!dataReady) {
     showToast("Les variables sont encore en cours de chargement…");
     return;
   }
+  closeSides();
   syncDrawer(panel);
-  byId("panel-drawer").classList.remove("hidden");
+  const visuals = byId("studio-visuals");
+  if (!isDesktopStudio()) {
+    visuals.classList.add("is-open");
+    byId("studio-side-backdrop").classList.remove("hidden");
+  }
   requestAnimationFrame(() => cfgTitle().focus());
 }
 
 function closeDrawer(): void {
-  byId("panel-drawer").classList.add("hidden");
-  editingId = null;
+  byId("studio-visuals").classList.remove("is-open");
+  hideSideBackdropIfIdle();
+  if (isDesktopStudio() && dataReady) {
+    syncVisualsPanel();
+  } else {
+    editingId = null;
+  }
 }
 
 function applyDrawer(): void {
@@ -2327,7 +3261,7 @@ function applyDrawer(): void {
   panel.y = ys.slice(0, MAX_Y);
   panel.size = cfgSize().value;
   panel.group = cfgGroup().value as GroupKind;
-  panel.year = Number(cfgYear().value) || 2025;
+  panel.year = Number(cfgYear().value) || DEFAULT_SCOPE.year;
   panel.region = cfgRegion().value;
   panel.income = cfgIncome().value;
   panel.includeImputed = cfgImputed().checked;
@@ -2371,6 +3305,7 @@ function openPicker(): void {
     showToast("Les variables sont encore en cours de chargement…");
     return;
   }
+  closeSides();
   syncPicker();
   byId("variable-picker").classList.remove("hidden");
   requestAnimationFrame(() => byId<HTMLInputElement>("picker-search").focus());
@@ -2668,6 +3603,27 @@ function exportPanelCSV(id: string): void {
     return;
   }
 
+  if (panel.chart === "combo") {
+    const ys = panelY(panel);
+    const top = barCells(panel).slice(0, COMBO_BAR_LIMIT);
+    const lineShort = ys[1] ?? ys[0];
+    const lineMap = new Map(crossSection(lineShort, panel).map((cell) => [cell.iso3, cell.value] as const));
+    const headers = ["rank", "iso3", "country", "region", "income", "year", `y_${ys[0]}`, `y_${lineShort}`];
+    const rows = top.map((cell, index) => [
+      index + 1,
+      cell.iso3,
+      cell.name,
+      cell.region,
+      cell.income,
+      panel.year,
+      cell.value,
+      lineMap.get(cell.iso3) ?? null,
+    ]);
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
   if (panel.chart === "histogram") {
     const data = histogramData(panel);
     const headers = ["bin_start", "bin_end", "group", "count"];
@@ -2684,7 +3640,7 @@ function exportPanelCSV(id: string): void {
     return;
   }
 
-  if (panel.chart === "donut") {
+  if (panel.chart === "donut" || panel.chart === "pie") {
     const data = donutData(panel);
     const headers = ["group", "value", "share_pct", "mode", "year"];
     const rows: (string | number | null)[][] = [];
@@ -2695,6 +3651,36 @@ function exportPanelCSV(id: string): void {
         rows.push([label, value, total > 0 ? round2((value / total) * 100) : 0, data.mode, panel.year]);
       });
     }
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "treemap") {
+    const data = treemapData(panel);
+    const headers = ["label", "value", "share_pct", "mode", "dimension", "year"];
+    const rows: (string | number | null)[][] = [];
+    if (data) {
+      const total = data.tiles.reduce((acc, tile) => acc + tile.value, 0);
+      data.tiles.forEach((tile) => {
+        rows.push([tile.label, tile.value, total > 0 ? round2((tile.value / total) * 100) : 0, data.mode, data.by, panel.year]);
+      });
+    }
+    downloadCSV(`${base}.csv`, headers, rows);
+    showToast("CSV du panneau actif exporté.");
+    return;
+  }
+
+  if (panel.chart === "radarCountries") {
+    const axes = radarAxes(panel);
+    const series = radarCountrySeries(panel) ?? [];
+    const headers = ["country", "iso3", "indicator", "indicator_label", "normalized_value_0_100", "year"];
+    const rows: (string | number | null)[][] = [];
+    series.forEach((item) => {
+      axes.forEach((short, index) => {
+        rows.push([item.name, item.iso3, short, indicator(short).name, item.values[index] ?? null, panel.year]);
+      });
+    });
     downloadCSV(`${base}.csv`, headers, rows);
     showToast("CSV du panneau actif exporté.");
     return;
@@ -2784,35 +3770,177 @@ function exportPanelCSV(id: string): void {
   showToast("CSV du panneau actif exporté.");
 }
 
-// ── Filtres globaux ─────────────────────────────────────────────────────────
+// ── Barre latérale : filtres & pays ─────────────────────────────────────────
 
-function syncDefaultControls(): void {
-  byId<HTMLSelectElement>("flt-year").value = String(defaultScope.year);
-  byId<HTMLSelectElement>("flt-region").value = defaultScope.region;
-  byId<HTMLSelectElement>("flt-income").value = defaultScope.income;
-  byId<HTMLInputElement>("flt-imputed").checked = defaultScope.includeImputed;
-  updateDefaultsLabel();
+function activeScope(): PanelScope {
+  return activePanel() ?? defaultScope;
 }
 
-function updateDefaultsLabel(): void {
-  const label = document.getElementById("defaults-label");
-  if (!label) return;
-  const region = defaultScope.region === "all" ? "toutes régions" : REGION_LABELS[defaultScope.region] ?? defaultScope.region;
-  const income = defaultScope.income === "all" ? "tous revenus" : INCOME_LABELS[defaultScope.income] ?? defaultScope.income;
-  label.textContent =
-    String(defaultScope.year) +
-    " · " +
-    region +
-    (defaultScope.income !== "all" ? " · " + income : "") +
-    (defaultScope.includeImputed ? " · ML" : "");
+function countryNameForUi(iso: string): string {
+  return profileByIso.get(iso)?.name ?? iso;
+}
+
+function syncFilterPanel(): void {
+  const scope = activeScope();
+  byId<HTMLSelectElement>("flt-year").value = String(scope.year);
+  byId<HTMLSelectElement>("flt-region").value = scope.region;
+  byId<HTMLSelectElement>("flt-income").value = scope.income;
+  byId<HTMLInputElement>("flt-imputed").checked = scope.includeImputed;
+
+  document.querySelectorAll<HTMLElement>("[data-flt-target]").forEach((button) => {
+    button.dataset.active = String(button.dataset.fltTarget === filterTarget);
+  });
+
+  const countries = scope.countries ?? [];
+  const count = countries.length;
+  const total = profiles.length || 54;
+  const countBadge = byId("flt-countries-count");
+  countBadge.textContent = count === 0 ? "Tous" : `${count}/${total}`;
+  countBadge.className =
+    count === 0
+      ? "rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-blue-700"
+      : "rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-amber-800";
+
+  byId("flt-country-hint").textContent =
+    count === 0
+      ? "Aucun pays coché = tous les pays. Cochez un seul pays pour une vue mono-pays, plusieurs pour comparer."
+      : count === 1
+        ? `Vue mono-pays : ${countryNameForUi(countries[0])}. Décochez pour revenir à tous les pays.`
+        : `${count} pays ciblés : ${countries
+            .slice(0, 4)
+            .map(countryNameForUi)
+            .join(", ")}${count > 4 ? "…" : ""}.`;
+  byId("flt-country-total").textContent = `${total} pays`;
+
+  byId("flt-country-chips").innerHTML = countries
+    .map(
+      (iso) =>
+        `<button type="button" data-country-remove="${esc(iso)}" title="Retirer ${esc(countryNameForUi(iso))}" class="inline-flex max-w-full items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-800 transition-colors hover:border-blue-400 hover:bg-blue-100"><span class="truncate">${esc(countryNameForUi(iso))}</span><span aria-hidden="true" class="font-mono text-[10px] leading-none text-blue-500">×</span></button>`
+    )
+    .join("");
+
+  const selected = new Set(countries);
+  byId("flt-country-list")
+    .querySelectorAll<HTMLInputElement>("input[data-country-iso]")
+    .forEach((input) => {
+      input.checked = selected.has(input.dataset.countryIso ?? "");
+    });
+}
+
+function renderCountryFilterList(): void {
+  if (countryListRendered) return;
+  const list = byId("flt-country-list");
+  const sorted = [...profiles].sort((a, b) => a[1].name.localeCompare(b[1].name, "fr"));
+  list.innerHTML = sorted
+    .map(([iso3, profile]) => {
+      const search = normalizeSearch(`${profile.name} ${iso3} ${profile.region} ${profile.income_level}`);
+      return `<label data-country-row data-search="${esc(search)}" class="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-surface-2/70">
+        <input type="checkbox" data-country-iso="${esc(iso3)}" class="h-3.5 w-3.5 shrink-0 rounded accent-blue-700" />
+        <span class="min-w-0 flex-1 truncate text-[11px] font-semibold text-ink">${esc(profile.name)}</span>
+        <span class="shrink-0 font-mono text-[9px] font-semibold text-muted/70">${esc(iso3)}</span>
+      </label>`;
+    })
+    .join("");
+  countryListRendered = true;
+  byId("flt-country-total").textContent = `${profiles.length} pays`;
+}
+
+function filterCountryList(query: string): void {
+  const list = byId("flt-country-list");
+  const needle = normalizeSearch(query.trim());
+  let visible = 0;
+  list.querySelectorAll<HTMLElement>("[data-country-row]").forEach((row) => {
+    const match = !needle || (row.dataset.search ?? "").includes(needle);
+    row.style.display = match ? "" : "none";
+    if (match) visible += 1;
+  });
+  let empty = list.querySelector<HTMLElement>("[data-country-empty]");
+  if (!visible) {
+    if (!empty) {
+      empty = document.createElement("p");
+      empty.dataset.countryEmpty = "true";
+      empty.className = "px-2 py-3 text-[11px] text-muted";
+      empty.textContent = "Aucun pays ne correspond à cette recherche.";
+      list.appendChild(empty);
+    }
+  } else if (empty) {
+    empty.remove();
+  }
+}
+
+/** Applique un filtre à tous les panneaux ou au panneau actif selon la cible. */
+function applyScopeFilter(patch: Partial<PanelScope>): void {
+  const clean: Partial<PanelScope> = { ...patch };
+  if (patch.countries) clean.countries = [...patch.countries];
+
+  if (!panels.length) {
+    if (clean.year != null) defaultScope.year = clean.year;
+    if (clean.region != null) defaultScope.region = clean.region;
+    if (clean.income != null) defaultScope.income = clean.income;
+    if (clean.includeImputed != null) defaultScope.includeImputed = clean.includeImputed;
+    if (clean.countries != null) defaultScope.countries = [...clean.countries];
+    syncFilterPanel();
+    return;
+  }
+
+  const targets =
+    filterTarget === "all" ? panels : activePanel() ? [activePanel() as PanelModel] : panels;
+  for (const panel of targets) {
+    if (clean.year != null) panel.year = clean.year;
+    if (clean.region != null) panel.region = clean.region;
+    if (clean.income != null) panel.income = clean.income;
+    if (clean.includeImputed != null) panel.includeImputed = clean.includeImputed;
+    if (clean.countries != null) panel.countries = [...clean.countries];
+  }
+  if (filterTarget === "all") {
+    if (clean.year != null) defaultScope.year = clean.year;
+    if (clean.region != null) defaultScope.region = clean.region;
+    if (clean.income != null) defaultScope.income = clean.income;
+    if (clean.includeImputed != null) defaultScope.includeImputed = clean.includeImputed;
+    if (clean.countries != null) defaultScope.countries = [...clean.countries];
+  }
+  renderGrid();
+  syncFilterPanel();
+}
+
+function resetScopeFilters(): void {
+  applyScopeFilter({
+    year: DEFAULT_SCOPE.year,
+    region: DEFAULT_SCOPE.region,
+    income: DEFAULT_SCOPE.income,
+    includeImputed: DEFAULT_SCOPE.includeImputed,
+    countries: [],
+  });
+  showToast("Filtres réinitialisés.");
+}
+
+function hideSideBackdropIfIdle(): void {
+  const backdrop = document.getElementById("studio-side-backdrop");
+  if (!backdrop) return;
+  const filters = document.getElementById("studio-filters");
+  const visuals = document.getElementById("studio-visuals");
+  const anyOpen = filters?.classList.contains("is-open") || visuals?.classList.contains("is-open");
+  if (!anyOpen) backdrop.classList.add("hidden");
+}
+
+function closeSides(): void {
+  document.getElementById("studio-filters")?.classList.remove("is-open");
+  document.getElementById("studio-visuals")?.classList.remove("is-open");
+  hideSideBackdropIfIdle();
 }
 
 function resetStudio(): void {
-  panels = [];
-  activePanelId = null;
-  Object.assign(defaultScope, DEFAULT_SCOPE);
-  syncDefaultControls();
-  renderGrid();
+  for (const chart of charts.values()) chart.destroy();
+  charts.clear();
+  customSvgs.clear();
+  pages = [];
+  pageSeq = 0;
+  activePageId = null;
+  renamingPageId = null;
+  editingId = null;
+  Object.assign(defaultScope, DEFAULT_SCOPE, { countries: [] });
+  const page = createPage("Page 1");
+  loadPage(page);
   showToast("Studio réinitialisé.");
 }
 
@@ -2853,9 +3981,6 @@ function bindGrid(): void {
       case "down":
         movePanel(id, 1);
         break;
-      case "width":
-        togglePanelWidth(id);
-        break;
       case "remove":
         removePanel(id);
         break;
@@ -2875,23 +4000,6 @@ function bindGrid(): void {
 }
 
 function bindToolbar(): void {
-  byId<HTMLSelectElement>("flt-year").addEventListener("change", (event) => {
-    defaultScope.year = Number((event.target as HTMLSelectElement).value) || 2025;
-    updateDefaultsLabel();
-  });
-  byId<HTMLSelectElement>("flt-region").addEventListener("change", (event) => {
-    defaultScope.region = (event.target as HTMLSelectElement).value;
-    updateDefaultsLabel();
-  });
-  byId<HTMLSelectElement>("flt-income").addEventListener("change", (event) => {
-    defaultScope.income = (event.target as HTMLSelectElement).value;
-    updateDefaultsLabel();
-  });
-  byId<HTMLInputElement>("flt-imputed").addEventListener("change", (event) => {
-    defaultScope.includeImputed = (event.target as HTMLInputElement).checked;
-    updateDefaultsLabel();
-  });
-
   byId("btn-add-panel").addEventListener("click", () => addPanel({}, { openConfig: true }));
   byId("btn-export-png").addEventListener("click", exportActivePanel);
   byId("btn-export-csv").addEventListener("click", () => {
@@ -2905,7 +4013,8 @@ function bindToolbar(): void {
     const target = event.target as HTMLElement;
     const preset = target.closest<HTMLElement>("[data-preset]");
     if (preset) {
-      byId<HTMLDetailsElement>("preset-menu").open = false;
+      const details = preset.closest<HTMLDetailsElement>("details");
+      if (details) details.open = false;
       const ys = (preset.dataset.y || DEFAULT_Y)
         .split(",")
         .map((value) => value.trim())
@@ -2919,11 +4028,98 @@ function bindToolbar(): void {
         year: Number(preset.dataset.year) || defaultScope.year,
         region: preset.dataset.region || defaultScope.region,
         income: preset.dataset.income || defaultScope.income,
+        group: (preset.dataset.group as GroupKind) || undefined,
         includeImputed: imputedAttr == null ? defaultScope.includeImputed : imputedAttr === "true",
       });
       return;
     }
     if (target.closest("[data-empty-add]")) addPanel({}, { openConfig: true });
+  });
+}
+
+function bindFilters(): void {
+  byId<HTMLSelectElement>("flt-year").addEventListener("change", (event) => {
+    applyScopeFilter({ year: Number((event.target as HTMLSelectElement).value) || DEFAULT_SCOPE.year });
+  });
+  byId<HTMLSelectElement>("flt-region").addEventListener("change", (event) => {
+    applyScopeFilter({ region: (event.target as HTMLSelectElement).value });
+  });
+  byId<HTMLSelectElement>("flt-income").addEventListener("change", (event) => {
+    applyScopeFilter({ income: (event.target as HTMLSelectElement).value });
+  });
+  byId<HTMLInputElement>("flt-imputed").addEventListener("change", (event) => {
+    applyScopeFilter({ includeImputed: (event.target as HTMLInputElement).checked });
+  });
+
+  byId("studio-filters").addEventListener("click", (event) => {
+    const target = event.target as HTMLElement;
+    const targetButton = target.closest<HTMLElement>("[data-flt-target]");
+    if (targetButton) {
+      filterTarget = targetButton.dataset.fltTarget === "active" ? "active" : "all";
+      syncFilterPanel();
+      return;
+    }
+    const removeButton = target.closest<HTMLElement>("[data-country-remove]");
+    if (removeButton) {
+      const iso = removeButton.dataset.countryRemove ?? "";
+      applyScopeFilter({ countries: activeScope().countries.filter((item) => item !== iso) });
+      return;
+    }
+    if (target.closest("[data-country-action='all']")) {
+      applyScopeFilter({ countries: [] });
+      return;
+    }
+    if (target.closest("[data-close-side]")) {
+      byId("studio-filters").classList.remove("is-open");
+      hideSideBackdropIfIdle();
+    }
+  });
+
+  byId("flt-country-list").addEventListener("change", (event) => {
+    const input = (event.target as HTMLElement).closest<HTMLInputElement>("input[data-country-iso]");
+    if (!input) return;
+    const checked = [
+      ...byId("flt-country-list").querySelectorAll<HTMLInputElement>("input[data-country-iso]:checked"),
+    ].map((element) => element.dataset.countryIso ?? "");
+    const ordered = profiles.map(([iso]) => iso).filter((iso) => checked.includes(iso));
+    applyScopeFilter({ countries: ordered });
+  });
+
+  byId<HTMLInputElement>("flt-country-search").addEventListener("input", (event) => {
+    filterCountryList((event.target as HTMLInputElement).value);
+  });
+
+  byId("btn-reset-filters").addEventListener("click", resetScopeFilters);
+
+  byId("btn-open-filters").addEventListener("click", () => {
+    byId("studio-visuals").classList.remove("is-open");
+    byId("studio-filters").classList.add("is-open");
+    byId("studio-side-backdrop").classList.remove("hidden");
+  });
+
+  byId("btn-open-config").addEventListener("click", () => {
+    const panel = activePanel();
+    if (panel && dataReady) {
+      openDrawer(panel);
+    } else {
+      byId("studio-filters").classList.remove("is-open");
+      byId("studio-visuals").classList.add("is-open");
+      byId("studio-side-backdrop").classList.remove("hidden");
+    }
+  });
+
+  byId("studio-side-backdrop").addEventListener("click", () => {
+    closeSides();
+    editingId = null;
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const filters = byId("studio-filters");
+    const visuals = byId("studio-visuals");
+    if (!filters.classList.contains("is-open") && !visuals.classList.contains("is-open")) return;
+    closeSides();
+    editingId = null;
   });
 }
 
@@ -2957,7 +4153,6 @@ function bindDrawer(): void {
   document.querySelectorAll<HTMLElement>("[data-close-drawer]").forEach((button) =>
     button.addEventListener("click", closeDrawer)
   );
-  byId("drawer-backdrop").addEventListener("click", closeDrawer);
 
   byId("panel-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -3006,7 +4201,7 @@ function bindPicker(): void {
       closePicker();
       return;
     }
-    if (!byId("panel-drawer").classList.contains("hidden")) closeDrawer();
+    if (byId("studio-visuals").classList.contains("is-open")) closeDrawer();
   });
 }
 
@@ -3018,19 +4213,29 @@ function updateVariablesButton(): void {
 // ── Bootstrap ───────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
-  panels = [];
+  pages = [];
+  pageSeq = 0;
+  activePageId = null;
+  const initialPage = createPage("Page 1");
+  activePageId = initialPage.id;
+  panels = initialPage.panels;
   activePanelId = null;
 
   bindGrid();
   bindToolbar();
+  bindFilters();
   bindDrawer();
   bindPicker();
-  syncDefaultControls();
+  bindPages();
+  renderPageTabs();
+  syncFilterPanel();
   updateVariablesButton();
   renderGrid();
 
   const data: DashboardData = await loadDashboardData({ projections: false });
   profiles = Object.entries(data.profiles);
+  profileByIso.clear();
+  for (const [iso3, profile] of profiles) profileByIso.set(iso3, profile);
 
   activePoles = sortPoles(
     Object.entries(data.indicators)
@@ -3047,9 +4252,11 @@ async function main(): Promise<void> {
 
   dataReady = true;
   renderVariableLists();
+  renderCountryFilterList();
+  syncFilterPanel();
   updateVariablesButton();
   renderGrid();
-  showToast("Studio prêt — ajoutez un graphique pour le configurer.");
+  showToast("Studio prêt — ajoutez une page ou un graphique pour démarrer.");
 }
 
 main().catch((error) => {

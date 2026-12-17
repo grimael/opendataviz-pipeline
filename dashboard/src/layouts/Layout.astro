@@ -12,9 +12,13 @@ interface Props {
   eyebrow: string;
   pageTitle: string;
   image?: string;
+  /** Affiche le bandeau défilant des marchés sous l'en-tête (désactivé sur le studio pour une page fixe). */
+  showTicker?: boolean;
+  /** Affiche le pied de page global. */
+  showFooter?: boolean;
 }
 
-const { title, description, active, eyebrow, pageTitle, image = "/og-image.jpg" } = Astro.props;
+const { title, description, active, eyebrow, pageTitle, image = "/og-image.jpg", showTicker = true, showFooter = true } = Astro.props;
 
 const site = Astro.site ?? new URL("https://opendataviz-dashboard.onrender.com");
 const canonical = new URL(Astro.url.pathname.replace(/\/index\.html$/, "/"), site).href;
@@ -99,11 +103,11 @@ const jsonLd = {
     <IconSprite />
     <div id="app-content" class="relative z-10 flex flex-col min-h-screen">
       <Header active={active} />
-      <MarketTicker />
+      {showTicker && <MarketTicker />}
       <main id="main-content" tabindex="-1" class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col outline-none px-4 sm:px-6 lg:px-9 py-5 sm:py-7 gap-4 sm:gap-5">
         <slot />
       </main>
-      <Footer />
+      {showFooter && <Footer />}
     </div>
     <noscript>
       <style>

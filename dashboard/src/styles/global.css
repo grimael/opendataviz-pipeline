@@ -1272,7 +1272,7 @@
     display: flex;
     align-items: center;
     min-width: max-content;
-    animation: marquee 48s linear infinite;
+    animation: marquee 22s linear infinite;
     will-change: transform;
   }
   .source-band:hover .source-band-track {
@@ -1293,17 +1293,15 @@
     background: var(--bg-subtle);
   }
   .source-logo img {
-    height: 20px;
+    height: 22px;
     width: auto;
     max-width: 112px;
     object-fit: contain;
-    filter: grayscale(100%) contrast(1.1);
-    opacity: 0.72;
-    transition: filter 160ms ease, opacity 160ms ease;
+    opacity: 1;
+    transition: transform 160ms ease;
   }
   .source-logo:hover img {
-    filter: grayscale(0%) contrast(1);
-    opacity: 1;
+    transform: scale(1.04);
   }
   .source-logo-text {
     font-family: var(--font-mono);
@@ -2048,20 +2046,17 @@
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 .footer-source:hover {
-  border-color: rgb(29 78 216 / 0.35);
-  box-shadow: 0 6px 16px -10px rgb(29 78 216 / 0.5);
+  border-color: var(--accent);
+  box-shadow: none;
 }
 .footer-source img {
   height: 20px;
   width: auto;
   max-width: 46px;
   object-fit: contain;
-  filter: grayscale(1) contrast(1.05);
-  opacity: 0.78;
-  transition: filter 180ms ease, opacity 180ms ease;
+  opacity: 1;
 }
 .footer-source:hover img {
-  filter: grayscale(0) contrast(1);
   opacity: 1;
 }
 .footer-source-name {
@@ -2071,18 +2066,18 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--color-ink-3);
+  color: var(--ink);
 }
 
-/* Footer source terminal — same marquee language as the header terminal. */
+/* Footer source terminal — Swiss Brutalist marquee. */
 .footer-source-terminal {
   position: relative;
   display: flex;
   align-items: stretch;
   overflow: hidden;
-  border: 1px solid #1e40af;
-  background: linear-gradient(90deg, #1e40af, #1d4ed8 55%, #2563eb);
-  color: #ffffff;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--ink);
   height: 44px;
 }
 .footer-source-terminal-label {
@@ -2091,25 +2086,26 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0 0.8rem;
-  border-right: 1px solid rgb(255 255 255 / 0.22);
-  background: rgb(255 255 255 / 0.14);
+  border-right: 1px solid var(--border);
+  background: var(--bg);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #ffffff;
+  color: var(--ink-muted);
 }
 .footer-source-terminal-dot {
-  width: 0.375rem;
-  height: 0.375rem;
-  background: #fde68a;
+  width: 6px;
+  height: 6px;
+  background: var(--ink);
 }
 .footer-source-terminal-count {
   padding: 0.05rem 0.28rem;
-  border: 1px solid rgb(255 255 255 / 0.28);
-  font-size: 0.75rem;
-  color: #ffffff;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 11px;
+  color: var(--ink);
 }
 .footer-source-viewport {
   position: relative;
@@ -2124,7 +2120,7 @@
   align-items: center;
   min-width: max-content;
   padding: 0 6px;
-  animation: marquee 48s linear infinite;
+  animation: marquee 22s linear infinite;
   will-change: transform;
 }
 .footer-source-terminal:hover .footer-source-track,

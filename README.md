@@ -14,25 +14,25 @@ et publiées ici sous forme de JSON, rafraîchies chaque jour.
 
 ## Aperçu
 
-| Vue d'ensemble — globe 3D de l'Afrique | Fiche pays (Kenya) |
+| Vue d'ensemble — globe 3D filaire monochrome | Cartographie & Palmarès Afrique |
 |---|---|
-| ![Vue d'ensemble](docs/screenshots/overview.png) | ![Fiche pays Kenya](docs/screenshots/country-kenya.png) |
+| ![Vue d'ensemble](docs/screenshots/overview.png) | ![Carte de l'Afrique](docs/screenshots/map-africa.png) |
 
-| Cartographie interactive de l'Afrique | Données & indicateurs — Data Vault 3D |
+| Tiroir de fiche pays (trajectoire 2020–2025*) | Fiche pays complète (Kenya) |
 |---|---|
-| ![Carte de l'Afrique](docs/screenshots/map-africa.png) | ![Catalogue de données](docs/screenshots/data.png) |
+| ![Tiroir fiche pays](docs/screenshots/country-drawer.png) | ![Fiche pays Kenya](docs/screenshots/country-kenya.png) |
 
-| Studio d'analyse BI | Tiroir de filtres du studio |
+| Données & indicateurs — Data Vault 3D | Studio d'analyse BI |
 |---|---|
-| ![Studio d'analyse](docs/screenshots/statistiques.png) | ![Filtres du studio](docs/screenshots/studio-drawer.png) |
+| ![Catalogue de données](docs/screenshots/data.png) | ![Studio d'analyse](docs/screenshots/statistiques.png) |
 
-| Configuration d'un graphique (tiroir Visualisation) | Méthodologie — pipeline ETL 3D |
+| Tiroir de filtres du studio | Configuration d'un graphique (tiroir Visualisation) |
 |---|---|
-| ![Configuration du studio](docs/screenshots/studio-config.png) | ![Méthodologie](docs/screenshots/resources.png) |
+| ![Filtres du studio](docs/screenshots/studio-drawer.png) | ![Configuration du studio](docs/screenshots/studio-config.png) |
 
-| Vue mobile (390 px) |
-|---|
-| <img src="docs/screenshots/mobile-navigation.png" alt="Vue mobile" width="300" /> |
+| Méthodologie — pipeline ETL 3D | Vue mobile (390 px) |
+|---|---|
+| ![Méthodologie](docs/screenshots/resources.png) | <img src="docs/screenshots/mobile-navigation.png" alt="Vue mobile" width="300" /> |
 
 ---
 
@@ -59,17 +59,10 @@ et publiées ici sous forme de JSON, rafraîchies chaque jour.
 
 ### Vue d'ensemble et carte de l'Afrique
 
-- **Globe 3D** : contours réels de l'Afrique (`africa.geojson`) drapés sur une
-  sphère, rotation rapide autour d'un axe incliné (~3 s par tour, 2,2 rad/s),
-  arcs de données entre capitales avec impulsions lumineuses, marqueurs,
-  anneaux orbitaux contre-rotatifs accélérés. Glisser-déposer pour incliner
-  le globe avec inertie.
-- **Cartographie interactive** : choroplèthe, bulles ou flux, choix de
-  l'indicateur (124), de l'année, de la région ; palette, médiane, couverture
-  et palmarès recalculés en direct.
-- **Un clic sur un pays** (carte ou palmarès) ouvre **directement la fiche
-  complète** du pays avec l'indicateur courant — pas d'écran intermédiaire.
-- KPI continentaux, pôles, classements et sources officielles.
+- **Identité Brutalisme Suisse / Terminal Quant** : aplats francs (`#FFFFFF`, `#F4F5F7`), filets de `1px` (`#D8DCE3`, `#0D0F12`), signature unique bleu cobalt `#0047FF`, typographie `Space Grotesk` + `IBM Plex Mono` (`tabular-nums`), et badges de provenance sémantiques (`Observé`, `Imputé`, `Projeté`).
+- **Globe 3D filaire monochrome** : contours réels de l'Afrique (`africa.geojson`), méridiens et parallèles en `#D8DCE3`, nœuds des grandes économies en bleu cobalt `#0047FF` au survol ou à la sélection, rotation rapide (`2,6 rad/s`) et glisser-déposer avec inertie.
+- **Cartographie & Palmarès Afrique** : layout en miroir (~65 % carte interactive à gauche, ~35 % palmarès à droite) avec synchronisation bidirectionnelle au survol et au clic, modes choroplèthe / bulles / flux, choix de l'indicateur (124), de la période (`2000–2024 Publié` vs `2025* Estimé`) et de la région.
+- **Tiroir de fiche pays** : un clic sur un pays (carte, palmarès, ticker ou recherche `⌘K` / `K`) ouvre un panneau latéral droit avec les KPI clés, les badges de provenance, la trajectoire SVG `2020–2025*` et l'accès direct à la fiche complète.
 
 ### Studio d'analyse (`/statistiques/`)
 

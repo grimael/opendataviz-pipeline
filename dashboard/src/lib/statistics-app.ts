@@ -3193,11 +3193,7 @@ function syncDrawer(panel: PanelModel): void {
   updateYCounter();
 }
 
-function isDesktopStudio(): boolean {
-  return window.matchMedia("(min-width: 1024px)").matches;
-}
-
-/** Affiche/masque le formulaire de configuration selon le panneau actif. */
+/** Prépare le formulaire de configuration pour le panneau actif (tiroir fermé). */
 function syncVisualsPanel(): void {
   const panel = activePanel();
   const form = byId("panel-form");
@@ -3225,21 +3221,15 @@ function openDrawer(panel: PanelModel): void {
   closeSides();
   syncDrawer(panel);
   const visuals = byId("studio-visuals");
-  if (!isDesktopStudio()) {
-    visuals.classList.add("is-open");
-    byId("studio-side-backdrop").classList.remove("hidden");
-  }
+  visuals.classList.add("is-open");
+  byId("studio-side-backdrop").classList.remove("hidden");
   requestAnimationFrame(() => cfgTitle().focus());
 }
 
 function closeDrawer(): void {
   byId("studio-visuals").classList.remove("is-open");
   hideSideBackdropIfIdle();
-  if (isDesktopStudio() && dataReady) {
-    syncVisualsPanel();
-  } else {
-    editingId = null;
-  }
+  editingId = null;
 }
 
 function applyDrawer(): void {

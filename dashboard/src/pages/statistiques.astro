@@ -281,8 +281,9 @@ const btnPrimary =
 </style>
 
 <style>
-  /* Barres latérales façon studio BI : dockées à partir de xl, tiroirs sur
-     mobile/tablette. Le canvas central garde toute la largeur restante. */
+  /* Studio en une seule colonne : les barres latérales sont des tiroirs
+     superposés qui s'ouvrent au clic (Filtres, Visualisation ou configuration
+     d'un panneau), à toutes les tailles d'écran. */
   .studio-side {
     display: none;
   }
@@ -302,32 +303,6 @@ const btnPrimary =
   }
   #studio-visuals.is-open {
     right: 0;
-  }
-  @media (min-width: 1024px) {
-    .studio-side {
-      display: flex;
-      position: sticky;
-      top: calc(var(--header-h, 64px) + 12px);
-      max-height: calc(100vh - var(--header-h, 64px) - 24px);
-      border-radius: 1rem;
-    }
-    #studio-filters {
-      width: 228px;
-    }
-    #studio-visuals {
-      width: 288px;
-    }
-  }
-  /* Structure figée : mêmes proportions de barres latérales à partir de 1280px.
-     Le passage aux tiroirs se fait sous 1024px, jamais entre 90 % et 100 % de zoom
-     sur un écran de bureau courant. */
-  @media (min-width: 1280px) {
-    #studio-filters {
-      width: 244px;
-    }
-    #studio-visuals {
-      width: 304px;
-    }
   }
 </style>
 
@@ -366,13 +341,13 @@ const btnPrimary =
   </header>
 
   <section id="studio" class="flex min-w-0 flex-col gap-3" aria-label="Studio d'analyse multi-graphiques">
-    <div id="studio-side-backdrop" class="fixed inset-0 z-50 hidden bg-slate-950/45 backdrop-blur-[2px] lg:hidden"></div>
+    <div id="studio-side-backdrop" class="fixed inset-0 z-50 hidden bg-slate-950/45 backdrop-blur-[2px]"></div>
 
     <div id="studio-shell" class="flex min-w-0 items-start gap-3">
       <!-- ==================== SIDEBAR GAUCHE : FILTRES ==================== -->
       <aside
         id="studio-filters"
-        class="studio-side w-[244px] shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_18px_44px_-30px_rgba(15,23,42,0.4)]"
+        class="studio-side shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_18px_44px_-30px_rgba(15,23,42,0.4)]"
         aria-label="Filtres d'analyse"
       >
         <header class="flex items-center gap-2 border-b border-blue-900/20 bg-gradient-to-r from-blue-800 to-blue-700 px-3.5 py-3 text-white">
@@ -383,7 +358,7 @@ const btnPrimary =
             <p class="text-[12.5px] font-extrabold tracking-tight">Filtres</p>
             <p class="truncate text-[10px] font-medium text-blue-100/80">Périmètre de l'analyse</p>
           </div>
-          <button type="button" data-close-side class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white transition-colors hover:bg-white/20 lg:hidden" aria-label="Fermer les filtres">
+          <button type="button" data-close-side class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white transition-colors hover:bg-white/20" aria-label="Fermer les filtres">
             <svg width="12" height="12"><use href="#ic-close" /></svg>
           </button>
         </header>
@@ -484,11 +459,11 @@ const btnPrimary =
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
-              <button id="btn-open-filters" type="button" class={`${btnSecondary} lg:hidden`} aria-label="Ouvrir les filtres" aria-controls="studio-filters">
+              <button id="btn-open-filters" type="button" class={`${btnSecondary}`} aria-label="Ouvrir les filtres" aria-controls="studio-filters">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16l-6 7v5l-4 2v-8L4 6z" /></svg>
                 Filtres
               </button>
-              <button id="btn-open-config" type="button" class={`${btnSecondary} lg:hidden`} aria-label="Ouvrir la configuration de la visualisation" aria-controls="studio-visuals">
+              <button id="btn-open-config" type="button" class={`${btnSecondary}`} aria-label="Ouvrir la configuration de la visualisation" aria-controls="studio-visuals">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h4M12 7h8M4 17h8M16 17h4" /><circle cx="10" cy="7" r="2" /><circle cx="14" cy="17" r="2" /></svg>
                 Visualisation
               </button>
@@ -558,14 +533,14 @@ const btnPrimary =
                   <path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" />
                   <rect x="7.5" y="7.5" width="9" height="9" rx="1.5" />
                 </svg>
-                <span class="max-[1439px]:hidden">Tout PNG</span>
+                Tout PNG
               </button>
               <button id="btn-reset" type="button" class={btnSecondary} title="Réinitialiser tout le studio (pages et graphiques)" aria-label="Réinitialiser tout le studio">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M4 4v5h5" />
                   <path d="M4.6 9a8.5 8.5 0 1 1 1.9 8.5" />
                 </svg>
-                <span class="max-[1439px]:hidden">Réinitialiser</span>
+                Réinitialiser
               </button>
             </div>
           </div>
@@ -645,7 +620,7 @@ const btnPrimary =
       <!-- ==================== SIDEBAR DROITE : VISUALISATION ==================== -->
       <aside
         id="studio-visuals"
-        class="studio-side w-[304px] shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_18px_44px_-30px_rgba(15,23,42,0.4)]"
+        class="studio-side shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_18px_44px_-30px_rgba(15,23,42,0.4)]"
         aria-label="Configuration de la visualisation"
       >
         <header class="flex items-center gap-2 border-b border-slate-900/20 bg-gradient-to-r from-slate-900 to-slate-800 px-3.5 py-3 text-white">
@@ -656,7 +631,7 @@ const btnPrimary =
             <p class="text-[12.5px] font-extrabold tracking-tight">Visualisation</p>
             <p id="visuals-active-name" class="truncate text-[10px] font-medium text-slate-300">Aucun panneau actif</p>
           </div>
-          <button type="button" data-close-drawer class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white transition-colors hover:bg-white/20 lg:hidden" aria-label="Fermer la configuration">
+          <button type="button" data-close-drawer class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white transition-colors hover:bg-white/20" aria-label="Fermer la configuration">
             <svg width="12" height="12"><use href="#ic-close" /></svg>
           </button>
         </header>

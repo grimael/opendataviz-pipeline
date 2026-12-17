@@ -1,8 +1,8 @@
 {
-  "last_run": "2026-12-17T12:48:28.606712+00:00",
+  "last_run": "2026-12-17T23:01:39.582197+00:00",
   "dimensions": {
     "completeness": {
-      "score": 77.1,
+      "score": 77.2,
       "details": [
         {
           "indicator": "GC.DOD.TOTL.GD.ZS",
@@ -173,14 +173,6 @@
           "status": "warn"
         },
         {
-          "indicator": "SE.TER.ENRR",
-          "name": "School Enrollment, Tertiary (% gross)",
-          "total_records": 1404,
-          "non_null": 717,
-          "completeness_pct": 51.1,
-          "status": "pass"
-        },
-        {
           "indicator": "SE.PRM.ENRL.TC.ZS",
           "name": "Pupil-Teacher Ratio, Primary",
           "total_records": 1404,
@@ -229,6 +221,14 @@
           "status": "pass"
         },
         {
+          "indicator": "SE.TER.ENRR",
+          "name": "School Enrollment, Tertiary (% gross)",
+          "total_records": 1404,
+          "non_null": 793,
+          "completeness_pct": 56.5,
+          "status": "pass"
+        },
+        {
           "indicator": "IQ.CPA.PUBS.XQ",
           "name": "CPIA Public Sector Management and Institutions Rating",
           "total_records": 1404,
@@ -237,8 +237,8 @@
           "status": "pass"
         },
         {
-          "indicator": "IQ.CPA.FINQ.XQ",
-          "name": "CPIA Quality of Budgetary and Financial Management Rating",
+          "indicator": "IQ.CPA.PROP.XQ",
+          "name": "CPIA Property Rights and Rule-Based Governance Rating",
           "total_records": 1404,
           "non_null": 827,
           "completeness_pct": 58.9,
@@ -253,8 +253,8 @@
           "status": "pass"
         },
         {
-          "indicator": "IQ.CPA.PROP.XQ",
-          "name": "CPIA Property Rights and Rule-Based Governance Rating",
+          "indicator": "IQ.CPA.FINQ.XQ",
+          "name": "CPIA Quality of Budgetary and Financial Management Rating",
           "total_records": 1404,
           "non_null": 827,
           "completeness_pct": 58.9,
@@ -421,35 +421,35 @@
           "status": "pass"
         },
         {
+          "indicator": "NV.IND.MANF.ZS",
+          "name": "Manufacturing Value Added (% of GDP)",
+          "total_records": 1404,
+          "non_null": 1205,
+          "completeness_pct": 85.8,
+          "status": "pass"
+        },
+        {
           "indicator": "COMTRADE_TRADE_BALANCE",
           "name": "Trade Balance",
           "total_records": 132,
-          "non_null": 113,
-          "completeness_pct": 85.6,
+          "non_null": 114,
+          "completeness_pct": 86.4,
           "status": "pass"
         },
         {
           "indicator": "COMTRADE_TOTAL_IMPORT",
           "name": "Total Merchandise Imports",
           "total_records": 132,
-          "non_null": 113,
-          "completeness_pct": 85.6,
+          "non_null": 114,
+          "completeness_pct": 86.4,
           "status": "pass"
         },
         {
           "indicator": "COMTRADE_TOTAL_EXPORT",
           "name": "Total Merchandise Exports",
           "total_records": 132,
-          "non_null": 113,
-          "completeness_pct": 85.6,
-          "status": "pass"
-        },
-        {
-          "indicator": "NV.IND.MANF.ZS",
-          "name": "Manufacturing Value Added (% of GDP)",
-          "total_records": 1404,
-          "non_null": 1205,
-          "completeness_pct": 85.8,
+          "non_null": 114,
+          "completeness_pct": 86.4,
           "status": "pass"
         },
         {
@@ -701,10 +701,10 @@
           "status": "pass"
         },
         {
-          "indicator": "IMF_NGDP_RPCH",
-          "name": "Real GDP growth",
-          "total_records": 1431,
-          "non_null": 1372,
+          "indicator": "IMF_NGDPDPC",
+          "name": "Gross domestic product per capita, current prices",
+          "total_records": 1411,
+          "non_null": 1353,
           "completeness_pct": 95.9,
           "status": "pass"
         },
@@ -717,10 +717,10 @@
           "status": "pass"
         },
         {
-          "indicator": "IMF_NGDPDPC",
-          "name": "Gross domestic product per capita, current prices",
-          "total_records": 1411,
-          "non_null": 1353,
+          "indicator": "IMF_NGDP_RPCH",
+          "name": "Real GDP growth",
+          "total_records": 1431,
+          "non_null": 1372,
           "completeness_pct": 95.9,
           "status": "pass"
         },
@@ -741,8 +741,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.TFRT.IN",
-          "name": "Fertility Rate, Total (births per woman)",
+          "indicator": "SP.DYN.CBRT.IN",
+          "name": "Birth Rate, Crude (per 1,000 people)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -765,8 +765,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.CBRT.IN",
-          "name": "Birth Rate, Crude (per 1,000 people)",
+          "indicator": "SP.DYN.TFRT.IN",
+          "name": "Fertility Rate, Total (births per woman)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -829,6 +829,14 @@
           "status": "pass"
         },
         {
+          "indicator": "SL.UEM.TOTL.ZS",
+          "name": "Unemployment (% of labor force)",
+          "total_records": 1404,
+          "non_null": 1373,
+          "completeness_pct": 97.8,
+          "status": "pass"
+        },
+        {
           "indicator": "SL.SRV.EMPL.ZS",
           "name": "Employment in Services (% of total employment)",
           "total_records": 1404,
@@ -839,14 +847,6 @@
         {
           "indicator": "SL.AGR.EMPL.ZS",
           "name": "Employment in Agriculture (% of total employment)",
-          "total_records": 1404,
-          "non_null": 1373,
-          "completeness_pct": 97.8,
-          "status": "pass"
-        },
-        {
-          "indicator": "SL.UEM.TOTL.ZS",
-          "name": "Unemployment (% of labor force)",
           "total_records": 1404,
           "non_null": 1373,
           "completeness_pct": 97.8,
@@ -909,10 +909,10 @@
           "status": "pass"
         },
         {
-          "indicator": "WHO_WHOSIS_000001",
-          "name": "Life expectancy at birth",
-          "total_records": 1296,
-          "non_null": 1296,
+          "indicator": "SP.POP.TOTL",
+          "name": "Population",
+          "total_records": 1404,
+          "non_null": 1404,
           "completeness_pct": 100.0,
           "status": "pass"
         },
@@ -925,8 +925,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.POP.0014.TO.ZS",
-          "name": "Population Ages 0-14 (% of total population)",
+          "indicator": "SP.POP.DPND",
+          "name": "Age Dependency Ratio (% of working-age population)",
           "total_records": 1404,
           "non_null": 1404,
           "completeness_pct": 100.0,
@@ -949,8 +949,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.POP.DPND",
-          "name": "Age Dependency Ratio (% of working-age population)",
+          "indicator": "SP.POP.0014.TO.ZS",
+          "name": "Population Ages 0-14 (% of total population)",
           "total_records": 1404,
           "non_null": 1404,
           "completeness_pct": 100.0,
@@ -965,14 +965,6 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.URB.TOTL.IN.ZS",
-          "name": "Urban Population (% of total population)",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
           "indicator": "WHO_HIV_0000000001",
           "name": "Estimated number of people living with HIV",
           "total_records": 1326,
@@ -981,10 +973,18 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.POP.TOTL",
-          "name": "Population",
+          "indicator": "SP.URB.TOTL.IN.ZS",
+          "name": "Urban Population (% of total population)",
           "total_records": 1404,
           "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_WHOSIS_000001",
+          "name": "Life expectancy at birth",
+          "total_records": 1296,
+          "non_null": 1296,
           "completeness_pct": 100.0,
           "status": "pass"
         },
@@ -1964,7 +1964,7 @@
       ]
     },
     "freshness": {
-      "score": 84.2,
+      "score": 84.4,
       "reference_year": 2025,
       "details": [
         {
@@ -3379,18 +3379,18 @@
           "latest_year": 2025,
           "countries_with_data": 54,
           "latest_observed_year": 2025,
-          "countries_with_observation": 52,
-          "countries_without_observation": 2,
-          "coverage_pct": 96.3,
-          "median_latest_observed_year": 2020.0,
-          "median_lag_years": 5.0,
+          "countries_with_observation": 53,
+          "countries_without_observation": 1,
+          "coverage_pct": 98.1,
+          "median_latest_observed_year": 2023,
+          "median_lag_years": 2,
           "countries_by_status": {
-            "pass": 18,
-            "warn": 7,
-            "fail": 27
+            "pass": 26,
+            "warn": 3,
+            "fail": 24
           },
-          "score": 50.0,
-          "status": "fail"
+          "score": 80,
+          "status": "warn"
         },
         {
           "indicator": "SE.XPD.PRIM.PC.ZS",
@@ -4326,7 +4326,7 @@
       ]
     }
   },
-  "overall_score": 87.2,
+  "overall_score": 87.3,
   "total_records": 172168,
   "non_null_records": 172168,
   "countries_covered": 54,
@@ -4334,11 +4334,11 @@
   "year_range": "1932-2026",
   "imputation": {
     "non_null_records": 172168,
-    "imputed_records": 38943,
-    "observed_records": 133225,
+    "imputed_records": 38864,
+    "observed_records": 133304,
     "imputed_pct": 22.6,
     "by_method": {
-      "knn": 38626,
+      "knn": 38547,
       "imf": 317
     }
   }

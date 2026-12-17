@@ -465,7 +465,7 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
   let rafId = 0;
   let lastTime = performance.now();
   let elapsed = 0;
-  const baseSpin = 0.16; // rad/s : un tour complet en ~40 s, l'Afrique revient vite au centre.
+  const baseSpin = 0.24; // rad/s : un tour complet en ~26 s, l'Afrique revient vite au centre.
 
   const animate = (now: number) => {
     rafId = requestAnimationFrame(animate);
@@ -484,9 +484,9 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
     tiltGroup.rotation.z = -0.3 + Math.sin(elapsed * 0.25) * 0.035;
 
     // Anneaux orbitaux contre-rotatifs et respiration du halo.
-    ringA.rotation.z = 0.18 + elapsed * 0.09;
-    ringB.rotation.z = -0.35 - elapsed * 0.06;
-    ringC.rotation.z = 0.5 + elapsed * 0.14;
+    ringA.rotation.z = 0.18 + elapsed * 0.13;
+    ringB.rotation.z = -0.35 - elapsed * 0.09;
+    ringC.rotation.z = 0.5 + elapsed * 0.2;
     ringB.rotation.x = Math.PI / 2 - (0.3 + Math.sin(elapsed * 0.3) * 0.05);
     atmoHalo.material.opacity = 0.85 + Math.sin(elapsed * 0.8) * 0.12;
     warmHalo.material.opacity = 0.8 + Math.cos(elapsed * 0.9) * 0.16;
@@ -499,7 +499,7 @@ export function initHeroGlobe3D(containerId: string = "hero-globe-3d") {
     for (let i = 0; i < pulseCount; i++) {
       const curve = arcCurves[pulseArcIndex[i]];
       if (!curve) continue;
-      const t = (((pulseOffsets[i] + elapsed * 0.16) % 1) + 1) % 1;
+      const t = (((pulseOffsets[i] + elapsed * 0.24) % 1) + 1) % 1;
       const point = curve.getPoint(t);
       attr.setXYZ(i, point.x, point.y, point.z);
     }

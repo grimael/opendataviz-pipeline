@@ -306,20 +306,20 @@ export function initPipeline3D(containerId: string = "pipeline-3d-canvas") {
       dragSpin += dragVelocity * delta * 60;
       dragSpin *= Math.pow(0.985, delta * 60);
     }
-    const sway = Math.sin(elapsed * 0.34) * 0.24;
+    const sway = Math.sin(elapsed * 0.52) * 0.26;
     curTiltX += (targetTiltX - curTiltX) * Math.min(1, delta * 5);
     curTiltY += (targetTiltY - curTiltY) * Math.min(1, delta * 5);
     rootGroup.rotation.x = curTiltX;
     rootGroup.rotation.y = sway + curTiltY + dragSpin;
 
     nodes.forEach((node, idx) => {
-      node.torusA.rotation.x = elapsed * (0.55 + idx * 0.05) + idx;
-      node.torusA.rotation.y = elapsed * 0.4 + idx * 0.7;
-      node.torusB.rotation.z = elapsed * (0.7 + idx * 0.04) * (idx % 2 === 0 ? 1 : -1);
-      node.core.rotation.x = elapsed * 0.5 + idx;
-      node.core.rotation.y = elapsed * 0.7 + idx * 0.6;
-      node.orbit.rotation.z = elapsed * 0.45 * (idx % 2 === 0 ? 1 : -1);
-      node.group.position.y = Math.sin(elapsed * 1.6 + idx * 1.25) * 1.6;
+      node.torusA.rotation.x = elapsed * (0.78 + idx * 0.07) + idx;
+      node.torusA.rotation.y = elapsed * 0.58 + idx * 0.7;
+      node.torusB.rotation.z = elapsed * (0.95 + idx * 0.06) * (idx % 2 === 0 ? 1 : -1);
+      node.core.rotation.x = elapsed * 0.7 + idx;
+      node.core.rotation.y = elapsed * 0.95 + idx * 0.6;
+      node.orbit.rotation.z = elapsed * 0.62 * (idx % 2 === 0 ? 1 : -1);
+      node.group.position.y = Math.sin(elapsed * 1.9 + idx * 1.25) * 1.7;
       const pulse = 0.5 + Math.sin(elapsed * 2 + idx * 0.9) * 0.16;
       (node.halo.material as THREE.SpriteMaterial).opacity = pulse;
     });
@@ -328,12 +328,12 @@ export function initPipeline3D(containerId: string = "pipeline-3d-canvas") {
     const posAttr = packetGeo.getAttribute("position") as THREE.BufferAttribute;
     for (let i = 0; i < packetCount; i++) {
       if (i < forwardCount) {
-        const t = (((packetOffsets[i] + elapsed * 0.11) % 1) + 1) % 1;
+        const t = (((packetOffsets[i] + elapsed * 0.16) % 1) + 1) % 1;
         const pt = spline.getPoint(t);
         const wave = Math.sin(elapsed * 3 + i * 0.8) * 0.55;
         posAttr.setXYZ(i, pt.x, pt.y + wave, pt.z + Math.cos(elapsed * 2.4 + i) * 0.55);
       } else {
-        const t = Math.min(1, Math.max(0, 1 - ((((packetOffsets[i] + elapsed * 0.08) % 1) + 1) % 1)));
+        const t = Math.min(1, Math.max(0, 1 - ((((packetOffsets[i] + elapsed * 0.11) % 1) + 1) % 1)));
         const pt = returnSpline.getPoint(t);
         posAttr.setXYZ(i, pt.x, pt.y + Math.sin(elapsed * 2.6 + i) * 0.4, pt.z);
       }
@@ -541,7 +541,7 @@ export function initDataVault3D(containerId: string = "data-vault-3d") {
       group,
       orbitRadius: i % 2 === 0 ? 15.6 : 18.2,
       orbitY: i % 2 === 0 ? 6.2 : -5.4,
-      speed: i % 2 === 0 ? 0.55 : -0.42,
+      speed: i % 2 === 0 ? 0.78 : -0.6,
       phase: (i * Math.PI) / 2,
     });
   }
@@ -557,7 +557,7 @@ export function initDataVault3D(containerId: string = "data-vault-3d") {
     particleSeeds.push({
       angle: Math.random() * Math.PI * 2,
       radius: 2.4 + Math.random() * 11.5,
-      speed: 0.035 + Math.random() * 0.05,
+      speed: 0.05 + Math.random() * 0.065,
       offset: Math.random(),
     });
     const blend = pCyan.clone().lerp(pAmber, Math.random());
@@ -681,7 +681,7 @@ export function initDataVault3D(containerId: string = "data-vault-3d") {
       spinVelocity *= Math.pow(0.9, delta * 60);
     }
     // Rotation continue de l'archive + inertie résiduelle du glissement.
-    vaultSpin += (0.42 + spinVelocity) * delta;
+    vaultSpin += (0.62 + spinVelocity) * delta;
     curTiltX += (targetTiltX - curTiltX) * Math.min(1, delta * 5);
     curTiltY += (targetTiltY - curTiltY) * Math.min(1, delta * 5);
     root.rotation.y = vaultSpin;
@@ -690,19 +690,19 @@ export function initDataVault3D(containerId: string = "data-vault-3d") {
 
     // Strates : flottement + contre-rotation propre.
     slabs.forEach((slab) => {
-      slab.mesh.position.y = slab.baseY + Math.sin(elapsed * 1.5 + slab.index * 0.85) * 0.55;
-      slab.mesh.rotation.y = slab.baseRotY + Math.sin(elapsed * 0.7 + slab.index) * 0.22 + slab.index * 0.04 * elapsed;
+      slab.mesh.position.y = slab.baseY + Math.sin(elapsed * 1.8 + slab.index * 0.85) * 0.6;
+      slab.mesh.rotation.y = slab.baseRotY + Math.sin(elapsed * 0.95 + slab.index) * 0.24 + slab.index * 0.055 * elapsed;
     });
 
     // Anneaux de confinement : rotation dans leur plan.
     haloRings.forEach((ring, idx) => {
-      ring.rotation.z = elapsed * (0.35 + idx * 0.12) * (idx % 2 === 0 ? 1 : -1);
+      ring.rotation.z = elapsed * (0.5 + idx * 0.16) * (idx % 2 === 0 ? 1 : -1);
     });
 
     // Scan vertical.
-    const scanPhase = Math.sin(elapsed * 0.85);
+    const scanPhase = Math.sin(elapsed * 1.1);
     scanRing.position.y = scanPhase * 12.2;
-    (scanRing.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.cos(elapsed * 0.85) * 0.25;
+    (scanRing.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.cos(elapsed * 1.1) * 0.25;
 
     // Colis d'export en orbite et culbute.
     bundles.forEach((bundle) => {
@@ -712,8 +712,8 @@ export function initDataVault3D(containerId: string = "data-vault-3d") {
         bundle.orbitY + Math.sin(elapsed * 1.4 + bundle.phase) * 1.6,
         Math.sin(angle) * bundle.orbitRadius
       );
-      bundle.group.rotation.x = elapsed * 0.8 + bundle.phase;
-      bundle.group.rotation.y = elapsed * 0.65 + bundle.phase;
+      bundle.group.rotation.x = elapsed * 1.05 + bundle.phase;
+      bundle.group.rotation.y = elapsed * 0.9 + bundle.phase;
     });
 
     // Particules montantes.

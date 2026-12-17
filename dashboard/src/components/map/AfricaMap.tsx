@@ -3,7 +3,6 @@ import { geoMercator, geoPath } from "d3-geo";
 import type { Feature, FeatureCollection, Geometry } from "geojson";
 import { AnimatePresence, motion } from "motion/react";
 import { cn, formatMetric } from "../../lib/utils";
-import { buttonVariants } from "../ui/button";
 import { Badge } from "../ui/badge";
 import type { MapCountry, MapMetric, MapPayload } from "../../lib/map-types";
 import "./africa-map.css";
@@ -60,12 +59,6 @@ function makeColorScale(values: number[]) {
   };
 }
 
-function percentileOf(value: number, values: number[]) {
-  if (!values.length) return 0;
-  const below = values.filter((item) => item <= value).length;
-  return Math.round((below / values.length) * 100);
-}
-
 function median(values: number[]) {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
@@ -85,7 +78,6 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
   const [mode, setMode] = useState<Mode>("choropleth");
   const [region, setRegion] = useState("all");
   const [flowFamily, setFlowFamily] = useState<FlowFamilyKey>("trade");
-  const [selectedIso, setSelectedIso] = useState<string | null>(null);
   const [hover, setHover] = useState<HoverState | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -117,7 +109,9 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
         }
         const requestedCountry = new URLSearchParams(window.location.search).get("country");
         if (requestedCountry && data.countries.some((country) => country.iso3 === requestedCountry)) {
-          setSelectedIso(requestedCountry);
+          // Plus de fiche rapide intermédiaire : on ouvre directement la fiche complète.
+          const indicator = requested && data.metrics.some((item) => item.key === requested) ? requested : "gdp";
+          window.location.replace(`/country/${requestedCountry}/?indicator=${indicator}`);
         }
       })
       .catch((err: unknown) => {
@@ -229,7 +223,6 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
   const colorFor = useMemo(() => makeColorScale(viewValues), [viewValues]);
   const medianValue = useMemo(() => median(viewValues), [viewValues]);
 
-  const selected = selectedIso ? countryByIso.get(selectedIso) ?? null : null;
   const hovered = hover ? countryByIso.get(hover.iso) ?? null : null;
 
   const regions = useMemo(() => {
@@ -339,18 +332,22 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
       .sort((a, b) => a.width - b.width);
   }, [projection, payload, flowMetric, valueAt]);
 
-  const selectCountry = useCallback((iso: string) => {
-    setSelectedIso(iso);
-  }, []);
-
-  useEffect(() => {
-    if (!selectedIso) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSelectedIso(null);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [selectedIso]);
+  // Un clic sur un pays (carte, île, bulle ou palmarès) ouvre directement la
+  // fiche pays complète, sans fiche rapide intermédiaire.
+  const openCountry = useCallback(
+    (
+      iso: string,
+      event?: { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number },
+    ) => {
+      const href = `/country/${iso}/?indicator=${metric?.key ?? "gdp"}`;
+      if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button === 1)) {
+        window.open(href, "_blank", "noopener");
+        return;
+      }
+      window.location.assign(href);
+    },
+    [metric],
+  );
 
   const toggleFullscreen = useCallback(async () => {
     const node = wrapperRef.current;
@@ -389,30 +386,6 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
     link.click();
     URL.revokeObjectURL(url);
   }, [payload, metric, valueAt, activeYear, isImputed]);
-
-  const selectedValues = useMemo(() => {
-    if (!selected || !payload || !metric) return [];
-    return payload.metrics
-      .filter((item) => item.pole === metric.pole)
-      .map((item) => ({
-        metric: item,
-        value: selected.values[item.key],
-        percentile: typeof selected.values[item.key] === "number"
-          ? percentileOf(
-              selected.values[item.key],
-              payload.countries
-                .map((country) => country.values[item.key])
-                .filter((value): value is number => typeof value === "number"),
-            )
-          : null,
-      }))
-      .filter((row) => typeof row.value === "number")
-      .sort((a, b) => {
-        if (a.metric.default !== b.metric.default) return a.metric.default ? -1 : 1;
-        return a.metric.name.localeCompare(b.metric.name, "fr");
-      })
-      .slice(0, 6);
-  }, [selected, payload, metric]);
 
   const valueOf = (country: MapCountry) => valueAt(country);
   const formatValue = (value: number | undefined) =>
@@ -660,10 +633,9 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                     strokeLinecap="round"
                     className={cn(
                       "africa-map-flow",
-                      selectedIso ? (selectedIso === flow.iso ? "is-selected" : "is-dimmed") : "",
-                      region !== "all" && flow.region !== region ? "is-dimmed" : "",
+                      region !== "all" && flow.region !== region && "is-dimmed",
                     )}
-                    opacity={selectedIso && selectedIso !== flow.iso ? 0.12 : region !== "all" && flow.region !== region ? 0.1 : 0.42}
+                    opacity={region !== "all" && flow.region !== region ? 0.1 : 0.42}
                     aria-hidden="true"
                   />
                 ))}
@@ -687,7 +659,6 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                   }
                   const value = valueOf(country);
                   const fill = mode !== "choropleth" ? "#e8eef6" : typeof value === "number" ? colorFor(value) : "#eef2f7";
-                  const isSelected = selectedIso === iso;
                   const showHatch = mode === "choropleth" && typeof value === "number" && isImputed(country);
                   return (
                     <g key={`${iso}-${d.slice(0, 12)}`}>
@@ -696,10 +667,10 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                         role="img"
                         tabIndex={0}
                         aria-label={`${country.name} : ${formatValueWithUnit(value)}${showHatch ? " — valeur estimée" : ""}`}
-                        className={cn("africa-map-country", isSelected && "is-selected", hover?.iso === iso && "is-hover")}
+                        className={cn("africa-map-country", hover?.iso === iso && "is-hover")}
                         fill={fill}
-                        stroke={isSelected ? "#0b1220" : "#ffffff"}
-                        strokeWidth={isSelected ? 1.8 : 0.7}
+                        stroke="#ffffff"
+                        strokeWidth={0.7}
                         onMouseMove={(event) => {
                           const rect = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
                           if (!rect) return;
@@ -707,11 +678,11 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                         }}
                         onFocus={() => setHover({ iso, x: 50, y: 10 })}
                         onBlur={() => setHover(null)}
-                        onClick={() => selectCountry(iso)}
+                        onClick={(event) => openCountry(iso, event)}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
-                            selectCountry(iso);
+                            openCountry(iso, event);
                           }
                         }}
                         style={{ cursor: "pointer" }}
@@ -734,10 +705,10 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                       <circle
                         cx={point[0]}
                         cy={point[1]}
-                        r={selectedIso === country.iso3 ? 5.4 : 4.2}
+                        r={4.2}
                         fill={typeof value === "number" ? colorFor(value) : "#eef2f7"}
-                        stroke={selectedIso === country.iso3 ? "#0b1220" : "#ffffff"}
-                        strokeWidth={selectedIso === country.iso3 ? 1.6 : 1}
+                        stroke="#ffffff"
+                        strokeWidth={1}
                         role="img"
                         tabIndex={0}
                         aria-label={`${country.name} (île) : ${formatValueWithUnit(value)}`}
@@ -749,11 +720,11 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                         }}
                         onFocus={() => setHover({ iso: country.iso3, x: 50, y: 10 })}
                         onBlur={() => setHover(null)}
-                        onClick={() => selectCountry(country.iso3)}
+                        onClick={(event) => openCountry(country.iso3, event)}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
-                            selectCountry(country.iso3);
+                            openCountry(country.iso3, event);
                           }
                         }}
                       />
@@ -778,8 +749,8 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
                       r={radius}
                       fill={colorFor(value)}
                       fillOpacity={0.55}
-                      stroke={selectedIso === country.iso3 ? "#0b1220" : "#1d4ed8"}
-                      strokeWidth={selectedIso === country.iso3 ? 1.6 : 0.7}
+                      stroke="#1d4ed8"
+                      strokeWidth={0.7}
                       className="africa-map-bubble"
                       aria-hidden="true"
                     />
@@ -881,22 +852,15 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
               </div>
 
               <div className="africa-map-hint">
-                <span className="hidden sm:inline">Survolez ou cliquez un pays · Tab + Entrée au clavier</span>
+                <span className="hidden sm:inline">Cliquez un pays pour ouvrir sa fiche complète · Tab + Entrée au clavier</span>
                 <span className="sm:hidden">Touchez un pays pour ouvrir sa fiche</span>
               </div>
             </div>
           )}
         </div>
 
-        {/* Side panel */}
+        {/* Side panel : statistiques + palmarès (plus de fiche rapide) */}
         <div className="flex min-w-0 flex-col">
-          {selected && (
-            <div
-              className="africa-map-sheet-backdrop"
-              aria-hidden="true"
-              onClick={() => setSelectedIso(null)}
-            />
-          )}
           <div className="grid grid-cols-3 gap-2 border-b border-border/70 p-3">
             <div className="africa-map-stat">
               <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">Médiane</div>
@@ -912,142 +876,42 @@ export default function AfricaMap({ initialMetric = "gdp" }: Props) {
             </div>
           </div>
 
-          <AnimatePresence mode="wait">
-            {selected ? (
-              <motion.aside
-                key={selected.iso3}
-                initial={{ opacity: 0, x: 14 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="africa-map-panel p-4"
-                aria-label={`Fiche rapide de ${selected.name}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="africa-map-iso">{selected.iso3}</span>
-                      <span className="truncate text-[11px] text-muted">{selected.region_fr}</span>
-                    </div>
-                    <h3 className="mt-1 font-display text-[17px] font-extrabold leading-tight tracking-tight text-ink">{selected.name}</h3>
-                    <p className="text-[11px] text-muted">{selected.capital ?? "Capitale n.d."} · {selected.income}</p>
-                  </div>
-                  <button type="button" onClick={() => setSelectedIso(null)} className="africa-map-icon-btn" aria-label="Fermer la fiche pays">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
-                  </button>
-                </div>
-
-                <div className="mt-3 rounded-xl border border-brand/15 bg-brand-soft/60 p-3">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.13em] text-brand">{metric?.name}</div>
-                  <div className="mt-0.5 flex items-baseline gap-1.5">
-                    <span className="font-display text-[24px] font-extrabold tabular-nums leading-none text-ink">{formatValue(valueOf(selected))}</span>
-                    <span className="text-[11px] font-semibold text-muted">{metric?.unit}</span>
-                    <span className="ml-auto rounded bg-white/70 px-1.5 py-0.5 text-[11px] font-bold text-brand">
-                      {activeYear === "latest" ? selected.years[metric?.key ?? ""] ?? "n.d." : activeYear}
+          <div className="flex-1 p-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11.5px] font-semibold text-ink">Palmarès</h3>
+              <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-brand">{region === "all" ? "Afrique" : payload?.regions[region] ?? ""}</span>
+            </div>
+            <div className="mt-2.5 flex flex-col gap-1.5">
+              {ranking.map((row, index) => {
+                const share = viewValues.length ? (row.value / Math.max(...viewValues)) * 100 : 0;
+                return (
+                  <a
+                    key={row.country.iso3}
+                    href={`/country/${row.country.iso3}/?indicator=${metric?.key ?? "gdp"}`}
+                    onClick={(event) => {
+                      if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault();
+                      openCountry(row.country.iso3, event);
+                    }}
+                    className="africa-map-rank group"
+                  >
+                    <span className="w-4 shrink-0 text-[11px] font-bold tabular-nums text-muted">{index + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[11px] font-semibold text-ink group-hover:text-brand">{row.country.name}</span>
+                        <span className="shrink-0 text-[11px] font-semibold tabular-nums text-muted">{formatMetric(row.value, metric?.format ?? "number", "")}</span>
+                      </span>
+                      <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-surface-2">
+                        <span className="block h-full bg-brand/60 transition-[width] duration-500 group-hover:bg-brand" style={{ width: `${Math.max(3, share)}%` }} />
+                      </span>
                     </span>
-                  </div>
-                  {isImputed(selected) && (
-                    <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-ink-3">
-                      <span className="africa-map-legend-hatch h-2 w-2 border border-border" aria-hidden="true" />
-                      Valeur estimée par imputation
-                    </p>
-                  )}
-                  {typeof valueOf(selected) === "number" && (
-                    <>
-                      <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
-                        <span>Percentile africain</span>
-                        <span className="font-bold text-ink">P{percentileOf(valueOf(selected) as number, viewValues)}</span>
-                      </div>
-                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/80">
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{ width: `${percentileOf(valueOf(selected) as number, viewValues)}%` }}
-                          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                          className="h-full rounded-full bg-brand"
-                        />
-                      </div>
-                      <div className="mt-1.5 text-[11px] text-muted">
-                        Médiane africaine {formatValue(medianValue)} ·{" "}
-                        <span className={cn("font-semibold", (valueOf(selected) as number) >= medianValue ? "text-success" : "text-error")}>
-                          {(valueOf(selected) as number) >= medianValue ? "+" : ""}
-                          {medianValue !== 0 ? (((valueOf(selected) as number) - medianValue) / Math.abs(medianValue) * 100).toFixed(0) : "0"} %
-                        </span>{" "}
-                        vs médiane
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                <div className="mt-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-[11px] font-bold uppercase tracking-[0.13em] text-muted">Profil · {metric?.pole_label}</h4>
-                    <span className="text-[11px] text-muted">Percentile</span>
-                  </div>
-                  <div className="mt-1.5 flex flex-col gap-1.5">
-                    {selectedValues.map((row) => (
-                      <div key={row.metric.key} className="africa-map-profile-row">
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="truncate text-ink">{row.metric.name}</span>
-                          <span className="shrink-0 font-semibold tabular-nums text-muted">{formatMetric(row.value as number, row.metric.format, "")}</span>
-                        </div>
-                        <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-surface-2">
-                          <div className="h-full rounded-full bg-brand/70" style={{ width: `${row.percentile ?? 0}%` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <a
-                  href={`/country/${selected.iso3}/?indicator=${metric?.key ?? "gdp"}`}
-                  className={cn(buttonVariants({ size: "lg" }), "mt-3 w-full text-[11.5px]")}
-                >
-                  Ouvrir la fiche pays complète
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
-                </a>
-              </motion.aside>
-            ) : (
-              <motion.div
-                key="ranking"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="flex-1 p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-[11.5px] font-semibold text-ink">Palmarès</h3>
-                  <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-brand">{region === "all" ? "Afrique" : payload?.regions[region] ?? ""}</span>
-                </div>
-                <div className="mt-2.5 flex flex-col gap-1.5">
-                  {ranking.map((row, index) => {
-                    const share = viewValues.length ? (row.value / Math.max(...viewValues)) * 100 : 0;
-                    return (
-                      <button
-                        key={row.country.iso3}
-                        type="button"
-                        onClick={() => selectCountry(row.country.iso3)}
-                        className="africa-map-rank group"
-                      >
-                        <span className="w-4 shrink-0 text-[11px] font-bold tabular-nums text-muted">{index + 1}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center justify-between gap-2">
-                            <span className="truncate text-[11px] font-semibold text-ink group-hover:text-brand">{row.country.name}</span>
-                            <span className="shrink-0 text-[11px] font-semibold tabular-nums text-muted">{formatMetric(row.value, metric?.format ?? "number", "")}</span>
-                          </span>
-                          <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-surface-2">
-                            <span className="block h-full bg-brand/60 transition-[width] duration-500 group-hover:bg-brand" style={{ width: `${Math.max(3, share)}%` }} />
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="mt-3 border-t border-border-subtle pt-2 text-[11px] leading-snug text-muted">
-                  Sélectionnez un pays pour afficher son profil. Les valeurs imputées restent signalées sur la fiche complète.
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                  </a>
+                );
+              })}
+            </div>
+            <p className="mt-3 border-t border-border-subtle pt-2 text-[11px] leading-snug text-muted">
+              Cliquez un pays sur la carte ou dans le palmarès pour ouvrir directement sa fiche complète. Les valeurs imputées y restent signalées.
+            </p>
+          </div>
         </div>
       </div>
     </div>

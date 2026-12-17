@@ -828,11 +828,14 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
   );
   scene.add(dust);
 
-  // --- Rotation continue + interactions (survol, glisser, toucher) -----------
+  // --- Flottement « drapeau » + interactions (survol, glisser, toucher) ------
+  // Pas de rotation 360° (qui retournerait le drapeau) : la carte se balance
+  // doucement comme un drapeau au vent (léger lacet, roulis, tangage) et lévite.
   let targetRotX = 0.24;
-  let targetRotYOffset = 0;
-  let autoRotY = 0;
-  let spinVelocity = 0;
+  let pointerRotY = 0;
+  let dragRotY = 0;
+  let dragRotX = 0;
+  let dragVelocityY = 0;
   let isDragging = false;
   let dragPointerId: number | null = null;
   let lastPointerX = 0;
@@ -843,7 +846,7 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
     dragPointerId = e.pointerId;
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
-    spinVelocity = 0;
+    dragVelocityY = 0;
     try {
       container.setPointerCapture(e.pointerId);
     } catch {
@@ -859,15 +862,16 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
       const dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
-      autoRotY += dx * 0.008;
-      spinVelocity = dx * 0.008;
-      targetRotX = THREE.MathUtils.clamp(targetRotX + dy * 0.004, -0.15, 0.75);
+      // Balancement borné : la carte oscille mais ne se retourne jamais.
+      dragRotY = THREE.MathUtils.clamp(dragRotY + dx * 0.006, -0.75, 0.75);
+      dragVelocityY = dx * 0.006;
+      dragRotX = THREE.MathUtils.clamp(dragRotX + dy * 0.004, -0.22, 0.32);
       return;
     }
     const nx = ((e.clientX - b.left) / b.width) * 2 - 1;
     const ny = -(((e.clientY - b.top) / b.height) * 2 - 1);
-    targetRotYOffset = nx * 0.42;
-    targetRotX = 0.24 - ny * 0.3;
+    pointerRotY = nx * 0.36;
+    targetRotX = 0.24 - ny * 0.26;
   };
 
   const onPointerUp = (e: PointerEvent) => {
@@ -883,7 +887,7 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
 
   const onPointerLeave = () => {
     if (isDragging) return;
-    targetRotYOffset = 0;
+    pointerRotY = 0;
     targetRotX = 0.24;
   };
 
@@ -903,22 +907,33 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
     const time = elapsed;
 
     if (!isDragging) {
-      spinVelocity *= Math.pow(0.92, delta * 60);
-      autoRotY += (0.2 + spinVelocity * 60) * delta;
+      // Retour élastique du balancement laissé par un glissement.
+      dragVelocityY *= Math.pow(0.9, delta * 60);
+      dragRotY = THREE.MathUtils.clamp(dragRotY + dragVelocityY * delta * 60, -0.75, 0.75);
+      dragRotY *= Math.pow(0.94, delta * 60);
+      dragRotX *= Math.pow(0.94, delta * 60);
     }
 
-    // Lévitation douce + rotation continue sur l'axe vertical.
-    group.position.z = Math.sin(time * 1.4) * 0.16;
-    group.position.y = Math.cos(time * 1.1) * 0.1;
+    // Flottement « drapeau » : lévitation, lacet et roulis sinusoïdaux doux.
+    const swayY = Math.sin(time * 0.8) * 0.32 + Math.sin(time * 0.34 + 0.8) * 0.08;
+    const rollZ = Math.sin(time * 0.95 + 0.4) * 0.07;
+    const pitchX = Math.sin(time * 0.68 + 1.1) * 0.05;
+    group.position.y = Math.sin(time * 1.55) * 0.26;
+    group.position.z = Math.sin(time * 1.25 + 0.6) * 0.2;
+    group.position.x = Math.sin(time * 0.62) * 0.14;
 
-    const desiredRotY = autoRotY + targetRotYOffset;
-    group.rotation.x += (targetRotX - group.rotation.x) * Math.min(1, delta * 5);
+    const desiredRotY = swayY + pointerRotY + dragRotY;
+    const desiredRotX = targetRotX + pitchX + dragRotX;
+    group.rotation.x += (desiredRotX - group.rotation.x) * Math.min(1, delta * 5);
     group.rotation.y += (desiredRotY - group.rotation.y) * Math.min(1, delta * 5);
+    // Roulis doux : la carte se penche comme un drapeau qui ondule (jamais retournée).
+    group.rotation.z += (rollZ - group.rotation.z) * Math.min(1, delta * 4);
 
     glowBack.material.opacity = 0.46 + Math.sin(time * 0.9) * 0.1;
-    innerRing.rotation.z = time * 0.28;
-    segmentRing.rotation.z = -time * 0.2;
+    innerRing.rotation.z = time * 0.42;
+    segmentRing.rotation.z = -time * 0.3;
     ringTiltGroup.rotation.x = Math.sin(time * 0.45) * 0.08;
+    ringTiltGroup.rotation.y = Math.cos(time * 0.38) * 0.06;
     ringTiltGroup.scale.setScalar(1 + Math.sin(time * 1.2) * 0.012);
 
     const dustAttr = dustGeo.getAttribute("position") as THREE.BufferAttribute;
@@ -926,7 +941,7 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
       const seed = dustSeeds[i];
       const t = (seed.offset + time * seed.speed) % 1;
       const y = -5.2 + t * 10.4;
-      const angle = seed.angle + time * 0.16;
+      const angle = seed.angle + time * 0.22;
       const radius = seed.radius * (0.8 + Math.sin(t * Math.PI) * 0.3);
       dustAttr.setXYZ(i, Math.cos(angle) * radius, y, seed.z + Math.sin(angle) * radius * 0.25);
     }
@@ -944,7 +959,6 @@ export async function mountCountry3DMap(container: HTMLElement, iso3: string, is
 
   if (reduceMotion) {
     // Image fixe pour les utilisateurs qui demandent moins de mouvement.
-    autoRotY = 0;
     renderFrame(0.016);
     renderer.render(scene, camera);
   } else {

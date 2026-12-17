@@ -36,10 +36,14 @@ Sans cette variable, le site utilise l'URL de production par défaut définie da
 
 Après le build :
 
-- `/` : carte et KPI se chargent ;
-- `/marketplace/` : catalogue, recherche, aperçu et export CSV/JSON ;
-- `/country/KEN/` : fiche pays complète ;
-- `/sitemap.xml` : 5 pages statiques + 54 fiches pays.
+- `/` : globe 3D Afrique, carte interactive et KPI se chargent ; un clic sur un
+  pays ouvre directement sa fiche complète (avec l'indicateur courant) ;
+- `/marketplace/` : catalogue, recherche, aperçu, Data Vault 3D et export CSV/JSON ;
+- `/country/KEN/` : fiche pays complète, carte 3D au drapeau (flottement) ;
+- `/statistiques/` : studio d'analyse figé (pages, panneaux, tiroirs Filtres /
+  Visualisation, filtre pays, exports PNG/SVG/CSV) ;
+- `/resources/` : pipeline ETL 3D et chaîne de traitement ;
+- `/sitemap.xml` : pages statiques + 54 fiches pays.
 
 Contrôle local avant de pousser :
 

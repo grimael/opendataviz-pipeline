@@ -1,54 +1,239 @@
 ---
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { countryCount, indicatorCount, poleCount, poleLabels, publishedSources, sourceCatalogueUrl } from "../lib/published-data";
 import Layout from "../layouts/Layout.astro";
 import PageHero from "../components/PageHero.astro";
 import ScenePoster from "../components/ScenePoster.astro";
+import PipelineDiagram from "../components/PipelineDiagram.astro";
+import quality from "../../public/data/quality_report.json";
 
-const pipelineSteps = [
+type DiagramVariant = "ingest" | "star" | "imputation" | "backtest" | "quality";
+
+interface ProjectionPoint {
+  year: number;
+  is_reliable: boolean;
+}
+
+interface PipelineMethod {
+  label: string;
+  text: string;
+}
+
+interface PipelineFact {
+  value: string;
+  label: string;
+}
+
+interface PipelineStep {
+  badge: string;
+  slug: string;
+  title: string;
+  tech: string;
+  status: string;
+  metric: string;
+  text: string;
+  outputs: string[];
+  details: string;
+  methods: PipelineMethod[];
+  facts: PipelineFact[];
+  diagram: DiagramVariant;
+  diagramLabel: string;
+  diagramCaption: string;
+}
+
+const rawInt = new Intl.NumberFormat("fr-FR");
+// U+202F/U+00A0 group separators render hairline-thin in the serif display
+// face; use a regular space so large figures such as "160 942" stay readable.
+const fmtInt = { format: (value: number) => rawInt.format(value).replace(/[\u202f\u00a0]/g, " ") };
+const fmtDec = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
+
+// Aggregate the published projections at build time so the figures stay in sync
+// with the data contract without bundling the 3 MB JSON into the page script.
+const projectionStats = (() => {
+  const candidates = [
+    join(process.cwd(), "public", "data", "projections.json"),
+    join(process.cwd(), "dashboard", "public", "data", "projections.json"),
+  ];
+  const file = candidates.find((candidate) => existsSync(candidate));
+  if (!file) return { total: 0, reliable: 0, series: 0, countries: 0 };
+  const projections = JSON.parse(readFileSync(file, "utf8")) as Record<string, Record<string, ProjectionPoint[]>>;
+  let total = 0;
+  let reliable = 0;
+  const series = new Set<string>();
+  const countries = new Set<string>();
+  for (const [iso, byIndicator] of Object.entries(projections)) {
+    for (const [indicator, points] of Object.entries(byIndicator ?? {})) {
+      if (!Array.isArray(points) || points.length === 0) continue;
+      series.add(`${iso}:${indicator}`);
+      countries.add(iso);
+      total += points.length;
+      reliable += points.filter((point) => point.is_reliable).length;
+    }
+  }
+  return { total, reliable, series: series.size, countries: countries.size };
+})();
+
+const reliablePct = projectionStats.total > 0
+  ? Math.round((projectionStats.reliable / projectionStats.total) * 100)
+  : 0;
+const knnImputed = quality.imputation.by_method.knn ?? 0;
+const auditDate = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+}).format(new Date(quality.last_run));
+
+const diagramValues = {
+  overall: fmtDec.format(quality.overall_score),
+  overallRatio: quality.overall_score / 100,
+  completeness: fmtDec.format(quality.dimensions.completeness.score),
+  validity: fmtDec.format(quality.dimensions.validity.score),
+  freshness: fmtDec.format(quality.dimensions.freshness.score),
+  total: fmtInt.format(quality.total_records),
+  indicators: fmtInt.format(indicatorCount),
+  countries: fmtInt.format(countryCount),
+};
+
+const pipelineSteps: PipelineStep[] = [
   {
     badge: "01",
+    slug: "extraction",
     title: "Extraction automatisée",
-    tech: "Python · DuckDB · API World Bank",
+    tech: "Python · DuckDB · 10 sources ouvertes",
     status: "Quotidien",
     metric: "24 h",
     text: "Collecte quotidienne depuis les API officielles et les dépôts certifiés. Normalisation stricte des codes ISO 3166-1 alpha-3, des années civiles et des unités avant tout stockage.",
     outputs: ["Codes ISO 3166-1", "Années civiles", "Métadonnées source"],
+    details:
+      "Un orchestrateur Python interroge chaque jour les API et dépôts ouverts de dix fournisseurs : Banque mondiale (WDI), FMI (WEO), UNICEF, OMS, BIT (ILOSTAT), UNESCO, UIT, FAOSTAT, BAD et UN Comtrade. Les réponses brutes sont ramenées à un format unique avant d'entrer dans l'entrepôt DuckDB.",
+    methods: [
+      { label: "Collecte", text: "requêtes API et dépôts ouverts datés à chaque exécution ; le millésime de publication de la source est conservé." },
+      { label: "Normalisation", text: "codes ISO 3166-1 alpha-3, années civiles, unités et libellés ramenés à un format unique pour les 124 indicateurs." },
+      { label: "Arbitrage multi-sources", text: "à pays × indicateur × année, une seule valeur est retenue : la source la plus prioritaire, puis le millésime le plus récent (source_rank = 1)." },
+      { label: "Traçabilité", text: "chaque ligne garde sa source, son millésime (vintage) et son horodatage d'extraction ; les recoupements multi-sources sont signalés (is_multi_source)." },
+    ],
+    facts: [
+      { value: fmtInt.format(publishedSources.length), label: "sources officielles" },
+      { value: fmtInt.format(indicatorCount), label: "indicateurs normalisés" },
+      { value: fmtInt.format(countryCount), label: "pays couverts" },
+      { value: fmtInt.format(quality.total_records), label: "valeurs chargées" },
+    ],
+    diagram: "ingest",
+    diagramLabel: "Flux d'ingestion",
+    diagramCaption:
+      "Dix fournisseurs hétérogènes convergent vers une normalisation unique (Python) ; l'entrepôt DuckDB stocke ensuite des observations comparables, prêtes à être croisées.",
   },
   {
     badge: "02",
+    slug: "schema",
     title: "Schéma en étoile",
-    tech: "Star schema · Parquet columnar",
+    tech: "Star schema · DuckDB / Parquet colonnaire",
     status: "Versionné",
     metric: "1 table de faits",
     text: "Stockage analytique orienté colonnes (pays × indicateur × année). Chaque point conserve sa provenance, son horodatage de publication et son statut d'observation.",
     outputs: ["Table de faits", "Dimensions pays", "Statut d'observation"],
+    details:
+      "Le stockage analytique sépare les mesures des référentiels : fact_indicators au centre, entourée de dim_country, dim_indicator et dim_date. Chaque ligne de fait est adressable par ses trois clés et porte son statut d'observation (is_imputed), sa méthode d'imputation et son horodatage.",
+    methods: [
+      { label: "Table de faits", text: "fact_indicators stocke le triplet (country_key, indicator_key, date_key) et les mesures value, yoy_change, is_imputed, imputation_method, extracted_at." },
+      { label: "Dimensions", text: "dim_country (ISO 3166-1 alpha-3, nom, région, niveau de revenu), dim_indicator (code, nom, unité, pôle) et dim_date (année) portent les axes d'analyse." },
+      { label: "Table satellite", text: "projections reprend les clés (pays, indicateur, année) pour les valeurs futures : méthode retenue, MASE, is_reliable, bornes 80 % et 95 %." },
+      { label: "Format colonnaire", text: "tables stockées dans DuckDB / Parquet et transformées par des modèles dbt (staging → intermediate → marts) avant export JSON et CSV." },
+    ],
+    facts: [
+      { value: "3", label: "dimensions : pays · indicateur · temps" },
+      { value: "1", label: "table de faits centrale" },
+      { value: fmtInt.format(quality.total_records), label: "lignes dans fact_indicators" },
+      { value: "1", label: "table satellite : projections" },
+    ],
+    diagram: "star",
+    diagramLabel: "Schéma en étoile",
+    diagramCaption:
+      "Une table de faits centrale reliée à trois dimensions (relations N → 1) et une table satellite pour les projections (1 → N), qui reprend les mêmes clés sans alourdir la table de faits.",
   },
   {
     badge: "03",
+    slug: "imputation",
     title: "Imputation ML",
-    tech: "Iterative Imputer · KNN k=5",
+    tech: "Iterative Imputer · KNN k = 5",
     status: "Tracée",
     metric: "is_imputed",
     text: "Comblement des trous historiques par pôle thématique et similarité régionale. Aucune observation réelle n'est écrasée : chaque valeur reconstituée porte un drapeau binaire explicite.",
     outputs: ["Drapeau is_imputed", "Pôle thématique", "Similarité régionale"],
+    details:
+      "Les trous ne sont pas interpolés indicateur par indicateur : chaque pôle thématique (économie, santé, éducation…) devient une matrice large pays × année où les autres indicateurs du même pôle servent de variables explicatives. Une valeur manquante est estimée à partir de profils comparables, puis étiquetée.",
+    methods: [
+      { label: "Matrice du pôle", text: "lignes = couples pays × année, colonnes = indicateurs du pôle ; les variables sont standardisées (StandardScaler) avant apprentissage." },
+      { label: "KNNImputer (k = 5)", text: "les 5 profils les plus proches du couple pays × année, pondérés par la distance, servent à estimer la valeur manquante." },
+      { label: "IterativeImputer", text: "alternative par régressions multivariées itératives (max_iter = 15, random_state = 42) ; si aucune variable n'est disponible, repli explicite sur la moyenne de colonne (méthode suffixée _mean_fallback)." },
+      { label: "Jamais d'écrasement", text: "seules les cellules NULL sont mises à jour, avec is_imputed = TRUE et imputation_method = 'knn' ; les 317 valeurs FMI WEO publiées comme estimations sont marquées dès l'ingestion (imputation_method = 'imf')." },
+    ],
+    facts: [
+      { value: "k = 5", label: "voisins, pondérés par la distance" },
+      { value: `${fmtDec.format(quality.imputation.imputed_pct)} %`, label: `${fmtInt.format(quality.imputation.imputed_records)} valeurs imputées` },
+      { value: fmtInt.format(knnImputed), label: "cellules comblées par KNN" },
+      { value: fmtInt.format(quality.imputation.observed_records), label: "observations réelles intactes" },
+    ],
+    diagram: "imputation",
+    diagramLabel: "Matrice du pôle & KNN",
+    diagramCaption:
+      "Chaque cellule manquante est estimée à partir des autres indicateurs du même pôle pour des couples pays × année comparables ; seules les cellules NULL sont écrites, avec leur drapeau is_imputed.",
   },
   {
     badge: "04",
+    slug: "projection",
     title: "Projections à 5 ans",
-    tech: "Rolling-origin backtest · 2025–2029",
+    tech: "Rolling-origin backtest · horizon 5 ans",
     status: "Backtesté",
     metric: "> référence naïve +5 %",
     text: "Quatre algorithmes en compétition continue. Seuls les modèles qui battent la référence naïve de 5 % sont conservés, sous contrainte de plausibilité physique (facteur maximal ×3).",
-    outputs: ["Horizon 2025–2029", "Référence naïve", "Borne ×3"],
+    outputs: ["Horizon +5 ans", "Référence naïve", "Borne ×3"],
+    details:
+      "Pour chaque série pays × indicateur, quatre modèles déterministes prévoient les cinq années suivantes. Un backtest roulant sur trois origines désigne le modèle le plus précis ; la projection n'est publiée comme fiable que s'il bat la référence naïve d'au moins 5 % et reste dans une enveloppe plausible.",
+    methods: [
+      { label: "Quatre modèles", text: "marche naïve (dernière valeur), dérive (pente début → fin), tendance linéaire (moindres carrés) et tendance amortie (facteur φ = 0,9)." },
+      { label: "Backtest roulant", text: "3 origines successives : le modèle prévoit l'année suivante à partir de l'historique disponible, puis l'origine glisse ; la plus faible erreur absolue moyenne (MAE) gagne, avec départage déterministe." },
+      { label: "Seuil de fiabilité", text: "MASE ≤ 0,95, soit au moins 5 % plus précis que la référence naïve, avec un historique d'au moins 10 ans et une année de base récente (≤ 2 ans)." },
+      { label: "Bornes & intervalles", text: "projection rejetée si elle sort de l'enveloppe ×3 autour du dernier observé ; intervalles 80 % et 95 % par z·σ·√h sur les résidus du backtest ; valeurs hors bornes physiques plafonnées puis signalées (was_clipped)." },
+    ],
+    facts: [
+      { value: "4", label: "modèles en compétition" },
+      { value: "3", label: "plis de backtest roulant" },
+      { value: `${reliablePct} %`, label: `fiables : ${fmtInt.format(projectionStats.reliable)} / ${fmtInt.format(projectionStats.total)}` },
+      { value: "×3", label: "borne de plausibilité" },
+    ],
+    diagram: "backtest",
+    diagramLabel: "Backtest & projection",
+    diagramCaption:
+      "À gauche, le backtest roulant départage les quatre modèles sur trois origines. À droite, la projection retenue est publiée avec ses intervalles de confiance 80 % et 95 %, et demeure dans la borne ×3.",
   },
   {
     badge: "05",
+    slug: "qualite",
     title: "Contrôle qualité",
-    tech: "Complétude · Validité · Fraîcheur",
+    tech: "Complétude 35 % · Validité 35 % · Fraîcheur 30 %",
     status: "Audité",
     metric: "Score /100",
     text: "Audit automatique après chaque ingestion : score sur 100 par pays et par pôle. Les valeurs aberrantes sont écartées et l'historique de fiabilité reste consultable.",
     outputs: ["Score par pays", "Score par pôle", "Historique auditable"],
+    details:
+      "Après chaque lot, trois contrôles indépendants notent l'entrepôt sur 100, puis sont agrégés par moyenne pondérée. Le score global et le détail par indicateur et par pays sont publiés dans le rapport d'audit.",
+    methods: [
+      { label: "Complétude · 35 %", text: "part des valeurs réellement observées (non nulles et non imputées) dans la matrice pays × indicateur × année ; les imputations ne gonflent jamais ce score." },
+      { label: "Validité · 35 %", text: "part des valeurs comprises dans les bornes physiques propres à chaque indicateur (taux ∈ [0, 100], stocks strictement positifs, etc.), définies dans DQ_THRESHOLDS." },
+      { label: "Fraîcheur · 30 %", text: "écart médian entre l'année de référence et la dernière année réellement observée par pays ; une imputation ne rajeunit jamais une série." },
+      { label: "Score global", text: "0,35 × complétude + 0,35 × validité + 0,30 × fraîcheur, arrondi à 0,1 ; le rapport détaillé conserve les statuts pass / warn / fail et les valeurs contrôlées." },
+    ],
+    facts: [
+      { value: fmtDec.format(quality.overall_score), label: "score global sur 100" },
+      { value: fmtDec.format(quality.dimensions.completeness.score), label: "complétude (poids 35 %)" },
+      { value: fmtDec.format(quality.dimensions.validity.score), label: "validité (poids 35 %)" },
+      { value: fmtDec.format(quality.dimensions.freshness.score), label: "fraîcheur (poids 30 %)" },
+    ],
+    diagram: "quality",
+    diagramLabel: "Score pondéré",
+    diagramCaption: `Trois dimensions notées séparément puis agrégées par moyenne pondérée ; dernier audit publié le ${auditDate}.`,
   },
 ];
 
@@ -124,7 +309,7 @@ const glossary = [
         <p class="rule-label">Chaîne de traitement</p>
         <h2 id="pipeline-title" class="display-md mt-2 text-foreground">Du téléchargement au backtest</h2>
         <p class="section-head-desc">
-          Cinq étapes séquentielles, chacune avec sa sortie vérifiable et son statut de contrôle.
+          Cinq étapes séquentielles, chacune avec sa sortie vérifiable. Cliquez sur une étape pour déplier sa méthode, son schéma et ses chiffres clés.
         </p>
       </div>
       <p class="inline-flex items-center gap-2 border border-border bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
@@ -133,35 +318,109 @@ const glossary = [
       </p>
     </div>
 
-    <ol class="pipeline-list card">
-      {pipelineSteps.map((step, index) => (
-        <li class="pipeline-step">
-          <div class="pipeline-step-mark" aria-hidden="true">
-            <span class="pipeline-step-index">{step.badge}</span>
-            {index < pipelineSteps.length - 1 && <span class="pipeline-step-line" />}
-          </div>
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <h3 class="font-display text-[17px] font-bold leading-tight text-foreground">{step.title}</h3>
-              <span class="border border-brand/25 bg-brand-soft px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-brand">
-                {step.status}
-              </span>
+    <ol class="pipeline-list card" data-pipeline-steps>
+      {pipelineSteps.map((step, index) => {
+        const panelId = `pipeline-panel-${step.slug}`;
+        const toggleId = `pipeline-toggle-${step.slug}`;
+        const isOpen = index === 0;
+        return (
+          <li class:list={["pipeline-step", { "is-open": isOpen }]} data-pipeline-step>
+            <div class="pipeline-step-mark" aria-hidden="true">
+              <span class="pipeline-step-index">{step.badge}</span>
+              {index < pipelineSteps.length - 1 && <span class="pipeline-step-line" />}
             </div>
-            <p class="mt-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-brand">{step.tech}</p>
-            <p class="mt-2 max-w-[72ch] text-sm leading-relaxed text-muted">{step.text}</p>
-            <div class="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/70 pt-3 font-mono text-[11px] text-muted">
-              {step.outputs.map((output) => (
-                <span class="inline-flex items-center gap-1.5">
-                  <span class="h-1 w-1 shrink-0 bg-gold" aria-hidden="true"></span>
-                  {output}
-                </span>
-              ))}
-              <span class="ml-auto font-semibold text-foreground">{step.metric}</span>
+            <div class="min-w-0">
+              <div class="pipeline-step-summary" data-step-summary>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <h3 class="pipeline-step-heading">
+                    <button
+                      type="button"
+                      class="pipeline-step-toggle"
+                      id={toggleId}
+                      aria-expanded={isOpen ? "true" : "false"}
+                      aria-controls={panelId}
+                    >
+                      <span>{step.title}</span>
+                      <span class="pipeline-step-cue" aria-hidden="true">
+                        <span class="pipeline-step-cue-text" />
+                        <svg class="pipeline-step-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                      </span>
+                    </button>
+                  </h3>
+                  <span class="border border-brand/25 bg-brand-soft px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-brand">
+                    {step.status}
+                  </span>
+                </div>
+                <p class="mt-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-brand">{step.tech}</p>
+                <p class="mt-2 max-w-[72ch] text-sm leading-relaxed text-muted">{step.text}</p>
+                <div class="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/70 pt-3 font-mono text-[11px] text-muted">
+                  {step.outputs.map((output) => (
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="h-1 w-1 shrink-0 bg-gold" aria-hidden="true" />
+                      {output}
+                    </span>
+                  ))}
+                  <span class="ml-auto font-semibold text-foreground">{step.metric}</span>
+                </div>
+              </div>
+
+              <div class="pipeline-panel" id={panelId} role="region" aria-labelledby={toggleId}>
+                <div class="pipeline-panel-inner">
+                  <div class="pipeline-panel-content">
+                    <p class="pipeline-panel-lead">{step.details}</p>
+
+                    <dl class="stat-strip pipeline-facts">
+                      {step.facts.map((fact) => (
+                        <div class="stat-cell">
+                          <dt>{fact.label}</dt>
+                          <dd>{fact.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+
+                    <p class="rule-label pipeline-panel-label">Méthode</p>
+                    <ul class="pipeline-method">
+                      {step.methods.map((method, methodIndex) => (
+                        <li class="pipeline-method-item">
+                          <span class="pipeline-method-index" aria-hidden="true">{String(methodIndex + 1).padStart(2, "0")}</span>
+                          <p class="text-sm leading-relaxed text-muted">
+                            <strong class="font-semibold text-foreground">{method.label} —</strong> {method.text}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <figure class="pipeline-figure">
+                      <div class="pipeline-figure-bar">
+                        <span class="pipeline-figure-label">{step.diagramLabel}</span>
+                        <span class="pipeline-figure-tag">Schéma de l'étape {step.badge}</span>
+                      </div>
+                      <div class:list={["pipeline-diagram", `pipeline-diagram--${step.diagram}`]}>
+                        <PipelineDiagram variant={step.diagram} values={diagramValues} />
+                      </div>
+                      <p class="pipeline-diagram-hint" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M5 12l4-4M5 12l4 4M19 12l-4-4M19 12l-4 4" /></svg>
+                        Schéma large : faites-le défiler horizontalement
+                      </p>
+                      <figcaption class="pipeline-figure-caption">{step.diagramCaption}</figcaption>
+                    </figure>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ol>
+
+    <noscript>
+      <style>
+        .pipeline-panel { grid-template-rows: 1fr !important; visibility: visible !important; }
+        .pipeline-step-cue-text { display: none; }
+        .pipeline-step-summary { cursor: default; }
+        .pipeline-diagram-hint { display: flex; }
+      </style>
+    </noscript>
   </section>
 
   <!-- ============ GLOSSAIRE & SOURCES ============ -->
@@ -307,6 +566,33 @@ const glossary = [
 
 <script>
   import { canRender3D, whenIdle } from "../lib/render-mode";
+
+  const initPipelineSteps = () => {
+    const list = document.querySelector<HTMLElement>("[data-pipeline-steps]");
+    if (!list) return;
+
+    const steps = Array.from(list.querySelectorAll<HTMLElement>("[data-pipeline-step]"));
+    const setOpen = (step: HTMLElement, open: boolean) => {
+      step.classList.toggle("is-open", open);
+      step.querySelector<HTMLButtonElement>(".pipeline-step-toggle")?.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+
+    steps.forEach((step) => {
+      const summary = step.querySelector<HTMLElement>("[data-step-summary]");
+      // The whole summary is a pointer target; the button inside it provides
+      // keyboard access and its click bubbles up to this single handler.
+      summary?.addEventListener("click", () => {
+        const willOpen = !step.classList.contains("is-open");
+        steps.forEach((other) => setOpen(other, other === step && willOpen));
+      });
+    });
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initPipelineSteps);
+  } else {
+    initPipelineSteps();
+  }
 
   document.addEventListener("DOMContentLoaded", () => {
     if (!canRender3D()) return;

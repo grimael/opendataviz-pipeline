@@ -115,7 +115,14 @@ Un atelier BI **figé** (pas de héros ni de carrousel), organisé en **pages** 
 
 ### Méthodologie (`/resources/`)
 
-- Chaîne de traitement en 5 étapes, sources, qualité, imputation.
+- Chaîne de traitement en 5 étapes : chaque étape se déplie au clic (ou au
+  clavier) pour montrer sa méthode, ses chiffres clés et son schéma — flux
+  d'ingestion, schéma en étoile, matrice d'imputation KNN, backtest roulant
+  et projection, score de qualité pondéré. Les chiffres affichés sont lus dans
+  `quality_report.json` et `projections.json` au moment du build.
+- Accordéon accessible (`aria-expanded`, `aria-controls`, une étape ouverte à
+  la fois, repli sans JavaScript) ; les schémas SVG sont des `<figure>` avec
+  titre, légende et défilement horizontal sur mobile.
 - Scène 3D *Pipeline ETL* : 5 nœuds reliés par un flux cyan → ambre et une
   boucle de retour « contrôle qualité », balayage rotatif doux.
 

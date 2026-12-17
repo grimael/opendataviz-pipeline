@@ -77,7 +77,11 @@ const projectionStats = (() => {
 const reliablePct = projectionStats.total > 0
   ? Math.round((projectionStats.reliable / projectionStats.total) * 100)
   : 0;
-const knnImputed = quality.imputation.by_method.knn ?? 0;
+const imputationByMethod = quality.imputation.by_method as Record<string, number>;
+const knnImputed = (imputationByMethod.knn ?? 0)
+  + (imputationByMethod.knn_time_interp ?? 0)
+  + (imputationByMethod.knn_mean_fallback ?? 0);
+const imfEstimated = imputationByMethod.imf ?? 0;
 const auditDate = new Intl.DateTimeFormat("fr-FR", {
   day: "numeric",
   month: "long",
@@ -159,15 +163,15 @@ const pipelineSteps: PipelineStep[] = [
     tech: "Iterative Imputer · KNN k = 5",
     status: "Tracée",
     metric: "is_imputed",
-    text: "Comblement des trous historiques par pôle thématique et similarité régionale. Aucune observation réelle n'est écrasée : chaque valeur reconstituée porte un drapeau binaire explicite.",
-    outputs: ["Drapeau is_imputed", "Pôle thématique", "Similarité régionale"],
+    text: "Comblement des trous historiques par pôle thématique, pour les 124 indicateurs et les dix sources (Banque mondiale, FMI, UNICEF, OMS, ILOSTAT, UNESCO, FAOSTAT, UIT, BAD, Comtrade). Aucune observation réelle n'est écrasée : chaque valeur reconstituée porte un drapeau binaire explicite.",
+    outputs: ["Drapeau is_imputed", "Pôle thématique", "Toutes sources"],
     details:
-      "Les trous ne sont pas interpolés indicateur par indicateur : chaque pôle thématique (économie, santé, éducation…) devient une matrice large pays × année où les autres indicateurs du même pôle servent de variables explicatives. Une valeur manquante est estimée à partir de profils comparables, puis étiquetée.",
+      "Les trous ne sont pas interpolés indicateur par indicateur : chaque pôle thématique (économie, santé, éducation…) devient une matrice large pays × année où les autres indicateurs du même pôle servent de variables explicatives. Sont comblées les cellules NULL déclarées par la source et les années absentes entre la première observation d'un pays et la dernière année observée de l'indicateur, y compris pour les sources secondaires.",
     methods: [
       { label: "Matrice du pôle", text: "lignes = couples pays × année, colonnes = indicateurs du pôle ; les variables sont standardisées (StandardScaler) avant apprentissage." },
       { label: "KNNImputer (k = 5)", text: "les 5 profils les plus proches du couple pays × année, pondérés par la distance, servent à estimer la valeur manquante." },
-      { label: "IterativeImputer", text: "alternative par régressions multivariées itératives (max_iter = 15, random_state = 42) ; si aucune variable n'est disponible, repli explicite sur la moyenne de colonne (méthode suffixée _mean_fallback)." },
-      { label: "Jamais d'écrasement", text: "seules les cellules NULL sont mises à jour, avec is_imputed = TRUE et imputation_method = 'knn' ; les 317 valeurs FMI WEO publiées comme estimations sont marquées dès l'ingestion (imputation_method = 'imf')." },
+      { label: "IterativeImputer", text: "alternative par régressions multivariées itératives (max_iter = 15, random_state = 42) ; si aucune variable du pôle n'est disponible, repli explicite sur l'interpolation temporelle de la série du pays (_time_interp), puis sur la moyenne de colonne (_mean_fallback)." },
+      { label: "Jamais d'écrasement", text: `les cellules NULL sont mises à jour et les lignes absentes de la fenêtre active du pays sont créées, toujours avec is_imputed = TRUE et imputation_method = 'knn' ; les ${fmtInt.format(imfEstimated)} valeurs FMI WEO publiées comme prévisions sont marquées dès l'ingestion (imputation_method = 'imf').` },
     ],
     facts: [
       { value: "k = 5", label: "voisins, pondérés par la distance" },
@@ -178,7 +182,7 @@ const pipelineSteps: PipelineStep[] = [
     diagram: "imputation",
     diagramLabel: "Matrice du pôle & KNN",
     diagramCaption:
-      "Chaque cellule manquante est estimée à partir des autres indicateurs du même pôle pour des couples pays × année comparables ; seules les cellules NULL sont écrites, avec leur drapeau is_imputed.",
+      "Chaque cellule manquante (NULL déclaré ou ligne absente dans la fenêtre active du pays) est estimée à partir des autres indicateurs du même pôle, puis écrite avec son drapeau is_imputed.",
   },
   {
     badge: "04",
@@ -195,6 +199,7 @@ const pipelineSteps: PipelineStep[] = [
       { label: "Quatre modèles", text: "marche naïve (dernière valeur), dérive (pente début → fin), tendance linéaire (moindres carrés) et tendance amortie (facteur φ = 0,9)." },
       { label: "Backtest roulant", text: "3 origines successives : le modèle prévoit l'année suivante à partir de l'historique disponible, puis l'origine glisse ; la plus faible erreur absolue moyenne (MAE) gagne, avec départage déterministe." },
       { label: "Seuil de fiabilité", text: "MASE ≤ 0,95, soit au moins 5 % plus précis que la référence naïve, avec un historique d'au moins 10 ans et une année de base récente (≤ 2 ans)." },
+      { label: "Horizon ancré par série", text: "les cinq années projetées commencent à l'année suivant la dernière observation de la série, jamais après un trou ; les indicateurs des sources secondaires (FMI, UNICEF, OMS, ILOSTAT, UNESCO, FAOSTAT, UIT, BAD, Comtrade) sont projetés comme ceux de la Banque mondiale." },
       { label: "Bornes & intervalles", text: "projection rejetée si elle sort de l'enveloppe ×3 autour du dernier observé ; intervalles 80 % et 95 % par z·σ·√h sur les résidus du backtest ; valeurs hors bornes physiques plafonnées puis signalées (was_clipped)." },
     ],
     facts: [

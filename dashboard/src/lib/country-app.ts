@@ -474,10 +474,11 @@ function renderTrend() {
     }),
   );
 
+  type CountryLineDataset = ChartDataset<"line", { x: number; y: number }[]> & { anchorIndex?: number };
   const datasets = groups.flatMap((group) => {
     const history = group.points.filter((point) => !point.status.startsWith("Projection"));
     const projected = group.points.filter((point) => point.status.startsWith("Projection"));
-    const built: ChartDataset<"line", { x: number; y: number }[]>[] = [];
+    const built: CountryLineDataset[] = [];
     if (history.length) {
       built.push({
         label: group.name,
@@ -497,9 +498,18 @@ function renderTrend() {
       });
     }
     if (projected.length) {
+      // Anchor the dashed forecast on the last known point when the horizon
+      // starts within two years (normally base_year + 1): the projection line
+      // stays visually connected to the historical curve instead of floating
+      // after a hole. The anchor marker is invisible and excluded from tooltips.
+      const anchor = history[history.length - 1];
+      const hasAnchor = anchor != null && projected[0].year - anchor.year > 0 && projected[0].year - anchor.year <= 2;
+      const projectedData = hasAnchor
+        ? [{ x: anchor.year, y: anchor.value }, ...projected.map((point) => ({ x: point.year, y: point.value }))]
+        : projected.map((point) => ({ x: point.year, y: point.value }));
       built.push({
         label: `${group.name} · projections`,
-        data: projected.map((point) => ({ x: point.year, y: point.value })),
+        data: projectedData,
         borderColor: group.color,
         backgroundColor: group.color,
         borderWidth: group.order === 0 ? 2 : 1.75,
@@ -507,11 +517,12 @@ function renderTrend() {
         borderDash: [6, 4],
         pointBackgroundColor: group.color,
         pointBorderColor: group.color,
-        pointRadius: 4,
-        pointHoverRadius: 5,
+        pointRadius: projectedData.map((_, index) => (hasAnchor && index === 0 ? 0 : 4)),
+        pointHoverRadius: projectedData.map((_, index) => (hasAnchor && index === 0 ? 0 : 5)),
         pointStyle: "triangle",
         tension: 0.2,
         spanGaps: true,
+        anchorIndex: hasAnchor ? 0 : undefined,
       });
     }
     return built;
@@ -567,6 +578,10 @@ function renderTrend() {
           },
         },
         tooltip: {
+          filter: (item) => {
+            const dataset = item.dataset as unknown as { anchorIndex?: number };
+            return !(dataset.anchorIndex === 0 && item.dataIndex === 0);
+          },
           callbacks: {
             title: (entries) => (entries.length ? `Année ${entries[0].parsed.x}` : ""),
             label: (context) =>

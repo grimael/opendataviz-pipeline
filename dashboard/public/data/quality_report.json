@@ -1,15 +1,15 @@
 {
-  "last_run": "2026-12-17T23:01:39.582197+00:00",
+  "last_run": "2026-12-18T04:24:56.650355+00:00",
   "dimensions": {
     "completeness": {
-      "score": 77.2,
+      "score": 77.5,
       "details": [
         {
           "indicator": "GC.DOD.TOTL.GD.ZS",
           "name": "Central Government Debt, Total (% of GDP)",
           "total_records": 1404,
-          "non_null": 161,
-          "completeness_pct": 11.5,
+          "non_null": 164,
+          "completeness_pct": 11.7,
           "status": "fail"
         },
         {
@@ -32,8 +32,8 @@
           "indicator": "SE.ADT.LITR.ZS",
           "name": "Literacy Rate (adult %)",
           "total_records": 1404,
-          "non_null": 247,
-          "completeness_pct": 17.6,
+          "non_null": 254,
+          "completeness_pct": 18.1,
           "status": "fail"
         },
         {
@@ -160,8 +160,8 @@
           "indicator": "GC.TAX.TOTL.GD.ZS",
           "name": "Tax Revenue (% of GDP)",
           "total_records": 1404,
-          "non_null": 639,
-          "completeness_pct": 45.5,
+          "non_null": 644,
+          "completeness_pct": 45.9,
           "status": "warn"
         },
         {
@@ -173,27 +173,11 @@
           "status": "warn"
         },
         {
-          "indicator": "SE.PRM.ENRL.TC.ZS",
-          "name": "Pupil-Teacher Ratio, Primary",
-          "total_records": 1404,
-          "non_null": 720,
-          "completeness_pct": 51.3,
-          "status": "pass"
-        },
-        {
           "indicator": "SE.PRE.ENRR",
           "name": "School Enrollment, Pre-Primary (% gross)",
           "total_records": 1404,
           "non_null": 721,
           "completeness_pct": 51.4,
-          "status": "pass"
-        },
-        {
-          "indicator": "SE.SEC.ENRR",
-          "name": "School Enrollment, Secondary (% gross)",
-          "total_records": 1404,
-          "non_null": 738,
-          "completeness_pct": 52.6,
           "status": "pass"
         },
         {
@@ -213,6 +197,14 @@
           "status": "pass"
         },
         {
+          "indicator": "SE.SEC.ENRR",
+          "name": "School Enrollment, Secondary (% gross)",
+          "total_records": 1404,
+          "non_null": 769,
+          "completeness_pct": 54.8,
+          "status": "pass"
+        },
+        {
           "indicator": "SE.SEC.CMPT.LO.ZS",
           "name": "Lower Secondary Completion Rate (%)",
           "total_records": 1404,
@@ -229,16 +221,16 @@
           "status": "pass"
         },
         {
-          "indicator": "IQ.CPA.PUBS.XQ",
-          "name": "CPIA Public Sector Management and Institutions Rating",
+          "indicator": "IQ.CPA.PROP.XQ",
+          "name": "CPIA Property Rights and Rule-Based Governance Rating",
           "total_records": 1404,
           "non_null": 827,
           "completeness_pct": 58.9,
           "status": "pass"
         },
         {
-          "indicator": "IQ.CPA.PROP.XQ",
-          "name": "CPIA Property Rights and Rule-Based Governance Rating",
+          "indicator": "IQ.CPA.FINQ.XQ",
+          "name": "CPIA Quality of Budgetary and Financial Management Rating",
           "total_records": 1404,
           "non_null": 827,
           "completeness_pct": 58.9,
@@ -253,8 +245,8 @@
           "status": "pass"
         },
         {
-          "indicator": "IQ.CPA.FINQ.XQ",
-          "name": "CPIA Quality of Budgetary and Financial Management Rating",
+          "indicator": "IQ.CPA.PUBS.XQ",
+          "name": "CPIA Public Sector Management and Institutions Rating",
           "total_records": 1404,
           "non_null": 827,
           "completeness_pct": 58.9,
@@ -277,19 +269,19 @@
           "status": "pass"
         },
         {
-          "indicator": "SE.XPD.TOTL.GD.ZS",
-          "name": "Government Expenditure on Education (% of GDP)",
-          "total_records": 1404,
-          "non_null": 891,
-          "completeness_pct": 63.5,
-          "status": "pass"
-        },
-        {
           "indicator": "EG.USE.ELEC.KH.PC",
           "name": "Electric Power Consumption (kWh per capita)",
           "total_records": 1404,
           "non_null": 925,
           "completeness_pct": 65.9,
+          "status": "pass"
+        },
+        {
+          "indicator": "SE.XPD.TOTL.GD.ZS",
+          "name": "Government Expenditure on Education (% of GDP)",
+          "total_records": 1404,
+          "non_null": 933,
+          "completeness_pct": 66.5,
           "status": "pass"
         },
         {
@@ -312,16 +304,16 @@
           "indicator": "NY.GNS.ICTR.ZS",
           "name": "Gross Savings (% of GDP)",
           "total_records": 1404,
-          "non_null": 997,
-          "completeness_pct": 71.0,
+          "non_null": 991,
+          "completeness_pct": 70.6,
           "status": "pass"
         },
         {
-          "indicator": "SE.PRM.ENRR",
-          "name": "School Enrollment, Primary (% gross)",
+          "indicator": "SE.PRM.ENRL.TC.ZS",
+          "name": "Pupil-Teacher Ratio, Primary",
           "total_records": 1404,
-          "non_null": 1009,
-          "completeness_pct": 71.9,
+          "non_null": 1012,
+          "completeness_pct": 72.1,
           "status": "pass"
         },
         {
@@ -330,6 +322,14 @@
           "total_records": 1404,
           "non_null": 1032,
           "completeness_pct": 73.5,
+          "status": "pass"
+        },
+        {
+          "indicator": "SE.PRM.ENRR",
+          "name": "School Enrollment, Primary (% gross)",
+          "total_records": 1404,
+          "non_null": 1093,
+          "completeness_pct": 77.8,
           "status": "pass"
         },
         {
@@ -352,16 +352,16 @@
           "indicator": "BM.GSR.GNFS.CD",
           "name": "Imports of Goods and Services (BoP, current US$)",
           "total_records": 1404,
-          "non_null": 1144,
-          "completeness_pct": 81.5,
+          "non_null": 1152,
+          "completeness_pct": 82.1,
           "status": "pass"
         },
         {
           "indicator": "BX.GSR.GNFS.CD",
           "name": "Exports of Goods and Services (BoP, current US$)",
           "total_records": 1404,
-          "non_null": 1144,
-          "completeness_pct": 81.5,
+          "non_null": 1152,
+          "completeness_pct": 82.1,
           "status": "pass"
         },
         {
@@ -381,6 +381,30 @@
           "status": "pass"
         },
         {
+          "indicator": "NE.TRD.GNFS.ZS",
+          "name": "Trade (% of GDP)",
+          "total_records": 1404,
+          "non_null": 1190,
+          "completeness_pct": 84.8,
+          "status": "pass"
+        },
+        {
+          "indicator": "NE.IMP.GNFS.ZS",
+          "name": "Imports of Goods and Services (% of GDP)",
+          "total_records": 1404,
+          "non_null": 1190,
+          "completeness_pct": 84.8,
+          "status": "pass"
+        },
+        {
+          "indicator": "NE.EXP.GNFS.ZS",
+          "name": "Exports of Goods and Services (% of GDP)",
+          "total_records": 1404,
+          "non_null": 1190,
+          "completeness_pct": 84.8,
+          "status": "pass"
+        },
+        {
           "indicator": "ER.H2O.FWTL.ZS",
           "name": "Annual Freshwater Withdrawals (% of internal resources)",
           "total_records": 1404,
@@ -389,27 +413,11 @@
           "status": "pass"
         },
         {
-          "indicator": "NE.IMP.GNFS.ZS",
-          "name": "Imports of Goods and Services (% of GDP)",
+          "indicator": "NV.IND.MANF.ZS",
+          "name": "Manufacturing Value Added (% of GDP)",
           "total_records": 1404,
-          "non_null": 1200,
-          "completeness_pct": 85.5,
-          "status": "pass"
-        },
-        {
-          "indicator": "NE.TRD.GNFS.ZS",
-          "name": "Trade (% of GDP)",
-          "total_records": 1404,
-          "non_null": 1200,
-          "completeness_pct": 85.5,
-          "status": "pass"
-        },
-        {
-          "indicator": "NE.EXP.GNFS.ZS",
-          "name": "Exports of Goods and Services (% of GDP)",
-          "total_records": 1404,
-          "non_null": 1200,
-          "completeness_pct": 85.5,
+          "non_null": 1199,
+          "completeness_pct": 85.4,
           "status": "pass"
         },
         {
@@ -418,22 +426,6 @@
           "total_records": 1404,
           "non_null": 1200,
           "completeness_pct": 85.5,
-          "status": "pass"
-        },
-        {
-          "indicator": "NV.IND.MANF.ZS",
-          "name": "Manufacturing Value Added (% of GDP)",
-          "total_records": 1404,
-          "non_null": 1205,
-          "completeness_pct": 85.8,
-          "status": "pass"
-        },
-        {
-          "indicator": "COMTRADE_TRADE_BALANCE",
-          "name": "Trade Balance",
-          "total_records": 132,
-          "non_null": 114,
-          "completeness_pct": 86.4,
           "status": "pass"
         },
         {
@@ -453,19 +445,19 @@
           "status": "pass"
         },
         {
+          "indicator": "COMTRADE_TRADE_BALANCE",
+          "name": "Trade Balance",
+          "total_records": 132,
+          "non_null": 114,
+          "completeness_pct": 86.4,
+          "status": "pass"
+        },
+        {
           "indicator": "SE.COM.DURS",
           "name": "Compulsory Education, Duration (years)",
           "total_records": 1404,
           "non_null": 1214,
           "completeness_pct": 86.5,
-          "status": "pass"
-        },
-        {
-          "indicator": "SH.DYN.AIDS.ZS",
-          "name": "HIV Prevalence (% ages 15-49)",
-          "total_records": 1404,
-          "non_null": 1250,
-          "completeness_pct": 89.0,
           "status": "pass"
         },
         {
@@ -509,14 +501,6 @@
           "status": "pass"
         },
         {
-          "indicator": "NV.SRV.TOTL.ZS",
-          "name": "Services Value Added (% of GDP)",
-          "total_records": 1404,
-          "non_null": 1284,
-          "completeness_pct": 91.5,
-          "status": "pass"
-        },
-        {
           "indicator": "AG.YLD.CREL.KG",
           "name": "Cereal Yield (kg per hectare)",
           "total_records": 1404,
@@ -525,11 +509,11 @@
           "status": "pass"
         },
         {
-          "indicator": "NV.IND.TOTL.ZS",
-          "name": "Industry Value Added (% of GDP)",
+          "indicator": "NV.SRV.TOTL.ZS",
+          "name": "Services Value Added (% of GDP)",
           "total_records": 1404,
-          "non_null": 1293,
-          "completeness_pct": 92.1,
+          "non_null": 1289,
+          "completeness_pct": 91.8,
           "status": "pass"
         },
         {
@@ -541,6 +525,14 @@
           "status": "pass"
         },
         {
+          "indicator": "SH.STA.MMRT",
+          "name": "Maternal Mortality Ratio (per 100,000 live births)",
+          "total_records": 1404,
+          "non_null": 1296,
+          "completeness_pct": 92.3,
+          "status": "pass"
+        },
+        {
           "indicator": "EN.ATM.PM25.MC.M3",
           "name": "PM2.5 Air Pollution, Mean Annual Exposure (\u00b5g/m\u00b3)",
           "total_records": 1404,
@@ -549,11 +541,11 @@
           "status": "pass"
         },
         {
-          "indicator": "SH.STA.MMRT",
-          "name": "Maternal Mortality Ratio (per 100,000 live births)",
+          "indicator": "NV.IND.TOTL.ZS",
+          "name": "Industry Value Added (% of GDP)",
           "total_records": 1404,
-          "non_null": 1296,
-          "completeness_pct": 92.3,
+          "non_null": 1298,
+          "completeness_pct": 92.5,
           "status": "pass"
         },
         {
@@ -568,8 +560,8 @@
           "indicator": "NV.AGR.TOTL.ZS",
           "name": "Agriculture, Forestry and Fishing Value Added (% of GDP)",
           "total_records": 1404,
-          "non_null": 1304,
-          "completeness_pct": 92.9,
+          "non_null": 1309,
+          "completeness_pct": 93.2,
           "status": "pass"
         },
         {
@@ -605,8 +597,8 @@
           "status": "pass"
         },
         {
-          "indicator": "AG.LND.AGRI.ZS",
-          "name": "Agricultural Land (% of land area)",
+          "indicator": "AG.PRD.FOOD.XD",
+          "name": "Food Production Index (2014-2016 = 100)",
           "total_records": 1404,
           "non_null": 1326,
           "completeness_pct": 94.4,
@@ -637,8 +629,16 @@
           "status": "pass"
         },
         {
-          "indicator": "AG.PRD.FOOD.XD",
-          "name": "Food Production Index (2014-2016 = 100)",
+          "indicator": "AG.LND.AGRI.ZS",
+          "name": "Agricultural Land (% of land area)",
+          "total_records": 1404,
+          "non_null": 1326,
+          "completeness_pct": 94.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "SH.DYN.AIDS.ZS",
+          "name": "HIV Prevalence (% ages 15-49)",
           "total_records": 1404,
           "non_null": 1326,
           "completeness_pct": 94.4,
@@ -650,6 +650,14 @@
           "total_records": 1404,
           "non_null": 1334,
           "completeness_pct": 95.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "SH.IMM.IDPT",
+          "name": "Immunization, DPT (% of children ages 12-23 months)",
+          "total_records": 1404,
+          "non_null": 1339,
+          "completeness_pct": 95.4,
           "status": "pass"
         },
         {
@@ -669,11 +677,11 @@
           "status": "pass"
         },
         {
-          "indicator": "SH.IMM.IDPT",
-          "name": "Immunization, DPT (% of children ages 12-23 months)",
+          "indicator": "PA.NUS.FCRF",
+          "name": "Official Exchange Rate (LCU per US$)",
           "total_records": 1404,
-          "non_null": 1339,
-          "completeness_pct": 95.4,
+          "non_null": 1344,
+          "completeness_pct": 95.7,
           "status": "pass"
         },
         {
@@ -685,26 +693,10 @@
           "status": "pass"
         },
         {
-          "indicator": "PA.NUS.FCRF",
-          "name": "Official Exchange Rate (LCU per US$)",
-          "total_records": 1404,
-          "non_null": 1344,
-          "completeness_pct": 95.7,
-          "status": "pass"
-        },
-        {
-          "indicator": "IMF_GGXWDG_NGDP",
-          "name": "General government gross debt",
-          "total_records": 1391,
-          "non_null": 1334,
-          "completeness_pct": 95.9,
-          "status": "pass"
-        },
-        {
-          "indicator": "IMF_NGDPDPC",
-          "name": "Gross domestic product per capita, current prices",
-          "total_records": 1411,
-          "non_null": 1353,
+          "indicator": "IMF_NGDP_RPCH",
+          "name": "Real GDP growth",
+          "total_records": 1431,
+          "non_null": 1372,
           "completeness_pct": 95.9,
           "status": "pass"
         },
@@ -717,10 +709,10 @@
           "status": "pass"
         },
         {
-          "indicator": "IMF_NGDP_RPCH",
-          "name": "Real GDP growth",
-          "total_records": 1431,
-          "non_null": 1372,
+          "indicator": "IMF_NGDPDPC",
+          "name": "Gross domestic product per capita, current prices",
+          "total_records": 1411,
+          "non_null": 1353,
           "completeness_pct": 95.9,
           "status": "pass"
         },
@@ -733,6 +725,14 @@
           "status": "pass"
         },
         {
+          "indicator": "IMF_GGXWDG_NGDP",
+          "name": "General government gross debt",
+          "total_records": 1391,
+          "non_null": 1334,
+          "completeness_pct": 95.9,
+          "status": "pass"
+        },
+        {
           "indicator": "IMF_NGDPD",
           "name": "Gross domestic product, current prices",
           "total_records": 1434,
@@ -741,8 +741,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.CBRT.IN",
-          "name": "Birth Rate, Crude (per 1,000 people)",
+          "indicator": "SH.DYN.MORT",
+          "name": "Under-5 Mortality Rate (per 1,000 live births)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -751,6 +751,14 @@
         {
           "indicator": "SP.DYN.LE00.IN",
           "name": "Life Expectancy at Birth",
+          "total_records": 1404,
+          "non_null": 1350,
+          "completeness_pct": 96.2,
+          "status": "pass"
+        },
+        {
+          "indicator": "IT.CEL.SETS.P2",
+          "name": "Mobile Cellular Subscriptions (per 100 people)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -773,16 +781,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SH.DYN.MORT",
-          "name": "Under-5 Mortality Rate (per 1,000 live births)",
-          "total_records": 1404,
-          "non_null": 1350,
-          "completeness_pct": 96.2,
-          "status": "pass"
-        },
-        {
-          "indicator": "IT.CEL.SETS.P2",
-          "name": "Mobile Cellular Subscriptions (per 100 people)",
+          "indicator": "SP.DYN.CBRT.IN",
+          "name": "Birth Rate, Crude (per 1,000 people)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -808,8 +808,8 @@
           "indicator": "NY.GDP.PCAP.PP.CD",
           "name": "GDP per Capita, PPP (current international $)",
           "total_records": 1404,
-          "non_null": 1359,
-          "completeness_pct": 96.8,
+          "non_null": 1361,
+          "completeness_pct": 96.9,
           "status": "pass"
         },
         {
@@ -829,8 +829,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SL.UEM.TOTL.ZS",
-          "name": "Unemployment (% of labor force)",
+          "indicator": "SL.IND.EMPL.ZS",
+          "name": "Employment in Industry (% of total employment)",
           "total_records": 1404,
           "non_null": 1373,
           "completeness_pct": 97.8,
@@ -845,22 +845,6 @@
           "status": "pass"
         },
         {
-          "indicator": "SL.AGR.EMPL.ZS",
-          "name": "Employment in Agriculture (% of total employment)",
-          "total_records": 1404,
-          "non_null": 1373,
-          "completeness_pct": 97.8,
-          "status": "pass"
-        },
-        {
-          "indicator": "SL.IND.EMPL.ZS",
-          "name": "Employment in Industry (% of total employment)",
-          "total_records": 1404,
-          "non_null": 1373,
-          "completeness_pct": 97.8,
-          "status": "pass"
-        },
-        {
           "indicator": "SL.EMP.TOTL.SP.ZS",
           "name": "Employment to Population Ratio, 15+ (%)",
           "total_records": 1404,
@@ -869,8 +853,16 @@
           "status": "pass"
         },
         {
-          "indicator": "SL.TLF.CACT.ZS",
-          "name": "Labor Force Participation Rate (% ages 15+)",
+          "indicator": "SL.AGR.EMPL.ZS",
+          "name": "Employment in Agriculture (% of total employment)",
+          "total_records": 1404,
+          "non_null": 1373,
+          "completeness_pct": 97.8,
+          "status": "pass"
+        },
+        {
+          "indicator": "SL.UEM.TOTL.ZS",
+          "name": "Unemployment (% of labor force)",
           "total_records": 1404,
           "non_null": 1373,
           "completeness_pct": 97.8,
@@ -879,6 +871,14 @@
         {
           "indicator": "SL.UEM.1524.ZS",
           "name": "Youth Unemployment (% of labor force ages 15-24)",
+          "total_records": 1404,
+          "non_null": 1373,
+          "completeness_pct": 97.8,
+          "status": "pass"
+        },
+        {
+          "indicator": "SL.TLF.CACT.ZS",
+          "name": "Labor Force Participation Rate (% ages 15+)",
           "total_records": 1404,
           "non_null": 1373,
           "completeness_pct": 97.8,
@@ -909,8 +909,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.POP.TOTL",
-          "name": "Population",
+          "indicator": "SP.POP.65UP.TO.ZS",
+          "name": "Population Ages 65+ (% of total population)",
           "total_records": 1404,
           "non_null": 1404,
           "completeness_pct": 100.0,
@@ -925,30 +925,6 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.POP.DPND",
-          "name": "Age Dependency Ratio (% of working-age population)",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "SP.POP.65UP.TO.ZS",
-          "name": "Population Ages 65+ (% of total population)",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "UNICEF_CME_MRY0",
-          "name": "Infant mortality rate",
-          "total_records": 3627,
-          "non_null": 3627,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
           "indicator": "SP.POP.0014.TO.ZS",
           "name": "Population Ages 0-14 (% of total population)",
           "total_records": 1404,
@@ -957,10 +933,10 @@
           "status": "pass"
         },
         {
-          "indicator": "WHO_GHED_CHE_GDP_SHA2011",
-          "name": "Current health expenditure",
-          "total_records": 1310,
-          "non_null": 1310,
+          "indicator": "SP.POP.DPND",
+          "name": "Age Dependency Ratio (% of working-age population)",
+          "total_records": 1404,
+          "non_null": 1404,
           "completeness_pct": 100.0,
           "status": "pass"
         },
@@ -973,8 +949,40 @@
           "status": "pass"
         },
         {
+          "indicator": "WHO_GHED_CHE_GDP_SHA2011",
+          "name": "Current health expenditure",
+          "total_records": 1310,
+          "non_null": 1310,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "UNICEF_CME_MRY0",
+          "name": "Infant mortality rate",
+          "total_records": 3627,
+          "non_null": 3627,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
           "indicator": "SP.URB.TOTL.IN.ZS",
           "name": "Urban Population (% of total population)",
+          "total_records": 1404,
+          "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_MALARIA_EST_DEATHS",
+          "name": "Estimated malaria deaths",
+          "total_records": 1274,
+          "non_null": 1274,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "SP.POP.TOTL",
+          "name": "Population",
           "total_records": 1404,
           "non_null": 1404,
           "completeness_pct": 100.0,
@@ -987,19 +995,11 @@
           "non_null": 1296,
           "completeness_pct": 100.0,
           "status": "pass"
-        },
-        {
-          "indicator": "WHO_MALARIA_EST_DEATHS",
-          "name": "Estimated malaria deaths",
-          "total_records": 1274,
-          "non_null": 1274,
-          "completeness_pct": 100.0,
-          "status": "pass"
         }
       ]
     },
     "validity": {
-      "score": 100.0,
+      "score": 99.7,
       "details": [
         {
           "indicator": "NY.GDP.MKTP.CD",
@@ -1085,9 +1085,9 @@
           "indicator": "NE.EXP.GNFS.ZS",
           "name": "Exports of Goods and Services (% of GDP)",
           "total_checked": 1404,
-          "valid": 1395,
-          "invalid": 9,
-          "valid_pct": 99.4,
+          "valid": 1397,
+          "invalid": 7,
+          "valid_pct": 99.5,
           "range": "[0, 150]",
           "status": "pass"
         },
@@ -1145,9 +1145,9 @@
           "indicator": "GC.DOD.TOTL.GD.ZS",
           "name": "Central Government Debt, Total (% of GDP)",
           "total_checked": 1404,
-          "valid": 1403,
-          "invalid": 1,
-          "valid_pct": 99.9,
+          "valid": 1345,
+          "invalid": 59,
+          "valid_pct": 95.8,
           "range": "[0, 300]",
           "status": "pass"
         },
@@ -1335,9 +1335,9 @@
           "indicator": "SE.XPD.TOTL.GD.ZS",
           "name": "Government Expenditure on Education (% of GDP)",
           "total_checked": 1404,
-          "valid": 1404,
-          "invalid": 0,
-          "valid_pct": 100.0,
+          "valid": 1403,
+          "invalid": 1,
+          "valid_pct": 99.9,
           "range": "[0, 20]",
           "status": "pass"
         },
@@ -1825,11 +1825,11 @@
           "indicator": "GC.TAX.TOTL.GD.ZS",
           "name": "Tax Revenue (% of GDP)",
           "total_checked": 1404,
-          "valid": 1404,
-          "invalid": 0,
-          "valid_pct": 100.0,
+          "valid": 1085,
+          "invalid": 319,
+          "valid_pct": 77.3,
           "range": "[0, 100]",
-          "status": "pass"
+          "status": "fail"
         },
         {
           "indicator": "IC.BUS.NDNS.ZS",
@@ -1964,7 +1964,7 @@
       ]
     },
     "freshness": {
-      "score": 84.4,
+      "score": 85.4,
       "reference_year": 2025,
       "details": [
         {
@@ -2261,14 +2261,14 @@
           "countries_with_observation": 50,
           "countries_without_observation": 4,
           "coverage_pct": 92.6,
-          "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_latest_observed_year": 2025.0,
+          "median_lag_years": 0.0,
           "countries_by_status": {
-            "pass": 41,
-            "warn": 5,
+            "pass": 42,
+            "warn": 4,
             "fail": 4
           },
-          "score": 90.0,
+          "score": 100.0,
           "status": "pass"
         },
         {
@@ -2280,14 +2280,14 @@
           "countries_with_observation": 50,
           "countries_without_observation": 4,
           "coverage_pct": 92.6,
-          "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_latest_observed_year": 2025.0,
+          "median_lag_years": 0.0,
           "countries_by_status": {
-            "pass": 41,
-            "warn": 5,
+            "pass": 42,
+            "warn": 4,
             "fail": 4
           },
-          "score": 90.0,
+          "score": 100.0,
           "status": "pass"
         },
         {
@@ -2599,16 +2599,16 @@
           "name": "Central Government Debt, Total (% of GDP)",
           "latest_year": 2025,
           "countries_with_data": 54,
-          "latest_observed_year": 2024,
+          "latest_observed_year": 2025,
           "countries_with_observation": 19,
           "countries_without_observation": 35,
           "coverage_pct": 35.2,
           "median_latest_observed_year": 2021,
           "median_lag_years": 4,
           "countries_by_status": {
-            "pass": 5,
+            "pass": 6,
             "warn": 3,
-            "fail": 11
+            "fail": 10
           },
           "score": 60,
           "status": "fail"
@@ -2618,16 +2618,16 @@
           "name": "Tax Revenue (% of GDP)",
           "latest_year": 2025,
           "countries_with_data": 54,
-          "latest_observed_year": 2024,
+          "latest_observed_year": 2025,
           "countries_with_observation": 38,
           "countries_without_observation": 16,
           "coverage_pct": 70.4,
           "median_latest_observed_year": 2023.0,
           "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 17,
+            "pass": 18,
             "warn": 8,
-            "fail": 13
+            "fail": 12
           },
           "score": 80.0,
           "status": "warn"
@@ -2910,8 +2910,8 @@
           "median_latest_observed_year": 2025,
           "median_lag_years": 0,
           "countries_by_status": {
-            "pass": 48,
-            "warn": 1,
+            "pass": 49,
+            "warn": 0,
             "fail": 2
           },
           "score": 100,
@@ -2923,17 +2923,17 @@
           "latest_year": 2025,
           "countries_with_data": 54,
           "latest_observed_year": 2025,
-          "countries_with_observation": 48,
-          "countries_without_observation": 6,
-          "coverage_pct": 88.9,
-          "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "countries_with_observation": 49,
+          "countries_without_observation": 5,
+          "coverage_pct": 90.7,
+          "median_latest_observed_year": 2025,
+          "median_lag_years": 0,
           "countries_by_status": {
-            "pass": 45,
-            "warn": 1,
+            "pass": 47,
+            "warn": 0,
             "fail": 2
           },
-          "score": 100.0,
+          "score": 100,
           "status": "pass"
         },
         {
@@ -2948,8 +2948,8 @@
           "median_latest_observed_year": 2025,
           "median_lag_years": 0,
           "countries_by_status": {
-            "pass": 48,
-            "warn": 1,
+            "pass": 49,
+            "warn": 0,
             "fail": 2
           },
           "score": 100,
@@ -2967,8 +2967,8 @@
           "median_latest_observed_year": 2025,
           "median_lag_years": 0,
           "countries_by_status": {
-            "pass": 48,
-            "warn": 1,
+            "pass": 49,
+            "warn": 0,
             "fail": 2
           },
           "score": 100,
@@ -3005,9 +3005,9 @@
           "median_latest_observed_year": 2025,
           "median_lag_years": 0,
           "countries_by_status": {
-            "pass": 44,
-            "warn": 3,
-            "fail": 6
+            "pass": 46,
+            "warn": 0,
+            "fail": 7
           },
           "score": 100,
           "status": "pass"
@@ -3116,14 +3116,14 @@
           "countries_with_observation": 48,
           "countries_without_observation": 6,
           "coverage_pct": 88.9,
-          "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_latest_observed_year": 2025.0,
+          "median_lag_years": 0.0,
           "countries_by_status": {
-            "pass": 39,
-            "warn": 4,
+            "pass": 40,
+            "warn": 3,
             "fail": 5
           },
-          "score": 90.0,
+          "score": 100.0,
           "status": "pass"
         },
         {
@@ -3169,19 +3169,19 @@
           "name": "Literacy Rate (adult %)",
           "latest_year": 2025,
           "countries_with_data": 54,
-          "latest_observed_year": 2024,
-          "countries_with_observation": 52,
-          "countries_without_observation": 2,
-          "coverage_pct": 96.3,
-          "median_latest_observed_year": 2021.0,
-          "median_lag_years": 4.0,
+          "latest_observed_year": 2025,
+          "countries_with_observation": 53,
+          "countries_without_observation": 1,
+          "coverage_pct": 98.1,
+          "median_latest_observed_year": 2022,
+          "median_lag_years": 3,
           "countries_by_status": {
-            "pass": 7,
-            "warn": 18,
-            "fail": 27
+            "pass": 14,
+            "warn": 16,
+            "fail": 23
           },
-          "score": 60.0,
-          "status": "fail"
+          "score": 70,
+          "status": "warn"
         },
         {
           "indicator": "SE.COM.DURS",
@@ -3264,19 +3264,19 @@
           "name": "Pupil-Teacher Ratio, Primary",
           "latest_year": 2025,
           "countries_with_data": 54,
-          "latest_observed_year": 2019,
-          "countries_with_observation": 52,
-          "countries_without_observation": 2,
-          "coverage_pct": 96.3,
-          "median_latest_observed_year": 2018.0,
-          "median_lag_years": 7.0,
+          "latest_observed_year": 2025,
+          "countries_with_observation": 53,
+          "countries_without_observation": 1,
+          "coverage_pct": 98.1,
+          "median_latest_observed_year": 2024,
+          "median_lag_years": 1,
           "countries_by_status": {
-            "pass": 0,
-            "warn": 0,
-            "fail": 52
+            "pass": 37,
+            "warn": 11,
+            "fail": 5
           },
-          "score": 30.0,
-          "status": "fail"
+          "score": 90,
+          "status": "pass"
         },
         {
           "indicator": "SE.PRM.ENRR",
@@ -3290,9 +3290,9 @@
           "median_latest_observed_year": 2024,
           "median_lag_years": 1,
           "countries_by_status": {
-            "pass": 28,
-            "warn": 16,
-            "fail": 9
+            "pass": 37,
+            "warn": 12,
+            "fail": 4
           },
           "score": 90,
           "status": "pass"
@@ -3347,8 +3347,8 @@
           "median_latest_observed_year": 2023,
           "median_lag_years": 2,
           "countries_by_status": {
-            "pass": 15,
-            "warn": 16,
+            "pass": 17,
+            "warn": 14,
             "fail": 22
           },
           "score": 80,
@@ -3417,36 +3417,36 @@
           "latest_year": 2025,
           "countries_with_data": 54,
           "latest_observed_year": 2025,
-          "countries_with_observation": 52,
-          "countries_without_observation": 2,
-          "coverage_pct": 96.3,
-          "median_latest_observed_year": 2023.0,
-          "median_lag_years": 2.0,
+          "countries_with_observation": 51,
+          "countries_without_observation": 3,
+          "coverage_pct": 94.4,
+          "median_latest_observed_year": 2024,
+          "median_lag_years": 1,
           "countries_by_status": {
-            "pass": 13,
-            "warn": 32,
-            "fail": 7
+            "pass": 37,
+            "warn": 6,
+            "fail": 8
           },
-          "score": 80.0,
-          "status": "warn"
+          "score": 90,
+          "status": "pass"
         },
         {
           "indicator": "SH.DYN.AIDS.ZS",
           "name": "HIV Prevalence (% ages 15-49)",
           "latest_year": 2025,
           "countries_with_data": 54,
-          "latest_observed_year": 2024,
-          "countries_with_observation": 50,
-          "countries_without_observation": 4,
-          "coverage_pct": 92.6,
-          "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "latest_observed_year": 2025,
+          "countries_with_observation": 51,
+          "countries_without_observation": 3,
+          "coverage_pct": 94.4,
+          "median_latest_observed_year": 2025,
+          "median_lag_years": 0,
           "countries_by_status": {
-            "pass": 50,
+            "pass": 51,
             "warn": 0,
             "fail": 0
           },
-          "score": 90.0,
+          "score": 100,
           "status": "pass"
         },
         {
@@ -4326,7 +4326,7 @@
       ]
     }
   },
-  "overall_score": 87.3,
+  "overall_score": 87.6,
   "total_records": 172168,
   "non_null_records": 172168,
   "countries_covered": 54,
@@ -4334,11 +4334,11 @@
   "year_range": "1932-2026",
   "imputation": {
     "non_null_records": 172168,
-    "imputed_records": 38864,
-    "observed_records": 133304,
-    "imputed_pct": 22.6,
+    "imputed_records": 38333,
+    "observed_records": 133835,
+    "imputed_pct": 22.3,
     "by_method": {
-      "knn": 38547,
+      "knn": 38016,
       "imf": 317
     }
   }

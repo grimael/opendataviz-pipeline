@@ -1,5 +1,5 @@
 import Chart from "chart.js/auto";
-import { loadDashboardData } from "./data";
+import { loadDashboardData, watchDashboardData } from "./data";
 import { formatValue } from "./format";
 import { lineOpts, POLE_COLORS, chartAria } from "./chartTheme";
 import { poleMeta } from "./types";
@@ -99,6 +99,9 @@ function main(): void {
   renderSelection();
 
   document.getElementById("indicator-detail")?.setAttribute("aria-busy", "false");
+  // New daily snapshot: reload automatically; the URL keeps selected
+  // indicators and the active pole filter.
+  watchDashboardData(() => window.location.reload());
 }
 
 function bindExpandCatalogue(): void {

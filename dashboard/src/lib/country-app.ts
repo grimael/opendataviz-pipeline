@@ -1,7 +1,7 @@
 import Chart from "chart.js/auto";
 import type { ChartDataset } from "chart.js";
 
-import { loadDashboardData } from "./data";
+import { loadDashboardData, watchDashboardData } from "./data";
 import { formatValue } from "./format";
 import {
   COUNTRY_BASE_COLOR,
@@ -61,6 +61,22 @@ let estimatesInput: HTMLInputElement;
 let forecastsInput: HTMLInputElement;
 
 let trendChart: Chart<"line", { x: number; y: number }[]> | undefined;
+let trendToken = 0;
+
+/** True when the canvas has at least one painted pixel (or cannot be read). */
+function chartHasInk(canvas: HTMLCanvasElement): boolean {
+  try {
+    const ctx = canvas.getContext("2d");
+    if (!ctx || !canvas.width || !canvas.height) return false;
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let index = 3; index < pixels.length; index += 4) {
+      if (pixels[index] !== 0) return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
 
 const REGION_FR: Record<string, string> = {
   "North Africa": "Afrique du Nord",
@@ -154,6 +170,16 @@ function syncUrl() {
   else params.delete("indicator");
   if (comparisons.length) params.set("compare", comparisons.map((entry) => entry.iso3).join(","));
   else params.delete("compare");
+  // `from` is already used by the map back-link (?from=map), so the year
+  // window uses its own keys.
+  if (fromSelect?.value) params.set("yfrom", fromSelect.value);
+  else params.delete("yfrom");
+  if (toSelect?.value) params.set("yto", toSelect.value);
+  else params.delete("yto");
+  if (estimatesInput && !estimatesInput.checked) params.set("estimates", "0");
+  else params.delete("estimates");
+  if (forecastsInput && !forecastsInput.checked) params.set("forecasts", "0");
+  else params.delete("forecasts");
   const search = params.toString();
   history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}${location.hash}`);
 }
@@ -536,92 +562,121 @@ function renderTrend() {
     return built;
   });
 
-  // Rebuild the chart instead of mutating `data.datasets` in place: Chart.js
-  // can keep the previous controllers/legend while an animation is running,
-  // which made a newly added comparison look missing until the next redraw.
-  //
-  // Always draw on a brand-new canvas node. Destroying and reusing the same
-  // canvas is fragile across browsers (Chart.js keeps its own instance
-  // registry, and a destroyed canvas can still be marked as "in use" during
-  // the same frame). That left the comparison chart blank until a full page
-  // reload. A fresh node guarantees a clean drawing surface every time.
-  const drawn = Chart.getChart(canvas);
-  drawn?.destroy();
-  if (trendChart && trendChart !== drawn) trendChart.destroy();
-  trendChart = undefined;
+  // Rebuild the chart instead of mutating `data.datasets` in place. Always
+  // draw on a brand-new canvas node: destroying and reusing the same canvas
+  // is fragile across browsers, and a destroyed canvas can still be marked as
+  // "in use" during the same frame, leaving the comparison visual blank.
+  // No animation + a post-layout ink check guarantee the new indicator/country
+  // is actually painted now (and retry once on a fresh node if it is not).
+  trendToken += 1;
+  const token = trendToken;
 
-  const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
-  fresh.removeAttribute("width");
-  fresh.removeAttribute("height");
-  fresh.style.width = "";
-  fresh.style.height = "";
-  canvas.replaceWith(fresh);
+  const mount = (lineDatasets: CountryLineDataset[], activeItem: PoleIndicator, attempt = 0): void => {
+    if (token !== trendToken) return;
+    const current = document.getElementById("chart-country") as HTMLCanvasElement | null;
+    if (!current) return;
 
-  trendChart = new Chart(fresh, {
-    type: "line",
-    data: { datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: "nearest", intersect: false },
-      animation: reduceMotion() ? false : { duration: 180 },
-      scales: {
-        x: {
-          type: "linear",
-          ticks: {
-            precision: 0,
-            callback: (value) => String(value),
-            color: textColor(),
-            font: { size: 11 },
+    const drawn = Chart.getChart(current);
+    drawn?.destroy();
+    if (trendChart && trendChart !== drawn) trendChart.destroy();
+    trendChart = undefined;
+
+    const fresh = current.cloneNode(false) as HTMLCanvasElement;
+    fresh.removeAttribute("width");
+    fresh.removeAttribute("height");
+    fresh.style.width = "";
+    fresh.style.height = "";
+    current.replaceWith(fresh);
+
+    const chart = new Chart(fresh, {
+      type: "line",
+      data: { datasets: lineDatasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "nearest", intersect: false },
+        // Immediate paint: an animation in progress must never leave the
+        // chart empty between two indicator/country switches.
+        animation: false,
+        scales: {
+          x: {
+            type: "linear",
+            ticks: {
+              precision: 0,
+              callback: (value) => String(value),
+              color: textColor(),
+              font: { size: 11 },
+            },
+            grid: { color: gridColor() },
           },
-          grid: { color: gridColor() },
+          y: {
+            ticks: {
+              callback: (value) => compactNumber(Number(value)),
+              color: textColor(),
+              font: { size: 11 },
+            },
+            grid: { color: gridColor() },
+          },
         },
-        y: {
-          ticks: {
-            callback: (value) => compactNumber(Number(value)),
-            color: textColor(),
-            font: { size: 11 },
+        plugins: {
+          legend: {
+            display: true,
+            position: "bottom",
+            labels: {
+              boxWidth: 8,
+              boxHeight: 8,
+              usePointStyle: true,
+              color: textColor(),
+              font: { size: 11, weight: 600 },
+              // One legend entry per country: the dashed projection dataset
+              // shares its country's colour and is explained in the chart note.
+              filter: (legendItem) => !String(legendItem.text).endsWith(" · projections"),
+            },
           },
-          grid: { color: gridColor() },
+          tooltip: {
+            filter: (item) => {
+              const dataset = item.dataset as unknown as { anchorIndex?: number };
+              return !(dataset.anchorIndex === 0 && item.dataIndex === 0);
+            },
+            callbacks: {
+              title: (entries) => (entries.length ? `Année ${entries[0].parsed.x}` : ""),
+              label: (context) =>
+                `${context.dataset.label} : ${displayValue(context.parsed.y, activeItem)}`,
+            },
+          },
         },
       },
-      plugins: {
-        legend: {
-          display: true,
-          position: "bottom",
-          labels: {
-            boxWidth: 8,
-            boxHeight: 8,
-            usePointStyle: true,
-            color: textColor(),
-            font: { size: 11, weight: 600 },
-            // One legend entry per country: the dashed projection dataset
-            // shares its country's colour and is explained in the chart note.
-            filter: (legendItem) => !String(legendItem.text).endsWith(" · projections"),
-          },
-        },
-        tooltip: {
-          filter: (item) => {
-            const dataset = item.dataset as unknown as { anchorIndex?: number };
-            return !(dataset.anchorIndex === 0 && item.dataIndex === 0);
-          },
-          callbacks: {
-            title: (entries) => (entries.length ? `Année ${entries[0].parsed.x}` : ""),
-            label: (context) =>
-              `${context.dataset.label} : ${displayValue(context.parsed.y, item)}`,
-          },
-        },
-      },
-    },
-  }) as unknown as Chart<"line", { x: number; y: number }[]>;
+    }) as unknown as Chart<"line", { x: number; y: number }[]>;
 
-  if (fresh.clientWidth === 0 || fresh.clientHeight === 0) {
-    // A tab restored in the background (or a display:none ancestor) can be
-    // measured before it is laid out. Redraw once the browser has a size.
-    requestAnimationFrame(() => {
-      if (trendChart?.canvas === fresh) trendChart.resize();
-    });
-  }
+    trendChart = chart;
+
+    let frames = 0;
+    const verify = () => {
+      if (token !== trendToken || trendChart !== chart) return;
+      if (fresh.clientWidth === 0 || fresh.clientHeight === 0) {
+        // Hidden/background tab: resize once the browser has a size.
+        chart.resize();
+        if (frames++ < 3) requestAnimationFrame(verify);
+        return;
+      }
+      if (frames === 0) {
+        // Force one redraw after layout, then check the canvas really has ink.
+        frames += 1;
+        chart.resize();
+        requestAnimationFrame(verify);
+        return;
+      }
+      if (chartHasInk(fresh)) return;
+      if (attempt < 1) mount(lineDatasets, activeItem, attempt + 1);
+      else {
+        chart.resize();
+        chart.update("none");
+      }
+    };
+    requestAnimationFrame(verify);
+  };
+
+  mount(datasets, item);
 }
 
 // ---------------------------------------------------------------------------
@@ -807,6 +862,8 @@ function initControls() {
   const back = document.getElementById("country-back") as HTMLAnchorElement | null;
 
   const query = new URLSearchParams(location.search);
+  if (query.get("estimates") === "0") estimatesInput.checked = false;
+  if (query.get("forecasts") === "0") forecastsInput.checked = false;
   const overviewIndicator = query.get("overviewIndicator");
   if (back && (overviewIndicator || query.get("from") === "map")) {
     const params = overviewIndicator ? `?${new URLSearchParams({ indicator: overviewIndicator })}` : "";
@@ -867,6 +924,7 @@ function initControls() {
   const syncToggles = () => {
     lastToggleState = `${estimatesInput.checked}|${forecastsInput.checked}`;
     updateYears();
+    syncUrl();
   };
   const resyncToggles = () => {
     if (`${estimatesInput.checked}|${forecastsInput.checked}` === lastToggleState) return;
@@ -901,6 +959,22 @@ function initControls() {
   });
 
   applyPole(initialPole, initialShort);
+
+  // Restore a custom range from the URL (also keeps it across the automatic
+  // refresh triggered when a new daily data snapshot is published).
+  const requestedFrom = query.get("yfrom");
+  const requestedTo = query.get("yto");
+  if (requestedFrom || requestedTo) {
+    const valid = (value: string | null) =>
+      value && [...fromSelect.options].some((option) => option.value === value) ? value : null;
+    const fromValue = valid(requestedFrom);
+    const toValue = valid(requestedTo);
+    if (fromValue) fromSelect.value = fromValue;
+    if (toValue) toSelect.value = toValue;
+    if (Number(fromSelect.value) > Number(toSelect.value)) toSelect.value = fromSelect.value;
+    renderTrend();
+    syncUrl();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -960,6 +1034,9 @@ async function main() {
   renderCoverage();
   initControls();
   renderCountryMap();
+  // New daily data published while this page is open: reload automatically
+  // (the URL keeps indicator, comparisons, year window and toggles).
+  watchDashboardData(() => window.location.reload());
 }
 
 main().catch((error) => {

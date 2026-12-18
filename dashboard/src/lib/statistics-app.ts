@@ -17,7 +17,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import Chart from "chart.js/auto";
-import { loadDashboardData } from "./data";
+import { loadDashboardData, reloadDashboardData, watchDashboardData } from "./data";
 import { downloadCSV, formatValue } from "./format";
 import {
   COLORS,
@@ -4208,6 +4208,37 @@ function updateVariablesButton(): void {
 
 // ── Bootstrap ───────────────────────────────────────────────────────────────
 
+function applyData(data: DashboardData): void {
+  profiles = Object.entries(data.profiles);
+  profileByIso.clear();
+  for (const [iso3, profile] of profiles) profileByIso.set(iso3, profile);
+
+  indicatorByShort.clear();
+  poleByIndicator.clear();
+  orderedIndicators.length = 0;
+  activePoles = sortPoles(
+    Object.entries(data.indicators)
+      .filter(([, list]) => list.length > 0)
+      .map(([pole]) => pole),
+  );
+  for (const pole of activePoles) {
+    for (const meta of data.indicators[pole] ?? []) {
+      indicatorByShort.set(meta.short_name, meta);
+      poleByIndicator.set(meta.short_name, pole);
+      orderedIndicators.push(meta);
+    }
+  }
+
+  dataReady = true;
+  listsRendered = false;
+  countryListRendered = false;
+  renderVariableLists();
+  renderCountryFilterList();
+  syncFilterPanel();
+  updateVariablesButton();
+  renderGrid();
+}
+
 async function main(): Promise<void> {
   pages = [];
   pageSeq = 0;
@@ -4228,31 +4259,19 @@ async function main(): Promise<void> {
   updateVariablesButton();
   renderGrid();
 
-  const data: DashboardData = await loadDashboardData({ projections: false });
-  profiles = Object.entries(data.profiles);
-  profileByIso.clear();
-  for (const [iso3, profile] of profiles) profileByIso.set(iso3, profile);
-
-  activePoles = sortPoles(
-    Object.entries(data.indicators)
-      .filter(([, list]) => list.length > 0)
-      .map(([pole]) => pole),
-  );
-  for (const pole of activePoles) {
-    for (const meta of data.indicators[pole] ?? []) {
-      indicatorByShort.set(meta.short_name, meta);
-      poleByIndicator.set(meta.short_name, pole);
-      orderedIndicators.push(meta);
-    }
-  }
-
-  dataReady = true;
-  renderVariableLists();
-  renderCountryFilterList();
-  syncFilterPanel();
-  updateVariablesButton();
-  renderGrid();
+  applyData(await loadDashboardData({ projections: false }));
   showToast("Studio prêt — ajoutez une page ou un graphique pour démarrer.");
+  // New daily data published while the studio is open: reload the snapshot
+  // and re-render existing panels automatically (their configuration stays).
+  watchDashboardData(async () => {
+    try {
+      const fresh = await reloadDashboardData({ projections: false });
+      applyData(fresh);
+      showToast("Nouvelles données chargées automatiquement.");
+    } catch (error) {
+      console.error("[studio] actualisation des données", error);
+    }
+  });
 }
 
 main().catch((error) => {

@@ -539,14 +539,25 @@ function renderTrend() {
   // Rebuild the chart instead of mutating `data.datasets` in place: Chart.js
   // can keep the previous controllers/legend while an animation is running,
   // which made a newly added comparison look missing until the next redraw.
-  // Also destroy any orphaned instance still bound to this canvas (for example
-  // after a script re-run or view transition): Chart.js refuses to create a
-  // new chart on a canvas that is already in use, which left it blank.
-  Chart.getChart(canvas)?.destroy();
-  trendChart?.destroy();
+  //
+  // Always draw on a brand-new canvas node. Destroying and reusing the same
+  // canvas is fragile across browsers (Chart.js keeps its own instance
+  // registry, and a destroyed canvas can still be marked as "in use" during
+  // the same frame). That left the comparison chart blank until a full page
+  // reload. A fresh node guarantees a clean drawing surface every time.
+  const drawn = Chart.getChart(canvas);
+  drawn?.destroy();
+  if (trendChart && trendChart !== drawn) trendChart.destroy();
   trendChart = undefined;
 
-  trendChart = new Chart(canvas, {
+  const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
+  fresh.removeAttribute("width");
+  fresh.removeAttribute("height");
+  fresh.style.width = "";
+  fresh.style.height = "";
+  canvas.replaceWith(fresh);
+
+  trendChart = new Chart(fresh, {
     type: "line",
     data: { datasets },
     options: {
@@ -603,6 +614,14 @@ function renderTrend() {
       },
     },
   }) as unknown as Chart<"line", { x: number; y: number }[]>;
+
+  if (fresh.clientWidth === 0 || fresh.clientHeight === 0) {
+    // A tab restored in the background (or a display:none ancestor) can be
+    // measured before it is laid out. Redraw once the browser has a size.
+    requestAnimationFrame(() => {
+      if (trendChart?.canvas === fresh) trendChart.resize();
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -857,9 +876,20 @@ function initControls() {
   forecastsInput.addEventListener("change", syncToggles);
   // Restoring a page from the bfcache (or returning to the tab) can leave the
   // checkboxes and selects at different states than the chart; resync them.
-  window.addEventListener("pageshow", resyncToggles);
+  const redrawTrend = () => {
+    // A restored page (bfcache/tab switch) can lose the canvas bitmap while
+    // the Chart.js instance still exists. Redrawing from state makes the chart
+    // visible again without asking the reader to reload the page.
+    if (indicatorSelect && fromSelect && toSelect) renderTrend();
+  };
+  window.addEventListener("pageshow", (event) => {
+    resyncToggles();
+    if (event.persisted) redrawTrend();
+  });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") resyncToggles();
+    if (document.visibilityState !== "visible") return;
+    resyncToggles();
+    redrawTrend();
   });
   fromSelect.addEventListener("change", () => {
     if (Number(fromSelect.value) > Number(toSelect.value)) toSelect.value = fromSelect.value;
@@ -932,4 +962,14 @@ async function main() {
   renderCountryMap();
 }
 
-main();
+main().catch((error) => {
+  console.error("[country] chargement des données", error);
+  setText(
+    "country-chart-note",
+    "Impossible de charger les données de ce pays. Vérifiez la connexion puis rechargez la page.",
+  );
+  setText(
+    "country-coverage",
+    "Données indisponibles : le fichier de données n'a pas pu être chargé.",
+  );
+});

@@ -2570,8 +2570,14 @@ function renderPanelChart(panel: PanelModel): void {
   hidePanelMessage(card);
   chartAria(canvas, displayTitle(panel));
   try {
+    Chart.getChart(canvas)?.destroy();
     const chart = new Chart(canvas, result.config);
     charts.set(panel.id, chart);
+    if (canvas.clientWidth === 0 || canvas.clientHeight === 0) {
+      requestAnimationFrame(() => {
+        if (charts.get(panel.id) === chart) chart.resize();
+      });
+    }
   } catch (error) {
     console.error("[studio] Chart.js", error);
     showPanelMessage(card, "Impossible d'afficher ce graphique.");

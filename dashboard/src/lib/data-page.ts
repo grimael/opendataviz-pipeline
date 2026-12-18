@@ -645,6 +645,7 @@ async function renderChart(entry: CatalogueEntry): Promise<void> {
 
   if (!years.length) {
     chart?.destroy();
+    Chart.getChart(canvas)?.destroy();
     chart = null;
     setText("chart-note", "Aucune valeur exploitable pour cet indicateur dans la série locale.");
     return;
@@ -660,8 +661,19 @@ async function renderChart(entry: CatalogueEntry): Promise<void> {
     },
   };
 
-  chart?.destroy();
-  chart = new Chart(canvas.getContext("2d")!, {
+  const drawn = Chart.getChart(canvas);
+  drawn?.destroy();
+  if (chart && chart !== drawn) chart.destroy();
+  chart = null;
+
+  const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
+  fresh.removeAttribute("width");
+  fresh.removeAttribute("height");
+  fresh.style.width = "";
+  fresh.style.height = "";
+  canvas.replaceWith(fresh);
+
+  chart = new Chart(fresh.getContext("2d")!, {
     type: "line",
     data: {
       labels: years.map(String),

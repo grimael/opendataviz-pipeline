@@ -316,6 +316,7 @@ const cataloguePayload = catalogue.map((entry) => ({
             data-code={entry.code}
             data-short={entry.short_name}
             data-name={normalizeText(entry.name)}
+            data-search={normalizeText([entry.name, entry.code, entry.short_name, entry.poleLabel].filter(Boolean).join(" "))}
             data-pole={entry.pole}
             role="button"
             tabindex="0"

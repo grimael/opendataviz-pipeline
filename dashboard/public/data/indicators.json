@@ -1,32 +1,11 @@
 {
   "Economy": [
     {
-      "code": "GC.DOD.TOTL.GD.ZS",
-      "short_name": "government_debt",
-      "name": "Central Government Debt, Total (% of GDP)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
       "code": "IMF_BCA_NGDPD",
       "short_name": "imf_bca_ngdpd",
       "name": "Current account balance",
       "unit": "% GDP",
       "source": "imf"
-    },
-    {
-      "code": "NE.EXP.GNFS.ZS",
-      "short_name": "exports_gdp",
-      "name": "Exports of Goods and Services (% of GDP)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "DT.DOD.DECT.GN.ZS",
-      "short_name": "external_debt",
-      "name": "External Debt Stocks (% of GNI)",
-      "unit": "%",
-      "source": "worldbank"
     },
     {
       "code": "BX.KLT.DINV.WD.GD.ZS",
@@ -36,53 +15,11 @@
       "source": "worldbank"
     },
     {
-      "code": "NY.GDP.MKTP.CD",
-      "short_name": "gdp",
-      "name": "GDP (current US$)",
-      "unit": "US$",
-      "source": "worldbank"
-    },
-    {
-      "code": "NY.GDP.MKTP.KD.ZG",
-      "short_name": "gdp_growth",
-      "name": "GDP Growth (annual %)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "NY.GDP.PCAP.PP.CD",
-      "short_name": "gdp_per_capita_ppp",
-      "name": "GDP per Capita, PPP (current international $)",
-      "unit": "Int'l $",
-      "source": "worldbank"
-    },
-    {
-      "code": "SI.POV.GINI",
-      "short_name": "gini_index",
-      "name": "GINI Index",
-      "unit": "index",
-      "source": "worldbank"
-    },
-    {
       "code": "IMF_GGXWDG_NGDP",
       "short_name": "imf_ggxwdg_ngdp",
       "name": "General government gross debt",
       "unit": "% GDP",
       "source": "imf"
-    },
-    {
-      "code": "NE.GDI.FTOT.ZS",
-      "short_name": "capital_formation",
-      "name": "Gross Fixed Capital Formation (% of GDP)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "NY.GNS.ICTR.ZS",
-      "short_name": "gross_savings",
-      "name": "Gross Savings (% of GDP)",
-      "unit": "%",
-      "source": "worldbank"
     },
     {
       "code": "IMF_NGDPDPC",
@@ -97,20 +34,6 @@
       "name": "Gross domestic product, current prices",
       "unit": "USD billions",
       "source": "imf"
-    },
-    {
-      "code": "NE.IMP.GNFS.ZS",
-      "short_name": "imports_gdp",
-      "name": "Imports of Goods and Services (% of GDP)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "FP.CPI.TOTL.ZG",
-      "short_name": "inflation",
-      "name": "Inflation (CPI, annual %)",
-      "unit": "%",
-      "source": "worldbank"
     },
     {
       "code": "IMF_PCPIPCH",
@@ -132,13 +55,6 @@
       "name": "Labour force participation rate",
       "unit": "%",
       "source": "ilostat"
-    },
-    {
-      "code": "PA.NUS.FCRF",
-      "short_name": "exchange_rate",
-      "name": "Official Exchange Rate (LCU per US$)",
-      "unit": "LCU/US$",
-      "source": "worldbank"
     },
     {
       "code": "SP.POP.TOTL",
@@ -206,13 +122,6 @@
   ],
   "Health": [
     {
-      "code": "SH.XPD.CHEX.GD.ZS",
-      "short_name": "health_expenditure_gdp",
-      "name": "Current Health Expenditure (% of GDP)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
       "code": "WHO_GHED_CHE_GDP_SHA2011",
       "short_name": "who_ghed_che_gdp_sha2011",
       "name": "Current health expenditure",
@@ -234,34 +143,6 @@
       "source": "who"
     },
     {
-      "code": "SP.DYN.TFRT.IN",
-      "short_name": "fertility_rate",
-      "name": "Fertility Rate, Total (births per woman)",
-      "unit": "births/woman",
-      "source": "worldbank"
-    },
-    {
-      "code": "SH.DYN.AIDS.ZS",
-      "short_name": "hiv_prevalence",
-      "name": "HIV Prevalence (% ages 15-49)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "SH.XPD.CHEX.PC.CD",
-      "short_name": "health_expenditure_capita",
-      "name": "Health Expenditure per Capita (current US$)",
-      "unit": "US$",
-      "source": "worldbank"
-    },
-    {
-      "code": "SH.MED.BEDS.ZS",
-      "short_name": "hospital_beds",
-      "name": "Hospital Beds (per 1,000 people)",
-      "unit": "per 1,000",
-      "source": "worldbank"
-    },
-    {
       "code": "SH.IMM.IDPT",
       "short_name": "immunization_dpt",
       "name": "Immunization, DPT (% of children ages 12-23 months)",
@@ -276,20 +157,6 @@
       "source": "worldbank"
     },
     {
-      "code": "SH.TBS.INCD",
-      "short_name": "tuberculosis_incidence",
-      "name": "Incidence of Tuberculosis (per 100,000 people)",
-      "unit": "per 100,000",
-      "source": "worldbank"
-    },
-    {
-      "code": "SP.DYN.IMRT.IN",
-      "short_name": "infant_mortality",
-      "name": "Infant Mortality Rate (per 1,000 live births)",
-      "unit": "per 1,000",
-      "source": "worldbank"
-    },
-    {
       "code": "UNICEF_CME_MRY0",
       "short_name": "unicef_cme_mry0",
       "name": "Infant mortality rate",
@@ -297,46 +164,11 @@
       "source": "unicef"
     },
     {
-      "code": "SP.DYN.LE00.IN",
-      "short_name": "life_expectancy",
-      "name": "Life Expectancy at Birth",
-      "unit": "years",
-      "source": "worldbank"
-    },
-    {
       "code": "WHO_WHOSIS_000001",
       "short_name": "who_whosis_000001",
       "name": "Life expectancy at birth",
       "unit": "years",
       "source": "who"
-    },
-    {
-      "code": "SH.STA.MMRT",
-      "short_name": "maternal_mortality",
-      "name": "Maternal Mortality Ratio (per 100,000 live births)",
-      "unit": "per 100,000",
-      "source": "worldbank"
-    },
-    {
-      "code": "SH.MED.PHYS.ZS",
-      "short_name": "physicians_density",
-      "name": "Physicians (per 1,000 people)",
-      "unit": "per 1,000",
-      "source": "worldbank"
-    },
-    {
-      "code": "SH.STA.STNT.ZS",
-      "short_name": "child_stunting",
-      "name": "Prevalence of Stunting, Children Under 5 (%)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "SN.ITK.DEFC.ZS",
-      "short_name": "undernourishment",
-      "name": "Prevalence of Undernourishment (% of population)",
-      "unit": "%",
-      "source": "worldbank"
     },
     {
       "code": "FAOSTAT_FS",
@@ -360,13 +192,6 @@
       "source": "unicef"
     },
     {
-      "code": "SH.DYN.MORT",
-      "short_name": "under5_mortality",
-      "name": "Under-5 Mortality Rate (per 1,000 live births)",
-      "unit": "per 1,000",
-      "source": "worldbank"
-    },
-    {
       "code": "UNICEF_CME_MRY0T4",
       "short_name": "unicef_cme_mry0t4",
       "name": "Under-five mortality rate",
@@ -383,38 +208,10 @@
       "source": "worldbank"
     },
     {
-      "code": "SE.XPD.PRIM.PC.ZS",
-      "short_name": "education_expenditure_per_student",
-      "name": "Expenditure per Student, Primary (% of GDP per capita)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
       "code": "SE.ENR.PRSC.FM.ZS",
       "short_name": "gender_parity_index",
       "name": "Gender Parity Index, Primary and Secondary Enrollment",
       "unit": "index",
-      "source": "worldbank"
-    },
-    {
-      "code": "SE.XPD.TOTL.GD.ZS",
-      "short_name": "education_expenditure_gdp",
-      "name": "Government Expenditure on Education (% of GDP)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "SE.ADT.LITR.ZS",
-      "short_name": "literacy_rate",
-      "name": "Literacy Rate (adult %)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "SE.SEC.CMPT.LO.ZS",
-      "short_name": "lower_secondary_completion",
-      "name": "Lower Secondary Completion Rate (%)",
-      "unit": "%",
       "source": "worldbank"
     },
     {
@@ -425,51 +222,9 @@
       "source": "unesco"
     },
     {
-      "code": "SE.PRM.CMPT.ZS",
-      "short_name": "primary_completion",
-      "name": "Primary Completion Rate (%)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
       "code": "SE.SEC.PROG.ZS",
       "short_name": "secondary_progression",
       "name": "Progression to Secondary School (%)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "SE.PRM.ENRL.TC.ZS",
-      "short_name": "pupil_teacher_ratio",
-      "name": "Pupil-Teacher Ratio, Primary",
-      "unit": "ratio",
-      "source": "worldbank"
-    },
-    {
-      "code": "SE.PRE.ENRR",
-      "short_name": "preprimary_enrollment",
-      "name": "School Enrollment, Pre-Primary (% gross)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "SE.PRM.ENRR",
-      "short_name": "primary_enrollment",
-      "name": "School Enrollment, Primary (% gross)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "SE.PRM.NENR",
-      "short_name": "primary_enrollment_net",
-      "name": "School Enrollment, Primary (% net)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
-      "code": "SE.SEC.ENRR",
-      "short_name": "secondary_enrollment",
-      "name": "School Enrollment, Secondary (% gross)",
       "unit": "%",
       "source": "worldbank"
     },
@@ -497,13 +252,6 @@
   ],
   "Infrastructure": [
     {
-      "code": "EG.ELC.ACCS.ZS",
-      "short_name": "electricity_access",
-      "name": "Access to Electricity (%)",
-      "unit": "%",
-      "source": "worldbank"
-    },
-    {
       "code": "EG.ELC.ACCS.RU.ZS",
       "short_name": "electricity_access_rural",
       "name": "Access to Electricity, Rural (%)",
@@ -516,13 +264,6 @@
       "name": "Access to Electricity, Urban (%)",
       "unit": "%",
       "source": "worldbank"
-    },
-    {
-      "code": "AFDB_IATI_ACTIVITY_STARTS",
-      "short_name": "afdb_iati_activity_starts",
-      "name": "AfDB-reported IATI activities started",
-      "unit": "activities",
-      "source": "afdb"
     },
     {
       "code": "IS.AIR.PSGR",
@@ -572,13 +313,6 @@
       "name": "Fixed-broadband subscriptions",
       "unit": "per 100 inhab",
       "source": "itu"
-    },
-    {
-      "code": "IT.NET.USER.ZS",
-      "short_name": "internet_users",
-      "name": "Internet Users (% of population)",
-      "unit": "%",
-      "source": "worldbank"
     },
     {
       "code": "ITU_INT_USERS",

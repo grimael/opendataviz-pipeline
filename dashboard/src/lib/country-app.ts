@@ -539,6 +539,10 @@ function renderTrend() {
   // Rebuild the chart instead of mutating `data.datasets` in place: Chart.js
   // can keep the previous controllers/legend while an animation is running,
   // which made a newly added comparison look missing until the next redraw.
+  // Also destroy any orphaned instance still bound to this canvas (for example
+  // after a script re-run or view transition): Chart.js refuses to create a
+  // new chart on a canvas that is already in use, which left it blank.
+  Chart.getChart(canvas)?.destroy();
   trendChart?.destroy();
   trendChart = undefined;
 

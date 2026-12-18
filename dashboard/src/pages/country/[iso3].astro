@@ -81,14 +81,6 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
     <span>{regionFr}</span>
     <span aria-hidden="true">/</span>
     <span aria-current="page" class="font-semibold text-foreground">{profile.name}</span>
-    <label class="nav-pole-field ml-auto flex w-full items-center justify-end gap-2 font-sans text-xs font-semibold normal-case tracking-normal text-muted sm:w-auto">
-      <span class="whitespace-nowrap">Pôle</span>
-      <select id="country-pole" class="select nav-pole" aria-label="Choisir un pôle d'indicateurs">
-        {countryPoles.map((pole) => (
-          <option value={pole}>{poleMeta(pole).label} ({poleItems[pole].length})</option>
-        ))}
-      </select>
-    </label>
   </nav>
   <p class="rule-label !gap-2">{regionFr} · {incomeFr} · {profile.capital_city || "—"}</p>
 
@@ -142,10 +134,25 @@ const incomeFr = INCOME_FR[profile.income_level] ?? profile.income_level;
     </div>
   </section>
 
+  <div class="flex flex-wrap items-center justify-between gap-3 border border-[#D8DCE3] bg-[#F4F5F7] px-3.5 py-2.5 sm:px-4">
+    <div class="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#4A505C]">
+      <span class="h-1.5 w-1.5 bg-[#0047FF]" aria-hidden="true"></span>
+      <span>Filtrer par pôle d'indicateurs</span>
+    </div>
+    <label class="nav-pole-field flex w-full items-center justify-between gap-2.5 font-sans text-xs font-semibold text-[#0D0F12] sm:w-auto sm:justify-end">
+      <span class="font-mono text-[11px] uppercase tracking-[0.08em] text-[#7A818E] whitespace-nowrap">Pôle</span>
+      <select id="country-pole" class="select nav-pole w-full sm:w-auto" aria-label="Choisir un pôle d'indicateurs">
+        {countryPoles.map((pole) => (
+          <option value={pole}>{poleMeta(pole).label} ({poleItems[pole].length})</option>
+        ))}
+      </select>
+    </label>
+  </div>
+
   <section aria-labelledby="country-kpi-title" class="min-w-0">
     <div class="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <p id="country-kpi-title" class="rule-label">Indicateurs clés · <span id="country-kpi-pole">{initialPoleLabel}</span></p>
-      <p class="text-xs text-muted">Ils se mettent à jour avec le pôle choisi dans le menu ci-dessus.</p>
+      <p class="text-xs text-muted">Ils se mettent à jour avec le pôle sélectionné ci-dessus.</p>
     </div>
     <div id="country-kpis" class="grid min-w-0 grid-cols-2 items-stretch gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-6">
       {initialKpis.map((kpi, index) => (

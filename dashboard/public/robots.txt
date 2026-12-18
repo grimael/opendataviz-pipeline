@@ -7,4 +7,4 @@ Disallow: /health/
 Disallow: /education/
 Disallow: /infrastructure/
 
-Sitemap: https://opendataviz-dashboard.onrender.com/sitemap.xml
+Sitemap: https://opendataviz.onrender.com/sitemap.xml

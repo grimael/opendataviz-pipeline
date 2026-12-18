@@ -4,7 +4,7 @@ import countries from "../../public/data/countries.json";
 export const prerender = true;
 
 export const GET: APIRoute = ({ site }) => {
-  const base = (site ?? new URL("https://opendataviz-dashboard.onrender.com")).origin;
+  const base = (site ?? new URL("https://opendataviz.onrender.com")).origin;
   const staticPages = [
     { path: "/", priority: "1.0", changefreq: "daily" },
     { path: "/marketplace/", priority: "0.9", changefreq: "weekly" },

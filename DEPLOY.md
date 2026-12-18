@@ -27,7 +27,7 @@ Variable d'environnement optionnelle :
 
 | Clé | Valeur |
 |---|---|
-| `PUBLIC_SITE_URL` | URL canonique publique, ex. `https://opendataviz-dashboard.onrender.com` |
+| `PUBLIC_SITE_URL` | URL canonique publique, ex. `https://opendataviz.onrender.com` |
 
 Sans cette variable, le site utilise l'URL de production par défaut définie dans
 `astro.config.mjs` pour les liens canoniques, Open Graph et le sitemap.

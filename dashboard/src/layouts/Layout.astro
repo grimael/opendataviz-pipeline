@@ -21,7 +21,7 @@ interface Props {
 
 const { title, description, active, eyebrow, pageTitle, image = "/og-image.jpg", showTicker = true, showFooter = true } = Astro.props;
 
-const site = Astro.site ?? new URL("https://opendataviz-dashboard.onrender.com");
+const site = Astro.site ?? new URL("https://opendataviz.onrender.com");
 const canonical = new URL(Astro.url.pathname.replace(/\/index\.html$/, "/"), site).href;
 const ogImage = new URL(image, site).href;
 const jsonLd = {

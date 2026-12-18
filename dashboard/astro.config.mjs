@@ -8,7 +8,7 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   // Production URL used for canonical links, Open Graph URLs and the sitemap.
   // Override with PUBLIC_SITE_URL when deploying elsewhere.
-  site: process.env.PUBLIC_SITE_URL || 'https://opendataviz-dashboard.onrender.com',
+  site: process.env.PUBLIC_SITE_URL || 'https://opendataviz.onrender.com',
   integrations: [react()],
   compressHTML: true,
   prefetch: {

@@ -1,8 +1,8 @@
 {
-  "last_run": "2026-12-19T16:31:43.469397+00:00",
+  "last_run": "2026-12-20T11:58:36.793734+00:00",
   "dimensions": {
     "completeness": {
-      "score": 77.5,
+      "score": 77.4,
       "details": [
         {
           "indicator": "GC.DOD.TOTL.GD.ZS",
@@ -45,19 +45,19 @@
           "status": "fail"
         },
         {
+          "indicator": "ILOSTAT_EAP_DWAP_SEX_AGE_RT",
+          "name": "Labour force participation rate",
+          "total_records": 2881,
+          "non_null": 620,
+          "completeness_pct": 21.5,
+          "status": "fail"
+        },
+        {
           "indicator": "IS.VEH.NVEH.P3",
           "name": "Motor Vehicles (per 1,000 people)",
           "total_records": 702,
           "non_null": 152,
           "completeness_pct": 21.7,
-          "status": "fail"
-        },
-        {
-          "indicator": "ILOSTAT_EAP_DWAP_SEX_AGE_RT",
-          "name": "Labour force participation rate",
-          "total_records": 2828,
-          "non_null": 619,
-          "completeness_pct": 21.9,
           "status": "fail"
         },
         {
@@ -109,6 +109,22 @@
           "status": "warn"
         },
         {
+          "indicator": "ILOSTAT_EMP_TEMP_SEX_AGE_STE_NB",
+          "name": "Informal employment rate",
+          "total_records": 631,
+          "non_null": 209,
+          "completeness_pct": 33.1,
+          "status": "warn"
+        },
+        {
+          "indicator": "ILOSTAT_UNE_DEAP_SEX_AGE_RT",
+          "name": "Unemployment rate by sex and age",
+          "total_records": 1636,
+          "non_null": 553,
+          "completeness_pct": 33.8,
+          "status": "warn"
+        },
+        {
           "indicator": "SE.SEC.PROG.ZS",
           "name": "Progression to Secondary School (%)",
           "total_records": 1404,
@@ -117,27 +133,11 @@
           "status": "warn"
         },
         {
-          "indicator": "ILOSTAT_UNE_DEAP_SEX_AGE_RT",
-          "name": "Unemployment rate by sex and age",
-          "total_records": 1584,
-          "non_null": 552,
-          "completeness_pct": 34.8,
-          "status": "warn"
-        },
-        {
-          "indicator": "ILOSTAT_EMP_TEMP_SEX_AGE_STE_NB",
-          "name": "Informal employment rate",
-          "total_records": 585,
-          "non_null": 208,
-          "completeness_pct": 35.6,
-          "status": "warn"
-        },
-        {
           "indicator": "ILOSTAT_YTH_NEET_SEX_RT",
           "name": "Youth not in education, employment or training (NEET)",
-          "total_records": 849,
-          "non_null": 308,
-          "completeness_pct": 36.3,
+          "total_records": 900,
+          "non_null": 309,
+          "completeness_pct": 34.3,
           "status": "warn"
         },
         {
@@ -221,14 +221,6 @@
           "status": "pass"
         },
         {
-          "indicator": "IQ.CPA.PROP.XQ",
-          "name": "CPIA Property Rights and Rule-Based Governance Rating",
-          "total_records": 1404,
-          "non_null": 827,
-          "completeness_pct": 58.9,
-          "status": "pass"
-        },
-        {
           "indicator": "IQ.CPA.TRAN.XQ",
           "name": "CPIA Transparency, Accountability and Corruption Rating",
           "total_records": 1404,
@@ -239,6 +231,14 @@
         {
           "indicator": "IQ.CPA.PUBS.XQ",
           "name": "CPIA Public Sector Management and Institutions Rating",
+          "total_records": 1404,
+          "non_null": 827,
+          "completeness_pct": 58.9,
+          "status": "pass"
+        },
+        {
+          "indicator": "IQ.CPA.PROP.XQ",
+          "name": "CPIA Property Rights and Rule-Based Governance Rating",
           "total_records": 1404,
           "non_null": 827,
           "completeness_pct": 58.9,
@@ -349,16 +349,16 @@
           "status": "pass"
         },
         {
-          "indicator": "BM.GSR.GNFS.CD",
-          "name": "Imports of Goods and Services (BoP, current US$)",
+          "indicator": "BX.GSR.GNFS.CD",
+          "name": "Exports of Goods and Services (BoP, current US$)",
           "total_records": 1404,
           "non_null": 1152,
           "completeness_pct": 82.1,
           "status": "pass"
         },
         {
-          "indicator": "BX.GSR.GNFS.CD",
-          "name": "Exports of Goods and Services (BoP, current US$)",
+          "indicator": "BM.GSR.GNFS.CD",
+          "name": "Imports of Goods and Services (BoP, current US$)",
           "total_records": 1404,
           "non_null": 1152,
           "completeness_pct": 82.1,
@@ -381,8 +381,8 @@
           "status": "pass"
         },
         {
-          "indicator": "NE.EXP.GNFS.ZS",
-          "name": "Exports of Goods and Services (% of GDP)",
+          "indicator": "NE.TRD.GNFS.ZS",
+          "name": "Trade (% of GDP)",
           "total_records": 1404,
           "non_null": 1190,
           "completeness_pct": 84.8,
@@ -397,8 +397,8 @@
           "status": "pass"
         },
         {
-          "indicator": "NE.TRD.GNFS.ZS",
-          "name": "Trade (% of GDP)",
+          "indicator": "NE.EXP.GNFS.ZS",
+          "name": "Exports of Goods and Services (% of GDP)",
           "total_records": 1404,
           "non_null": 1190,
           "completeness_pct": 84.8,
@@ -437,16 +437,16 @@
           "status": "pass"
         },
         {
-          "indicator": "COMTRADE_TRADE_BALANCE",
-          "name": "Trade Balance",
+          "indicator": "COMTRADE_TOTAL_IMPORT",
+          "name": "Total Merchandise Imports",
           "total_records": 132,
           "non_null": 114,
           "completeness_pct": 86.4,
           "status": "pass"
         },
         {
-          "indicator": "COMTRADE_TOTAL_IMPORT",
-          "name": "Total Merchandise Imports",
+          "indicator": "COMTRADE_TRADE_BALANCE",
+          "name": "Trade Balance",
           "total_records": 132,
           "non_null": 114,
           "completeness_pct": 86.4,
@@ -525,16 +525,16 @@
           "status": "pass"
         },
         {
-          "indicator": "SH.STA.MMRT",
-          "name": "Maternal Mortality Ratio (per 100,000 live births)",
+          "indicator": "EN.ATM.PM25.MC.M3",
+          "name": "PM2.5 Air Pollution, Mean Annual Exposure (\u00b5g/m\u00b3)",
           "total_records": 1404,
           "non_null": 1296,
           "completeness_pct": 92.3,
           "status": "pass"
         },
         {
-          "indicator": "EN.ATM.PM25.MC.M3",
-          "name": "PM2.5 Air Pollution, Mean Annual Exposure (\u00b5g/m\u00b3)",
+          "indicator": "SH.STA.MMRT",
+          "name": "Maternal Mortality Ratio (per 100,000 live births)",
           "total_records": 1404,
           "non_null": 1296,
           "completeness_pct": 92.3,
@@ -581,14 +581,6 @@
           "status": "pass"
         },
         {
-          "indicator": "SH.STA.BASS.ZS",
-          "name": "Basic Sanitation Services (% of population)",
-          "total_records": 1404,
-          "non_null": 1318,
-          "completeness_pct": 93.9,
-          "status": "pass"
-        },
-        {
           "indicator": "IT.MLT.MAIN.P2",
           "name": "Fixed Telephone Subscriptions (per 100 people)",
           "total_records": 1404,
@@ -597,8 +589,40 @@
           "status": "pass"
         },
         {
+          "indicator": "SH.STA.BASS.ZS",
+          "name": "Basic Sanitation Services (% of population)",
+          "total_records": 1404,
+          "non_null": 1318,
+          "completeness_pct": 93.9,
+          "status": "pass"
+        },
+        {
+          "indicator": "EN.GHG.CO2.MT.CE.AR5",
+          "name": "CO2 Emissions, Total (Mt CO2e)",
+          "total_records": 1404,
+          "non_null": 1325,
+          "completeness_pct": 94.4,
+          "status": "pass"
+        },
+        {
           "indicator": "AG.LND.FRST.ZS",
           "name": "Forest Area (% of land area)",
+          "total_records": 1404,
+          "non_null": 1326,
+          "completeness_pct": 94.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "EN.GHG.CO2.PC.CE.AR5",
+          "name": "CO2 Emissions per Capita (t CO2e)",
+          "total_records": 1404,
+          "non_null": 1325,
+          "completeness_pct": 94.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "AG.LND.AGRI.ZS",
+          "name": "Agricultural Land (% of land area)",
           "total_records": 1404,
           "non_null": 1326,
           "completeness_pct": 94.4,
@@ -621,30 +645,6 @@
           "status": "pass"
         },
         {
-          "indicator": "EN.GHG.CO2.MT.CE.AR5",
-          "name": "CO2 Emissions, Total (Mt CO2e)",
-          "total_records": 1404,
-          "non_null": 1325,
-          "completeness_pct": 94.4,
-          "status": "pass"
-        },
-        {
-          "indicator": "AG.LND.AGRI.ZS",
-          "name": "Agricultural Land (% of land area)",
-          "total_records": 1404,
-          "non_null": 1326,
-          "completeness_pct": 94.4,
-          "status": "pass"
-        },
-        {
-          "indicator": "EN.GHG.CO2.PC.CE.AR5",
-          "name": "CO2 Emissions per Capita (t CO2e)",
-          "total_records": 1404,
-          "non_null": 1325,
-          "completeness_pct": 94.4,
-          "status": "pass"
-        },
-        {
           "indicator": "EG.ELC.ACCS.ZS",
           "name": "Access to Electricity (%)",
           "total_records": 1404,
@@ -653,16 +653,16 @@
           "status": "pass"
         },
         {
-          "indicator": "SH.IMM.IDPT",
-          "name": "Immunization, DPT (% of children ages 12-23 months)",
+          "indicator": "SH.TBS.INCD",
+          "name": "Incidence of Tuberculosis (per 100,000 people)",
           "total_records": 1404,
           "non_null": 1339,
           "completeness_pct": 95.4,
           "status": "pass"
         },
         {
-          "indicator": "SH.TBS.INCD",
-          "name": "Incidence of Tuberculosis (per 100,000 people)",
+          "indicator": "SH.IMM.IDPT",
+          "name": "Immunization, DPT (% of children ages 12-23 months)",
           "total_records": 1404,
           "non_null": 1339,
           "completeness_pct": 95.4,
@@ -701,6 +701,14 @@
           "status": "pass"
         },
         {
+          "indicator": "IMF_BCA_NGDPD",
+          "name": "Current account balance",
+          "total_records": 1425,
+          "non_null": 1367,
+          "completeness_pct": 95.9,
+          "status": "pass"
+        },
+        {
           "indicator": "IMF_GGXWDG_NGDP",
           "name": "General government gross debt",
           "total_records": 1391,
@@ -721,14 +729,6 @@
           "name": "Real GDP growth",
           "total_records": 1431,
           "non_null": 1372,
-          "completeness_pct": 95.9,
-          "status": "pass"
-        },
-        {
-          "indicator": "IMF_BCA_NGDPD",
-          "name": "Current account balance",
-          "total_records": 1425,
-          "non_null": 1367,
           "completeness_pct": 95.9,
           "status": "pass"
         },
@@ -765,8 +765,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.CBRT.IN",
-          "name": "Birth Rate, Crude (per 1,000 people)",
+          "indicator": "SP.DYN.LE00.IN",
+          "name": "Life Expectancy at Birth",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -781,8 +781,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.LE00.IN",
-          "name": "Life Expectancy at Birth",
+          "indicator": "SP.DYN.CBRT.IN",
+          "name": "Birth Rate, Crude (per 1,000 people)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -837,6 +837,30 @@
           "status": "pass"
         },
         {
+          "indicator": "SL.IND.EMPL.ZS",
+          "name": "Employment in Industry (% of total employment)",
+          "total_records": 1404,
+          "non_null": 1373,
+          "completeness_pct": 97.8,
+          "status": "pass"
+        },
+        {
+          "indicator": "SL.EMP.TOTL.SP.ZS",
+          "name": "Employment to Population Ratio, 15+ (%)",
+          "total_records": 1404,
+          "non_null": 1373,
+          "completeness_pct": 97.8,
+          "status": "pass"
+        },
+        {
+          "indicator": "SL.UEM.1524.ZS",
+          "name": "Youth Unemployment (% of labor force ages 15-24)",
+          "total_records": 1404,
+          "non_null": 1373,
+          "completeness_pct": 97.8,
+          "status": "pass"
+        },
+        {
           "indicator": "SL.UEM.TOTL.ZS",
           "name": "Unemployment (% of labor force)",
           "total_records": 1404,
@@ -855,30 +879,6 @@
         {
           "indicator": "SL.SRV.EMPL.ZS",
           "name": "Employment in Services (% of total employment)",
-          "total_records": 1404,
-          "non_null": 1373,
-          "completeness_pct": 97.8,
-          "status": "pass"
-        },
-        {
-          "indicator": "SL.UEM.1524.ZS",
-          "name": "Youth Unemployment (% of labor force ages 15-24)",
-          "total_records": 1404,
-          "non_null": 1373,
-          "completeness_pct": 97.8,
-          "status": "pass"
-        },
-        {
-          "indicator": "SL.IND.EMPL.ZS",
-          "name": "Employment in Industry (% of total employment)",
-          "total_records": 1404,
-          "non_null": 1373,
-          "completeness_pct": 97.8,
-          "status": "pass"
-        },
-        {
-          "indicator": "SL.EMP.TOTL.SP.ZS",
-          "name": "Employment to Population Ratio, 15+ (%)",
           "total_records": 1404,
           "non_null": 1373,
           "completeness_pct": 97.8,
@@ -906,46 +906,6 @@
           "total_records": 1404,
           "non_null": 1403,
           "completeness_pct": 99.9,
-          "status": "pass"
-        },
-        {
-          "indicator": "WHO_MALARIA_EST_DEATHS",
-          "name": "Estimated malaria deaths",
-          "total_records": 1274,
-          "non_null": 1274,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "WHO_WHOSIS_000001",
-          "name": "Life expectancy at birth",
-          "total_records": 1296,
-          "non_null": 1296,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "SP.POP.TOTL",
-          "name": "Population",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "SP.POP.65UP.TO.ZS",
-          "name": "Population Ages 65+ (% of total population)",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "UNICEF_CME_MRY0T4",
-          "name": "Under-five mortality rate",
-          "total_records": 3652,
-          "non_null": 3652,
-          "completeness_pct": 100.0,
           "status": "pass"
         },
         {
@@ -993,6 +953,46 @@
           "name": "Population Ages 0-14 (% of total population)",
           "total_records": 1404,
           "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_WHOSIS_000001",
+          "name": "Life expectancy at birth",
+          "total_records": 1296,
+          "non_null": 1296,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "SP.POP.TOTL",
+          "name": "Population",
+          "total_records": 1404,
+          "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "SP.POP.65UP.TO.ZS",
+          "name": "Population Ages 65+ (% of total population)",
+          "total_records": 1404,
+          "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "UNICEF_CME_MRY0T4",
+          "name": "Under-five mortality rate",
+          "total_records": 3652,
+          "non_null": 3652,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_MALARIA_EST_DEATHS",
+          "name": "Estimated malaria deaths",
+          "total_records": 1274,
+          "non_null": 1274,
           "completeness_pct": 100.0,
           "status": "pass"
         }
@@ -1987,6 +1987,82 @@
           "status": "pass"
         },
         {
+          "indicator": "ILOSTAT_EAP_DWAP_SEX_AGE_RT",
+          "name": "Labour force participation rate",
+          "latest_year": 2026,
+          "countries_with_data": 53,
+          "latest_observed_year": 2026,
+          "countries_with_observation": 53,
+          "countries_without_observation": 1,
+          "coverage_pct": 98.1,
+          "median_latest_observed_year": 2022,
+          "median_lag_years": 3,
+          "countries_by_status": {
+            "pass": 23,
+            "warn": 14,
+            "fail": 16
+          },
+          "score": 70,
+          "status": "warn"
+        },
+        {
+          "indicator": "ILOSTAT_EMP_TEMP_SEX_AGE_STE_NB",
+          "name": "Informal employment rate",
+          "latest_year": 2026,
+          "countries_with_data": 46,
+          "latest_observed_year": 2026,
+          "countries_with_observation": 46,
+          "countries_without_observation": 8,
+          "coverage_pct": 85.2,
+          "median_latest_observed_year": 2022.5,
+          "median_lag_years": 2.5,
+          "countries_by_status": {
+            "pass": 22,
+            "warn": 9,
+            "fail": 15
+          },
+          "score": 75.0,
+          "status": "warn"
+        },
+        {
+          "indicator": "ILOSTAT_UNE_DEAP_SEX_AGE_RT",
+          "name": "Unemployment rate by sex and age",
+          "latest_year": 2026,
+          "countries_with_data": 52,
+          "latest_observed_year": 2026,
+          "countries_with_observation": 52,
+          "countries_without_observation": 2,
+          "coverage_pct": 96.3,
+          "median_latest_observed_year": 2022.5,
+          "median_lag_years": 2.5,
+          "countries_by_status": {
+            "pass": 23,
+            "warn": 14,
+            "fail": 15
+          },
+          "score": 75.0,
+          "status": "warn"
+        },
+        {
+          "indicator": "ILOSTAT_YTH_NEET_SEX_RT",
+          "name": "Youth not in education, employment or training (NEET)",
+          "latest_year": 2026,
+          "countries_with_data": 51,
+          "latest_observed_year": 2026,
+          "countries_with_observation": 51,
+          "countries_without_observation": 3,
+          "coverage_pct": 94.4,
+          "median_latest_observed_year": 2023,
+          "median_lag_years": 2,
+          "countries_by_status": {
+            "pass": 23,
+            "warn": 13,
+            "fail": 15
+          },
+          "score": 80,
+          "status": "warn"
+        },
+        {
           "indicator": "IMF_BCA_NGDPD",
           "name": "Current account balance",
           "latest_year": 2026,
@@ -2650,82 +2726,6 @@
           },
           "score": 90,
           "status": "pass"
-        },
-        {
-          "indicator": "ILOSTAT_EAP_DWAP_SEX_AGE_RT",
-          "name": "Labour force participation rate",
-          "latest_year": 2025,
-          "countries_with_data": 53,
-          "latest_observed_year": 2025,
-          "countries_with_observation": 53,
-          "countries_without_observation": 1,
-          "coverage_pct": 98.1,
-          "median_latest_observed_year": 2022,
-          "median_lag_years": 3,
-          "countries_by_status": {
-            "pass": 23,
-            "warn": 14,
-            "fail": 16
-          },
-          "score": 70,
-          "status": "warn"
-        },
-        {
-          "indicator": "ILOSTAT_EMP_TEMP_SEX_AGE_STE_NB",
-          "name": "Informal employment rate",
-          "latest_year": 2025,
-          "countries_with_data": 46,
-          "latest_observed_year": 2025,
-          "countries_with_observation": 46,
-          "countries_without_observation": 8,
-          "coverage_pct": 85.2,
-          "median_latest_observed_year": 2022.5,
-          "median_lag_years": 2.5,
-          "countries_by_status": {
-            "pass": 22,
-            "warn": 9,
-            "fail": 15
-          },
-          "score": 75.0,
-          "status": "warn"
-        },
-        {
-          "indicator": "ILOSTAT_UNE_DEAP_SEX_AGE_RT",
-          "name": "Unemployment rate by sex and age",
-          "latest_year": 2025,
-          "countries_with_data": 52,
-          "latest_observed_year": 2025,
-          "countries_with_observation": 52,
-          "countries_without_observation": 2,
-          "coverage_pct": 96.3,
-          "median_latest_observed_year": 2022.5,
-          "median_lag_years": 2.5,
-          "countries_by_status": {
-            "pass": 23,
-            "warn": 14,
-            "fail": 15
-          },
-          "score": 75.0,
-          "status": "warn"
-        },
-        {
-          "indicator": "ILOSTAT_YTH_NEET_SEX_RT",
-          "name": "Youth not in education, employment or training (NEET)",
-          "latest_year": 2025,
-          "countries_with_data": 51,
-          "latest_observed_year": 2025,
-          "countries_with_observation": 51,
-          "countries_without_observation": 3,
-          "coverage_pct": 94.4,
-          "median_latest_observed_year": 2023,
-          "median_lag_years": 2,
-          "countries_by_status": {
-            "pass": 23,
-            "warn": 13,
-            "fail": 15
-          },
-          "score": 80,
-          "status": "warn"
         },
         {
           "indicator": "IQ.CPA.FINQ.XQ",
@@ -4327,18 +4327,18 @@
     }
   },
   "overall_score": 87.6,
-  "total_records": 172168,
-  "non_null_records": 172168,
+  "total_records": 172370,
+  "non_null_records": 172370,
   "countries_covered": 54,
   "indicators_checked": 124,
   "year_range": "1932-2026",
   "imputation": {
-    "non_null_records": 172168,
-    "imputed_records": 38333,
-    "observed_records": 133835,
-    "imputed_pct": 22.3,
+    "non_null_records": 172370,
+    "imputed_records": 38531,
+    "observed_records": 133839,
+    "imputed_pct": 22.4,
     "by_method": {
-      "knn": 38016,
+      "knn": 38214,
       "imf": 317
     }
   }

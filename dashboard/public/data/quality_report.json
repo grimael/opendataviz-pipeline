@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-28T16:06:33.492909+00:00",
+  "last_run": "2026-12-30T14:03:37.339450+00:00",
   "dimensions": {
     "completeness": {
       "score": 77.4,
@@ -221,16 +221,16 @@
           "status": "pass"
         },
         {
-          "indicator": "IQ.CPA.PUBS.XQ",
-          "name": "CPIA Public Sector Management and Institutions Rating",
+          "indicator": "IQ.CPA.FINQ.XQ",
+          "name": "CPIA Quality of Budgetary and Financial Management Rating",
           "total_records": 1404,
           "non_null": 827,
           "completeness_pct": 58.9,
           "status": "pass"
         },
         {
-          "indicator": "IQ.CPA.FINQ.XQ",
-          "name": "CPIA Quality of Budgetary and Financial Management Rating",
+          "indicator": "IQ.CPA.PUBS.XQ",
+          "name": "CPIA Public Sector Management and Institutions Rating",
           "total_records": 1404,
           "non_null": 827,
           "completeness_pct": 58.9,
@@ -381,14 +381,6 @@
           "status": "pass"
         },
         {
-          "indicator": "NE.TRD.GNFS.ZS",
-          "name": "Trade (% of GDP)",
-          "total_records": 1404,
-          "non_null": 1190,
-          "completeness_pct": 84.8,
-          "status": "pass"
-        },
-        {
           "indicator": "NE.EXP.GNFS.ZS",
           "name": "Exports of Goods and Services (% of GDP)",
           "total_records": 1404,
@@ -399,6 +391,14 @@
         {
           "indicator": "NE.IMP.GNFS.ZS",
           "name": "Imports of Goods and Services (% of GDP)",
+          "total_records": 1404,
+          "non_null": 1190,
+          "completeness_pct": 84.8,
+          "status": "pass"
+        },
+        {
+          "indicator": "NE.TRD.GNFS.ZS",
+          "name": "Trade (% of GDP)",
           "total_records": 1404,
           "non_null": 1190,
           "completeness_pct": 84.8,
@@ -429,6 +429,14 @@
           "status": "pass"
         },
         {
+          "indicator": "COMTRADE_TOTAL_EXPORT",
+          "name": "Total Merchandise Exports",
+          "total_records": 132,
+          "non_null": 113,
+          "completeness_pct": 85.6,
+          "status": "pass"
+        },
+        {
           "indicator": "COMTRADE_TRADE_BALANCE",
           "name": "Trade Balance",
           "total_records": 132,
@@ -439,14 +447,6 @@
         {
           "indicator": "COMTRADE_TOTAL_IMPORT",
           "name": "Total Merchandise Imports",
-          "total_records": 132,
-          "non_null": 113,
-          "completeness_pct": 85.6,
-          "status": "pass"
-        },
-        {
-          "indicator": "COMTRADE_TOTAL_EXPORT",
-          "name": "Total Merchandise Exports",
           "total_records": 132,
           "non_null": 113,
           "completeness_pct": 85.6,
@@ -581,14 +581,6 @@
           "status": "pass"
         },
         {
-          "indicator": "IT.MLT.MAIN.P2",
-          "name": "Fixed Telephone Subscriptions (per 100 people)",
-          "total_records": 1404,
-          "non_null": 1319,
-          "completeness_pct": 93.9,
-          "status": "pass"
-        },
-        {
           "indicator": "SH.STA.BASS.ZS",
           "name": "Basic Sanitation Services (% of population)",
           "total_records": 1404,
@@ -597,10 +589,26 @@
           "status": "pass"
         },
         {
-          "indicator": "EN.GHG.CO2.MT.CE.AR5",
-          "name": "CO2 Emissions, Total (Mt CO2e)",
+          "indicator": "IT.MLT.MAIN.P2",
+          "name": "Fixed Telephone Subscriptions (per 100 people)",
           "total_records": 1404,
-          "non_null": 1325,
+          "non_null": 1319,
+          "completeness_pct": 93.9,
+          "status": "pass"
+        },
+        {
+          "indicator": "SH.DYN.AIDS.ZS",
+          "name": "HIV Prevalence (% ages 15-49)",
+          "total_records": 1404,
+          "non_null": 1326,
+          "completeness_pct": 94.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "AG.LND.AGRI.ZS",
+          "name": "Agricultural Land (% of land area)",
+          "total_records": 1404,
+          "non_null": 1326,
           "completeness_pct": 94.4,
           "status": "pass"
         },
@@ -621,18 +629,10 @@
           "status": "pass"
         },
         {
-          "indicator": "AG.LND.AGRI.ZS",
-          "name": "Agricultural Land (% of land area)",
+          "indicator": "EN.GHG.CO2.MT.CE.AR5",
+          "name": "CO2 Emissions, Total (Mt CO2e)",
           "total_records": 1404,
-          "non_null": 1326,
-          "completeness_pct": 94.4,
-          "status": "pass"
-        },
-        {
-          "indicator": "SH.DYN.AIDS.ZS",
-          "name": "HIV Prevalence (% ages 15-49)",
-          "total_records": 1404,
-          "non_null": 1326,
+          "non_null": 1325,
           "completeness_pct": 94.4,
           "status": "pass"
         },
@@ -653,16 +653,16 @@
           "status": "pass"
         },
         {
-          "indicator": "SH.IMM.IDPT",
-          "name": "Immunization, DPT (% of children ages 12-23 months)",
+          "indicator": "SH.TBS.INCD",
+          "name": "Incidence of Tuberculosis (per 100,000 people)",
           "total_records": 1404,
           "non_null": 1339,
           "completeness_pct": 95.4,
           "status": "pass"
         },
         {
-          "indicator": "SH.TBS.INCD",
-          "name": "Incidence of Tuberculosis (per 100,000 people)",
+          "indicator": "SH.IMM.IDPT",
+          "name": "Immunization, DPT (% of children ages 12-23 months)",
           "total_records": 1404,
           "non_null": 1339,
           "completeness_pct": 95.4,
@@ -677,18 +677,18 @@
           "status": "pass"
         },
         {
-          "indicator": "EG.ELC.ACCS.UR.ZS",
-          "name": "Access to Electricity, Urban (%)",
-          "total_records": 1404,
-          "non_null": 1343,
-          "completeness_pct": 95.7,
-          "status": "pass"
-        },
-        {
           "indicator": "PA.NUS.FCRF",
           "name": "Official Exchange Rate (LCU per US$)",
           "total_records": 1404,
           "non_null": 1344,
+          "completeness_pct": 95.7,
+          "status": "pass"
+        },
+        {
+          "indicator": "EG.ELC.ACCS.UR.ZS",
+          "name": "Access to Electricity, Urban (%)",
+          "total_records": 1404,
+          "non_null": 1343,
           "completeness_pct": 95.7,
           "status": "pass"
         },
@@ -701,26 +701,10 @@
           "status": "pass"
         },
         {
-          "indicator": "IMF_GGXWDG_NGDP",
-          "name": "General government gross debt",
-          "total_records": 1391,
-          "non_null": 1334,
-          "completeness_pct": 95.9,
-          "status": "pass"
-        },
-        {
           "indicator": "IMF_NGDPDPC",
           "name": "Gross domestic product per capita, current prices",
           "total_records": 1411,
           "non_null": 1353,
-          "completeness_pct": 95.9,
-          "status": "pass"
-        },
-        {
-          "indicator": "IMF_PCPIPCH",
-          "name": "Inflation, average consumer prices",
-          "total_records": 1431,
-          "non_null": 1373,
           "completeness_pct": 95.9,
           "status": "pass"
         },
@@ -733,6 +717,22 @@
           "status": "pass"
         },
         {
+          "indicator": "IMF_PCPIPCH",
+          "name": "Inflation, average consumer prices",
+          "total_records": 1431,
+          "non_null": 1373,
+          "completeness_pct": 95.9,
+          "status": "pass"
+        },
+        {
+          "indicator": "IMF_GGXWDG_NGDP",
+          "name": "General government gross debt",
+          "total_records": 1391,
+          "non_null": 1334,
+          "completeness_pct": 95.9,
+          "status": "pass"
+        },
+        {
           "indicator": "IMF_NGDPD",
           "name": "Gross domestic product, current prices",
           "total_records": 1434,
@@ -741,8 +741,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SH.DYN.MORT",
-          "name": "Under-5 Mortality Rate (per 1,000 live births)",
+          "indicator": "SP.DYN.TFRT.IN",
+          "name": "Fertility Rate, Total (births per woman)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -757,8 +757,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.IMRT.IN",
-          "name": "Infant Mortality Rate (per 1,000 live births)",
+          "indicator": "SP.DYN.LE00.IN",
+          "name": "Life Expectancy at Birth",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -773,32 +773,32 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.TFRT.IN",
-          "name": "Fertility Rate, Total (births per woman)",
+          "indicator": "SH.DYN.MORT",
+          "name": "Under-5 Mortality Rate (per 1,000 live births)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.LE00.IN",
-          "name": "Life Expectancy at Birth",
+          "indicator": "SP.DYN.IMRT.IN",
+          "name": "Infant Mortality Rate (per 1,000 live births)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
           "status": "pass"
         },
         {
-          "indicator": "BX.KLT.DINV.WD.GD.ZS",
-          "name": "FDI Inflows (% of GDP)",
+          "indicator": "NY.GDP.MKTP.KD.ZG",
+          "name": "GDP Growth (annual %)",
           "total_records": 1404,
           "non_null": 1357,
           "completeness_pct": 96.7,
           "status": "pass"
         },
         {
-          "indicator": "NY.GDP.MKTP.KD.ZG",
-          "name": "GDP Growth (annual %)",
+          "indicator": "BX.KLT.DINV.WD.GD.ZS",
+          "name": "FDI Inflows (% of GDP)",
           "total_records": 1404,
           "non_null": 1357,
           "completeness_pct": 96.7,
@@ -829,6 +829,22 @@
           "status": "pass"
         },
         {
+          "indicator": "SL.TLF.CACT.ZS",
+          "name": "Labor Force Participation Rate (% ages 15+)",
+          "total_records": 1404,
+          "non_null": 1373,
+          "completeness_pct": 97.8,
+          "status": "pass"
+        },
+        {
+          "indicator": "SL.SRV.EMPL.ZS",
+          "name": "Employment in Services (% of total employment)",
+          "total_records": 1404,
+          "non_null": 1373,
+          "completeness_pct": 97.8,
+          "status": "pass"
+        },
+        {
           "indicator": "SL.UEM.1524.ZS",
           "name": "Youth Unemployment (% of labor force ages 15-24)",
           "total_records": 1404,
@@ -845,24 +861,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SL.IND.EMPL.ZS",
-          "name": "Employment in Industry (% of total employment)",
-          "total_records": 1404,
-          "non_null": 1373,
-          "completeness_pct": 97.8,
-          "status": "pass"
-        },
-        {
           "indicator": "SL.AGR.EMPL.ZS",
           "name": "Employment in Agriculture (% of total employment)",
-          "total_records": 1404,
-          "non_null": 1373,
-          "completeness_pct": 97.8,
-          "status": "pass"
-        },
-        {
-          "indicator": "SL.SRV.EMPL.ZS",
-          "name": "Employment in Services (% of total employment)",
           "total_records": 1404,
           "non_null": 1373,
           "completeness_pct": 97.8,
@@ -877,8 +877,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SL.TLF.CACT.ZS",
-          "name": "Labor Force Participation Rate (% ages 15+)",
+          "indicator": "SL.IND.EMPL.ZS",
+          "name": "Employment in Industry (% of total employment)",
           "total_records": 1404,
           "non_null": 1373,
           "completeness_pct": 97.8,
@@ -909,64 +909,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.POP.0014.TO.ZS",
-          "name": "Population Ages 0-14 (% of total population)",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "WHO_GHED_CHE_GDP_SHA2011",
-          "name": "Current health expenditure",
-          "total_records": 1310,
-          "non_null": 1310,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "UNICEF_CME_MRY0",
-          "name": "Infant mortality rate",
-          "total_records": 3627,
-          "non_null": 3627,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "SP.POP.DPND",
-          "name": "Age Dependency Ratio (% of working-age population)",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "SP.URB.TOTL.IN.ZS",
-          "name": "Urban Population (% of total population)",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "WHO_MALARIA_EST_DEATHS",
-          "name": "Estimated malaria deaths",
-          "total_records": 1274,
-          "non_null": 1274,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "WHO_WHOSIS_000001",
-          "name": "Life expectancy at birth",
-          "total_records": 1296,
-          "non_null": 1296,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "SP.POP.TOTL",
-          "name": "Population",
+          "indicator": "SP.POP.65UP.TO.ZS",
+          "name": "Population Ages 65+ (% of total population)",
           "total_records": 1404,
           "non_null": 1404,
           "completeness_pct": 100.0,
@@ -981,10 +925,50 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.POP.65UP.TO.ZS",
-          "name": "Population Ages 65+ (% of total population)",
+          "indicator": "SP.POP.TOTL",
+          "name": "Population",
           "total_records": 1404,
           "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_WHOSIS_000001",
+          "name": "Life expectancy at birth",
+          "total_records": 1296,
+          "non_null": 1296,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_MALARIA_EST_DEATHS",
+          "name": "Estimated malaria deaths",
+          "total_records": 1274,
+          "non_null": 1274,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "SP.POP.0014.TO.ZS",
+          "name": "Population Ages 0-14 (% of total population)",
+          "total_records": 1404,
+          "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "SP.POP.DPND",
+          "name": "Age Dependency Ratio (% of working-age population)",
+          "total_records": 1404,
+          "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "UNICEF_CME_MRY0",
+          "name": "Infant mortality rate",
+          "total_records": 3627,
+          "non_null": 3627,
           "completeness_pct": 100.0,
           "status": "pass"
         },
@@ -993,6 +977,22 @@
           "name": "Estimated number of people living with HIV",
           "total_records": 1326,
           "non_null": 1326,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_GHED_CHE_GDP_SHA2011",
+          "name": "Current health expenditure",
+          "total_records": 1310,
+          "non_null": 1310,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "SP.URB.TOTL.IN.ZS",
+          "name": "Urban Population (% of total population)",
+          "total_records": 1404,
+          "non_null": 1404,
           "completeness_pct": 100.0,
           "status": "pass"
         }

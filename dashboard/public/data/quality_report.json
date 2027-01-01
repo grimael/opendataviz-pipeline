@@ -1,8 +1,8 @@
 {
-  "last_run": "2026-12-31T14:17:10.469714+00:00",
+  "last_run": "2027-01-01T15:02:10.134649+00:00",
   "dimensions": {
     "completeness": {
-      "score": 77.4,
+      "score": 77.7,
       "details": [
         {
           "indicator": "GC.DOD.TOTL.GD.ZS",
@@ -221,8 +221,16 @@
           "status": "pass"
         },
         {
-          "indicator": "IQ.CPA.FINQ.XQ",
-          "name": "CPIA Quality of Budgetary and Financial Management Rating",
+          "indicator": "IQ.CPA.TRAN.XQ",
+          "name": "CPIA Transparency, Accountability and Corruption Rating",
+          "total_records": 1404,
+          "non_null": 827,
+          "completeness_pct": 58.9,
+          "status": "pass"
+        },
+        {
+          "indicator": "IQ.CPA.PUBS.XQ",
+          "name": "CPIA Public Sector Management and Institutions Rating",
           "total_records": 1404,
           "non_null": 827,
           "completeness_pct": 58.9,
@@ -237,16 +245,8 @@
           "status": "pass"
         },
         {
-          "indicator": "IQ.CPA.TRAN.XQ",
-          "name": "CPIA Transparency, Accountability and Corruption Rating",
-          "total_records": 1404,
-          "non_null": 827,
-          "completeness_pct": 58.9,
-          "status": "pass"
-        },
-        {
-          "indicator": "IQ.CPA.PUBS.XQ",
-          "name": "CPIA Public Sector Management and Institutions Rating",
+          "indicator": "IQ.CPA.FINQ.XQ",
+          "name": "CPIA Quality of Budgetary and Financial Management Rating",
           "total_records": 1404,
           "non_null": 827,
           "completeness_pct": 58.9,
@@ -389,16 +389,16 @@
           "status": "pass"
         },
         {
-          "indicator": "NE.EXP.GNFS.ZS",
-          "name": "Exports of Goods and Services (% of GDP)",
+          "indicator": "NE.TRD.GNFS.ZS",
+          "name": "Trade (% of GDP)",
           "total_records": 1404,
           "non_null": 1190,
           "completeness_pct": 84.8,
           "status": "pass"
         },
         {
-          "indicator": "NE.TRD.GNFS.ZS",
-          "name": "Trade (% of GDP)",
+          "indicator": "NE.EXP.GNFS.ZS",
+          "name": "Exports of Goods and Services (% of GDP)",
           "total_records": 1404,
           "non_null": 1190,
           "completeness_pct": 84.8,
@@ -429,35 +429,35 @@
           "status": "pass"
         },
         {
-          "indicator": "COMTRADE_TRADE_BALANCE",
-          "name": "Trade Balance",
-          "total_records": 132,
-          "non_null": 113,
-          "completeness_pct": 85.6,
-          "status": "pass"
-        },
-        {
-          "indicator": "COMTRADE_TOTAL_EXPORT",
-          "name": "Total Merchandise Exports",
-          "total_records": 132,
-          "non_null": 113,
-          "completeness_pct": 85.6,
-          "status": "pass"
-        },
-        {
-          "indicator": "COMTRADE_TOTAL_IMPORT",
-          "name": "Total Merchandise Imports",
-          "total_records": 132,
-          "non_null": 113,
-          "completeness_pct": 85.6,
-          "status": "pass"
-        },
-        {
           "indicator": "SE.COM.DURS",
           "name": "Compulsory Education, Duration (years)",
           "total_records": 1404,
           "non_null": 1214,
           "completeness_pct": 86.5,
+          "status": "pass"
+        },
+        {
+          "indicator": "COMTRADE_TRADE_BALANCE",
+          "name": "Trade Balance",
+          "total_records": 79,
+          "non_null": 70,
+          "completeness_pct": 88.6,
+          "status": "pass"
+        },
+        {
+          "indicator": "COMTRADE_TOTAL_IMPORT",
+          "name": "Total Merchandise Imports",
+          "total_records": 79,
+          "non_null": 70,
+          "completeness_pct": 88.6,
+          "status": "pass"
+        },
+        {
+          "indicator": "COMTRADE_TOTAL_EXPORT",
+          "name": "Total Merchandise Exports",
+          "total_records": 79,
+          "non_null": 70,
+          "completeness_pct": 88.6,
           "status": "pass"
         },
         {
@@ -487,9 +487,9 @@
         {
           "indicator": "IMF_LUR",
           "name": "Unemployment rate",
-          "total_records": 282,
-          "non_null": 255,
-          "completeness_pct": 90.4,
+          "total_records": 287,
+          "non_null": 261,
+          "completeness_pct": 90.9,
           "status": "pass"
         },
         {
@@ -605,30 +605,6 @@
           "status": "pass"
         },
         {
-          "indicator": "AG.LND.AGRI.ZS",
-          "name": "Agricultural Land (% of land area)",
-          "total_records": 1404,
-          "non_null": 1326,
-          "completeness_pct": 94.4,
-          "status": "pass"
-        },
-        {
-          "indicator": "EN.GHG.CO2.PC.CE.AR5",
-          "name": "CO2 Emissions per Capita (t CO2e)",
-          "total_records": 1404,
-          "non_null": 1325,
-          "completeness_pct": 94.4,
-          "status": "pass"
-        },
-        {
-          "indicator": "EN.GHG.CO2.MT.CE.AR5",
-          "name": "CO2 Emissions, Total (Mt CO2e)",
-          "total_records": 1404,
-          "non_null": 1325,
-          "completeness_pct": 94.4,
-          "status": "pass"
-        },
-        {
           "indicator": "AG.PRD.FOOD.XD",
           "name": "Food Production Index (2014-2016 = 100)",
           "total_records": 1404,
@@ -645,19 +621,35 @@
           "status": "pass"
         },
         {
+          "indicator": "EN.GHG.CO2.MT.CE.AR5",
+          "name": "CO2 Emissions, Total (Mt CO2e)",
+          "total_records": 1404,
+          "non_null": 1325,
+          "completeness_pct": 94.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "AG.LND.AGRI.ZS",
+          "name": "Agricultural Land (% of land area)",
+          "total_records": 1404,
+          "non_null": 1326,
+          "completeness_pct": 94.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "EN.GHG.CO2.PC.CE.AR5",
+          "name": "CO2 Emissions per Capita (t CO2e)",
+          "total_records": 1404,
+          "non_null": 1325,
+          "completeness_pct": 94.4,
+          "status": "pass"
+        },
+        {
           "indicator": "EG.ELC.ACCS.ZS",
           "name": "Access to Electricity (%)",
           "total_records": 1404,
           "non_null": 1334,
           "completeness_pct": 95.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "SH.IMM.MEAS",
-          "name": "Immunization, Measles (% of children ages 12-23 months)",
-          "total_records": 1404,
-          "non_null": 1339,
-          "completeness_pct": 95.4,
           "status": "pass"
         },
         {
@@ -671,6 +663,14 @@
         {
           "indicator": "SH.IMM.IDPT",
           "name": "Immunization, DPT (% of children ages 12-23 months)",
+          "total_records": 1404,
+          "non_null": 1339,
+          "completeness_pct": 95.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "SH.IMM.MEAS",
+          "name": "Immunization, Measles (% of children ages 12-23 months)",
           "total_records": 1404,
           "non_null": 1339,
           "completeness_pct": 95.4,
@@ -693,51 +693,19 @@
           "status": "pass"
         },
         {
-          "indicator": "IMF_BCA_NGDPD",
-          "name": "Current account balance",
-          "total_records": 1425,
-          "non_null": 1367,
-          "completeness_pct": 95.9,
+          "indicator": "SP.DYN.IMRT.IN",
+          "name": "Infant Mortality Rate (per 1,000 live births)",
+          "total_records": 1404,
+          "non_null": 1350,
+          "completeness_pct": 96.2,
           "status": "pass"
         },
         {
-          "indicator": "IMF_GGXWDG_NGDP",
-          "name": "General government gross debt",
-          "total_records": 1391,
-          "non_null": 1334,
-          "completeness_pct": 95.9,
-          "status": "pass"
-        },
-        {
-          "indicator": "IMF_PCPIPCH",
-          "name": "Inflation, average consumer prices",
-          "total_records": 1431,
-          "non_null": 1373,
-          "completeness_pct": 95.9,
-          "status": "pass"
-        },
-        {
-          "indicator": "IMF_NGDP_RPCH",
-          "name": "Real GDP growth",
-          "total_records": 1431,
-          "non_null": 1372,
-          "completeness_pct": 95.9,
-          "status": "pass"
-        },
-        {
-          "indicator": "IMF_NGDPDPC",
-          "name": "Gross domestic product per capita, current prices",
-          "total_records": 1411,
-          "non_null": 1353,
-          "completeness_pct": 95.9,
-          "status": "pass"
-        },
-        {
-          "indicator": "IMF_NGDPD",
-          "name": "Gross domestic product, current prices",
-          "total_records": 1434,
-          "non_null": 1376,
-          "completeness_pct": 96.0,
+          "indicator": "SP.DYN.CBRT.IN",
+          "name": "Birth Rate, Crude (per 1,000 people)",
+          "total_records": 1404,
+          "non_null": 1350,
+          "completeness_pct": 96.2,
           "status": "pass"
         },
         {
@@ -749,16 +717,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.DYN.IMRT.IN",
-          "name": "Infant Mortality Rate (per 1,000 live births)",
-          "total_records": 1404,
-          "non_null": 1350,
-          "completeness_pct": 96.2,
-          "status": "pass"
-        },
-        {
-          "indicator": "SP.DYN.CBRT.IN",
-          "name": "Birth Rate, Crude (per 1,000 people)",
+          "indicator": "IT.CEL.SETS.P2",
+          "name": "Mobile Cellular Subscriptions (per 100 people)",
           "total_records": 1404,
           "non_null": 1350,
           "completeness_pct": 96.2,
@@ -781,24 +741,16 @@
           "status": "pass"
         },
         {
-          "indicator": "IT.CEL.SETS.P2",
-          "name": "Mobile Cellular Subscriptions (per 100 people)",
-          "total_records": 1404,
-          "non_null": 1350,
-          "completeness_pct": 96.2,
-          "status": "pass"
-        },
-        {
-          "indicator": "NY.GDP.MKTP.KD.ZG",
-          "name": "GDP Growth (annual %)",
+          "indicator": "BX.KLT.DINV.WD.GD.ZS",
+          "name": "FDI Inflows (% of GDP)",
           "total_records": 1404,
           "non_null": 1357,
           "completeness_pct": 96.7,
           "status": "pass"
         },
         {
-          "indicator": "BX.KLT.DINV.WD.GD.ZS",
-          "name": "FDI Inflows (% of GDP)",
+          "indicator": "NY.GDP.MKTP.KD.ZG",
+          "name": "GDP Growth (annual %)",
           "total_records": 1404,
           "non_null": 1357,
           "completeness_pct": 96.7,
@@ -845,8 +797,8 @@
           "status": "pass"
         },
         {
-          "indicator": "SL.EMP.TOTL.SP.ZS",
-          "name": "Employment to Population Ratio, 15+ (%)",
+          "indicator": "SL.AGR.EMPL.ZS",
+          "name": "Employment in Agriculture (% of total employment)",
           "total_records": 1404,
           "non_null": 1373,
           "completeness_pct": 97.8,
@@ -861,16 +813,16 @@
           "status": "pass"
         },
         {
-          "indicator": "SL.AGR.EMPL.ZS",
-          "name": "Employment in Agriculture (% of total employment)",
+          "indicator": "SL.UEM.TOTL.ZS",
+          "name": "Unemployment (% of labor force)",
           "total_records": 1404,
           "non_null": 1373,
           "completeness_pct": 97.8,
           "status": "pass"
         },
         {
-          "indicator": "SL.UEM.TOTL.ZS",
-          "name": "Unemployment (% of labor force)",
+          "indicator": "SL.EMP.TOTL.SP.ZS",
+          "name": "Employment to Population Ratio, 15+ (%)",
           "total_records": 1404,
           "non_null": 1373,
           "completeness_pct": 97.8,
@@ -893,6 +845,54 @@
           "status": "pass"
         },
         {
+          "indicator": "IMF_NGDP_RPCH",
+          "name": "Real GDP growth",
+          "total_records": 1433,
+          "non_null": 1424,
+          "completeness_pct": 99.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "IMF_NGDPDPC",
+          "name": "Gross domestic product per capita, current prices",
+          "total_records": 1413,
+          "non_null": 1405,
+          "completeness_pct": 99.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "IMF_GGXWDG_NGDP",
+          "name": "General government gross debt",
+          "total_records": 1393,
+          "non_null": 1385,
+          "completeness_pct": 99.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "IMF_PCPIPCH",
+          "name": "Inflation, average consumer prices",
+          "total_records": 1433,
+          "non_null": 1425,
+          "completeness_pct": 99.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "IMF_NGDPD",
+          "name": "Gross domestic product, current prices",
+          "total_records": 1436,
+          "non_null": 1428,
+          "completeness_pct": 99.4,
+          "status": "pass"
+        },
+        {
+          "indicator": "IMF_BCA_NGDPD",
+          "name": "Current account balance",
+          "total_records": 1427,
+          "non_null": 1419,
+          "completeness_pct": 99.4,
+          "status": "pass"
+        },
+        {
           "indicator": "UNICEF_WS_PPL_W-SM",
           "name": "Proportion of population using safely managed drinking water services",
           "total_records": 750,
@@ -909,18 +909,18 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.POP.65UP.TO.ZS",
-          "name": "Population Ages 65+ (% of total population)",
+          "indicator": "SP.POP.TOTL",
+          "name": "Population",
           "total_records": 1404,
           "non_null": 1404,
           "completeness_pct": 100.0,
           "status": "pass"
         },
         {
-          "indicator": "UNICEF_CME_MRY0",
-          "name": "Infant mortality rate",
-          "total_records": 3627,
-          "non_null": 3627,
+          "indicator": "SP.POP.65UP.TO.ZS",
+          "name": "Population Ages 65+ (% of total population)",
+          "total_records": 1404,
+          "non_null": 1404,
           "completeness_pct": 100.0,
           "status": "pass"
         },
@@ -933,48 +933,8 @@
           "status": "pass"
         },
         {
-          "indicator": "WHO_HIV_0000000001",
-          "name": "Estimated number of people living with HIV",
-          "total_records": 1326,
-          "non_null": 1326,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "WHO_MALARIA_EST_DEATHS",
-          "name": "Estimated malaria deaths",
-          "total_records": 1274,
-          "non_null": 1274,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "WHO_GHED_CHE_GDP_SHA2011",
-          "name": "Current health expenditure",
-          "total_records": 1310,
-          "non_null": 1310,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
           "indicator": "SP.POP.DPND",
           "name": "Age Dependency Ratio (% of working-age population)",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "SP.POP.0014.TO.ZS",
-          "name": "Population Ages 0-14 (% of total population)",
-          "total_records": 1404,
-          "non_null": 1404,
-          "completeness_pct": 100.0,
-          "status": "pass"
-        },
-        {
-          "indicator": "SP.URB.TOTL.IN.ZS",
-          "name": "Urban Population (% of total population)",
           "total_records": 1404,
           "non_null": 1404,
           "completeness_pct": 100.0,
@@ -989,10 +949,50 @@
           "status": "pass"
         },
         {
-          "indicator": "SP.POP.TOTL",
-          "name": "Population",
+          "indicator": "SP.URB.TOTL.IN.ZS",
+          "name": "Urban Population (% of total population)",
           "total_records": 1404,
           "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_GHED_CHE_GDP_SHA2011",
+          "name": "Current health expenditure",
+          "total_records": 1310,
+          "non_null": 1310,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_HIV_0000000001",
+          "name": "Estimated number of people living with HIV",
+          "total_records": 1326,
+          "non_null": 1326,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "UNICEF_CME_MRY0",
+          "name": "Infant mortality rate",
+          "total_records": 3627,
+          "non_null": 3627,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "SP.POP.0014.TO.ZS",
+          "name": "Population Ages 0-14 (% of total population)",
+          "total_records": 1404,
+          "non_null": 1404,
+          "completeness_pct": 100.0,
+          "status": "pass"
+        },
+        {
+          "indicator": "WHO_MALARIA_EST_DEATHS",
+          "name": "Estimated malaria deaths",
+          "total_records": 1274,
+          "non_null": 1274,
           "completeness_pct": 100.0,
           "status": "pass"
         }
@@ -1964,8 +1964,8 @@
       ]
     },
     "freshness": {
-      "score": 85.4,
-      "reference_year": 2025,
+      "score": 76.3,
+      "reference_year": 2026,
       "details": [
         {
           "indicator": "AFDB_IATI_ACTIVITY_STARTS",
@@ -1979,8 +1979,8 @@
           "median_latest_observed_year": 2026.0,
           "median_lag_years": 0.0,
           "countries_by_status": {
-            "pass": 52,
-            "warn": 1,
+            "pass": 50,
+            "warn": 3,
             "fail": 1
           },
           "score": 100.0,
@@ -1996,14 +1996,14 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2022,
-          "median_lag_years": 3,
+          "median_lag_years": 4,
           "countries_by_status": {
-            "pass": 23,
-            "warn": 14,
-            "fail": 16
+            "pass": 15,
+            "warn": 11,
+            "fail": 27
           },
-          "score": 70,
-          "status": "warn"
+          "score": 60,
+          "status": "fail"
         },
         {
           "indicator": "ILOSTAT_EMP_TEMP_SEX_AGE_STE_NB",
@@ -2015,14 +2015,14 @@
           "countries_without_observation": 8,
           "coverage_pct": 85.2,
           "median_latest_observed_year": 2022.5,
-          "median_lag_years": 2.5,
+          "median_lag_years": 3.5,
           "countries_by_status": {
-            "pass": 22,
-            "warn": 9,
-            "fail": 15
+            "pass": 15,
+            "warn": 8,
+            "fail": 23
           },
-          "score": 75.0,
-          "status": "warn"
+          "score": 65.0,
+          "status": "fail"
         },
         {
           "indicator": "ILOSTAT_UNE_DEAP_SEX_AGE_RT",
@@ -2034,14 +2034,14 @@
           "countries_without_observation": 2,
           "coverage_pct": 96.3,
           "median_latest_observed_year": 2022.5,
-          "median_lag_years": 2.5,
+          "median_lag_years": 3.5,
           "countries_by_status": {
-            "pass": 23,
-            "warn": 14,
-            "fail": 15
+            "pass": 15,
+            "warn": 11,
+            "fail": 26
           },
-          "score": 75.0,
-          "status": "warn"
+          "score": 65.0,
+          "status": "fail"
         },
         {
           "indicator": "ILOSTAT_YTH_NEET_SEX_RT",
@@ -2053,13 +2053,13 @@
           "countries_without_observation": 3,
           "coverage_pct": 94.4,
           "median_latest_observed_year": 2023,
-          "median_lag_years": 2,
+          "median_lag_years": 3,
           "countries_by_status": {
-            "pass": 23,
-            "warn": 13,
-            "fail": 15
+            "pass": 15,
+            "warn": 11,
+            "fail": 25
           },
-          "score": 80,
+          "score": 70,
           "status": "warn"
         },
         {
@@ -2067,11 +2067,11 @@
           "name": "Current account balance",
           "latest_year": 2026,
           "countries_with_data": 54,
-          "latest_observed_year": 2025,
+          "latest_observed_year": 2026,
           "countries_with_observation": 54,
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
-          "median_latest_observed_year": 2025.0,
+          "median_latest_observed_year": 2026.0,
           "median_lag_years": 0.0,
           "countries_by_status": {
             "pass": 53,
@@ -2086,11 +2086,11 @@
           "name": "General government gross debt",
           "latest_year": 2026,
           "countries_with_data": 53,
-          "latest_observed_year": 2025,
+          "latest_observed_year": 2026,
           "countries_with_observation": 53,
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
-          "median_latest_observed_year": 2025,
+          "median_latest_observed_year": 2026,
           "median_lag_years": 0,
           "countries_by_status": {
             "pass": 52,
@@ -2105,11 +2105,11 @@
           "name": "Unemployment rate",
           "latest_year": 2026,
           "countries_with_data": 11,
-          "latest_observed_year": 2025,
+          "latest_observed_year": 2026,
           "countries_with_observation": 11,
           "countries_without_observation": 43,
           "coverage_pct": 20.4,
-          "median_latest_observed_year": 2025,
+          "median_latest_observed_year": 2026,
           "median_lag_years": 0,
           "countries_by_status": {
             "pass": 8,
@@ -2124,11 +2124,11 @@
           "name": "Gross domestic product, current prices",
           "latest_year": 2026,
           "countries_with_data": 54,
-          "latest_observed_year": 2025,
+          "latest_observed_year": 2026,
           "countries_with_observation": 54,
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
-          "median_latest_observed_year": 2025.0,
+          "median_latest_observed_year": 2026.0,
           "median_lag_years": 0.0,
           "countries_by_status": {
             "pass": 53,
@@ -2143,11 +2143,11 @@
           "name": "Gross domestic product per capita, current prices",
           "latest_year": 2026,
           "countries_with_data": 54,
-          "latest_observed_year": 2025,
+          "latest_observed_year": 2026,
           "countries_with_observation": 54,
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
-          "median_latest_observed_year": 2025.0,
+          "median_latest_observed_year": 2026.0,
           "median_lag_years": 0.0,
           "countries_by_status": {
             "pass": 53,
@@ -2162,11 +2162,11 @@
           "name": "Real GDP growth",
           "latest_year": 2026,
           "countries_with_data": 54,
-          "latest_observed_year": 2025,
+          "latest_observed_year": 2026,
           "countries_with_observation": 54,
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
-          "median_latest_observed_year": 2025.0,
+          "median_latest_observed_year": 2026.0,
           "median_lag_years": 0.0,
           "countries_by_status": {
             "pass": 53,
@@ -2181,11 +2181,11 @@
           "name": "Inflation, average consumer prices",
           "latest_year": 2026,
           "countries_with_data": 54,
-          "latest_observed_year": 2025,
+          "latest_observed_year": 2026,
           "countries_with_observation": 54,
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
-          "median_latest_observed_year": 2025.0,
+          "median_latest_observed_year": 2026.0,
           "median_lag_years": 0.0,
           "countries_by_status": {
             "pass": 53,
@@ -2205,14 +2205,14 @@
           "countries_without_observation": 4,
           "coverage_pct": 92.6,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 32,
-            "warn": 11,
-            "fail": 7
+            "pass": 23,
+            "warn": 16,
+            "fail": 11
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "AG.CON.FERT.ZS",
@@ -2224,14 +2224,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 52,
-            "warn": 2,
-            "fail": 0
+            "pass": 0,
+            "warn": 53,
+            "fail": 1
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "AG.LND.AGRI.ZS",
@@ -2243,14 +2243,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "AG.LND.FRST.ZS",
@@ -2262,14 +2262,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "AG.LND.IRIG.AG.ZS",
@@ -2281,13 +2281,13 @@
           "countries_without_observation": 29,
           "coverage_pct": 46.3,
           "median_latest_observed_year": 2017,
-          "median_lag_years": 8,
+          "median_lag_years": 9,
           "countries_by_status": {
-            "pass": 7,
-            "warn": 0,
+            "pass": 0,
+            "warn": 7,
             "fail": 18
           },
-          "score": 20,
+          "score": 10,
           "status": "fail"
         },
         {
@@ -2300,14 +2300,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "AG.YLD.CREL.KG",
@@ -2319,14 +2319,14 @@
           "countries_without_observation": 2,
           "coverage_pct": 96.3,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 52,
-            "warn": 0,
+            "pass": 0,
+            "warn": 52,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "BM.GSR.GNFS.CD",
@@ -2338,13 +2338,13 @@
           "countries_without_observation": 4,
           "coverage_pct": 92.6,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 42,
-            "warn": 4,
+            "pass": 31,
+            "warn": 15,
             "fail": 4
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2357,13 +2357,13 @@
           "countries_without_observation": 4,
           "coverage_pct": 92.6,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 42,
-            "warn": 4,
+            "pass": 31,
+            "warn": 15,
             "fail": 4
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2376,70 +2376,70 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 52,
             "warn": 0,
             "fail": 2
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
           "indicator": "COMTRADE_TOTAL_EXPORT",
           "name": "Total Merchandise Exports",
           "latest_year": 2025,
-          "countries_with_data": 45,
+          "countries_with_data": 40,
           "latest_observed_year": 2025,
-          "countries_with_observation": 45,
-          "countries_without_observation": 9,
-          "coverage_pct": 83.3,
-          "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "countries_with_observation": 40,
+          "countries_without_observation": 14,
+          "coverage_pct": 74.1,
+          "median_latest_observed_year": 2025.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 40,
-            "warn": 5,
+            "pass": 31,
+            "warn": 9,
             "fail": 0
           },
-          "score": 100,
+          "score": 90.0,
           "status": "pass"
         },
         {
           "indicator": "COMTRADE_TOTAL_IMPORT",
           "name": "Total Merchandise Imports",
           "latest_year": 2025,
-          "countries_with_data": 45,
+          "countries_with_data": 40,
           "latest_observed_year": 2025,
-          "countries_with_observation": 45,
-          "countries_without_observation": 9,
-          "coverage_pct": 83.3,
-          "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "countries_with_observation": 40,
+          "countries_without_observation": 14,
+          "coverage_pct": 74.1,
+          "median_latest_observed_year": 2025.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 40,
-            "warn": 5,
+            "pass": 31,
+            "warn": 9,
             "fail": 0
           },
-          "score": 100,
+          "score": 90.0,
           "status": "pass"
         },
         {
           "indicator": "COMTRADE_TRADE_BALANCE",
           "name": "Trade Balance",
           "latest_year": 2025,
-          "countries_with_data": 45,
+          "countries_with_data": 40,
           "latest_observed_year": 2025,
-          "countries_with_observation": 45,
-          "countries_without_observation": 9,
-          "coverage_pct": 83.3,
-          "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "countries_with_observation": 40,
+          "countries_without_observation": 14,
+          "coverage_pct": 74.1,
+          "median_latest_observed_year": 2025.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 40,
-            "warn": 5,
+            "pass": 31,
+            "warn": 9,
             "fail": 0
           },
-          "score": 100,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2452,13 +2452,13 @@
           "countries_without_observation": 4,
           "coverage_pct": 92.6,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 49,
             "warn": 0,
             "fail": 1
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2471,14 +2471,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 52,
-            "warn": 0,
+            "pass": 0,
+            "warn": 52,
             "fail": 2
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "EG.ELC.ACCS.UR.ZS",
@@ -2490,14 +2490,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "EG.ELC.ACCS.ZS",
@@ -2509,14 +2509,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "EG.ELC.RNEW.ZS",
@@ -2528,13 +2528,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2021.0,
-          "median_lag_years": 4.0,
+          "median_lag_years": 5.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 0,
             "fail": 54
           },
-          "score": 60.0,
+          "score": 50.0,
           "status": "fail"
         },
         {
@@ -2547,13 +2547,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2021.0,
-          "median_lag_years": 4.0,
+          "median_lag_years": 5.0,
           "countries_by_status": {
             "pass": 0,
-            "warn": 24,
-            "fail": 30
+            "warn": 0,
+            "fail": 54
           },
-          "score": 60.0,
+          "score": 50.0,
           "status": "fail"
         },
         {
@@ -2566,14 +2566,14 @@
           "countries_without_observation": 17,
           "coverage_pct": 68.5,
           "median_latest_observed_year": 2024,
-          "median_lag_years": 1,
+          "median_lag_years": 2,
           "countries_by_status": {
-            "pass": 37,
-            "warn": 0,
+            "pass": 0,
+            "warn": 37,
             "fail": 0
           },
-          "score": 90,
-          "status": "pass"
+          "score": 80,
+          "status": "warn"
         },
         {
           "indicator": "EN.ATM.PM25.MC.M3",
@@ -2585,13 +2585,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2023.0,
-          "median_lag_years": 2.0,
+          "median_lag_years": 3.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 54,
             "fail": 0
           },
-          "score": 80.0,
+          "score": 70.0,
           "status": "warn"
         },
         {
@@ -2604,14 +2604,14 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2024,
-          "median_lag_years": 1,
+          "median_lag_years": 2,
           "countries_by_status": {
-            "pass": 53,
-            "warn": 0,
+            "pass": 0,
+            "warn": 53,
             "fail": 0
           },
-          "score": 90,
-          "status": "pass"
+          "score": 80,
+          "status": "warn"
         },
         {
           "indicator": "EN.GHG.CO2.PC.CE.AR5",
@@ -2623,14 +2623,14 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2024,
-          "median_lag_years": 1,
+          "median_lag_years": 2,
           "countries_by_status": {
-            "pass": 53,
-            "warn": 0,
+            "pass": 0,
+            "warn": 53,
             "fail": 0
           },
-          "score": 90,
-          "status": "pass"
+          "score": 80,
+          "status": "warn"
         },
         {
           "indicator": "ER.H2O.FWTL.ZS",
@@ -2642,14 +2642,14 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2022,
-          "median_lag_years": 3,
+          "median_lag_years": 4,
           "countries_by_status": {
             "pass": 0,
-            "warn": 53,
-            "fail": 0
+            "warn": 0,
+            "fail": 53
           },
-          "score": 70,
-          "status": "warn"
+          "score": 60,
+          "status": "fail"
         },
         {
           "indicator": "FP.CPI.TOTL.ZG",
@@ -2661,13 +2661,13 @@
           "countries_without_observation": 2,
           "coverage_pct": 96.3,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 48,
-            "warn": 2,
-            "fail": 2
+            "pass": 45,
+            "warn": 3,
+            "fail": 4
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2680,13 +2680,13 @@
           "countries_without_observation": 35,
           "coverage_pct": 35.2,
           "median_latest_observed_year": 2021,
-          "median_lag_years": 4,
+          "median_lag_years": 5,
           "countries_by_status": {
-            "pass": 6,
-            "warn": 3,
-            "fail": 10
+            "pass": 1,
+            "warn": 7,
+            "fail": 11
           },
-          "score": 60,
+          "score": 50,
           "status": "fail"
         },
         {
@@ -2699,13 +2699,13 @@
           "countries_without_observation": 16,
           "coverage_pct": 70.4,
           "median_latest_observed_year": 2023.0,
-          "median_lag_years": 2.0,
+          "median_lag_years": 3.0,
           "countries_by_status": {
-            "pass": 18,
-            "warn": 8,
-            "fail": 12
+            "pass": 3,
+            "warn": 21,
+            "fail": 14
           },
-          "score": 80.0,
+          "score": 70.0,
           "status": "warn"
         },
         {
@@ -2718,14 +2718,14 @@
           "countries_without_observation": 5,
           "coverage_pct": 90.7,
           "median_latest_observed_year": 2024,
-          "median_lag_years": 1,
+          "median_lag_years": 2,
           "countries_by_status": {
-            "pass": 40,
-            "warn": 2,
-            "fail": 7
+            "pass": 0,
+            "warn": 40,
+            "fail": 9
           },
-          "score": 90,
-          "status": "pass"
+          "score": 80,
+          "status": "warn"
         },
         {
           "indicator": "IQ.CPA.FINQ.XQ",
@@ -2737,13 +2737,13 @@
           "countries_without_observation": 12,
           "coverage_pct": 77.8,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 41,
             "warn": 0,
             "fail": 1
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2756,13 +2756,13 @@
           "countries_without_observation": 12,
           "coverage_pct": 77.8,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 41,
             "warn": 0,
             "fail": 1
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2775,13 +2775,13 @@
           "countries_without_observation": 12,
           "coverage_pct": 77.8,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 41,
             "warn": 0,
             "fail": 1
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2794,13 +2794,13 @@
           "countries_without_observation": 12,
           "coverage_pct": 77.8,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 41,
             "warn": 0,
             "fail": 1
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2813,13 +2813,13 @@
           "countries_without_observation": 8,
           "coverage_pct": 85.2,
           "median_latest_observed_year": 2023.0,
-          "median_lag_years": 2.0,
+          "median_lag_years": 3.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 37,
             "fail": 9
           },
-          "score": 80.0,
+          "score": 70.0,
           "status": "warn"
         },
         {
@@ -2832,13 +2832,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 44,
+            "pass": 38,
             "warn": 10,
-            "fail": 0
+            "fail": 6
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2851,13 +2851,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 40,
-            "warn": 14,
-            "fail": 0
+            "pass": 34,
+            "warn": 10,
+            "fail": 10
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2870,13 +2870,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 42,
-            "warn": 11,
-            "fail": 1
+            "pass": 36,
+            "warn": 10,
+            "fail": 8
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -2889,14 +2889,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 51,
-            "warn": 0,
+            "pass": 3,
+            "warn": 48,
             "fail": 3
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "NE.EXP.GNFS.ZS",
@@ -2908,13 +2908,13 @@
           "countries_without_observation": 3,
           "coverage_pct": 94.4,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 49,
             "warn": 0,
             "fail": 2
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -2927,13 +2927,13 @@
           "countries_without_observation": 5,
           "coverage_pct": 90.7,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
-            "pass": 47,
-            "warn": 0,
+            "pass": 46,
+            "warn": 1,
             "fail": 2
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -2946,13 +2946,13 @@
           "countries_without_observation": 3,
           "coverage_pct": 94.4,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 49,
             "warn": 0,
             "fail": 2
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -2965,13 +2965,13 @@
           "countries_without_observation": 3,
           "coverage_pct": 94.4,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 49,
             "warn": 0,
             "fail": 2
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -2984,13 +2984,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
             "warn": 0,
             "fail": 2
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3003,13 +3003,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
-            "pass": 46,
-            "warn": 0,
+            "pass": 40,
+            "warn": 6,
             "fail": 7
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3022,13 +3022,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
             "warn": 0,
             "fail": 2
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3041,13 +3041,13 @@
           "countries_without_observation": 2,
           "coverage_pct": 96.3,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 51,
             "warn": 0,
             "fail": 1
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -3060,13 +3060,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 52,
             "warn": 0,
             "fail": 2
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -3079,13 +3079,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 52,
             "warn": 0,
             "fail": 2
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -3098,13 +3098,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 52,
             "warn": 0,
             "fail": 2
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -3117,13 +3117,13 @@
           "countries_without_observation": 6,
           "coverage_pct": 88.9,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 40,
-            "warn": 3,
+            "pass": 28,
+            "warn": 15,
             "fail": 5
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -3136,13 +3136,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
-            "pass": 48,
-            "warn": 4,
-            "fail": 2
+            "pass": 43,
+            "warn": 8,
+            "fail": 3
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -3155,14 +3155,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2022.0,
-          "median_lag_years": 3.0,
+          "median_lag_years": 4.0,
           "countries_by_status": {
-            "pass": 16,
-            "warn": 15,
-            "fail": 23
+            "pass": 4,
+            "warn": 18,
+            "fail": 32
           },
-          "score": 70.0,
-          "status": "warn"
+          "score": 60.0,
+          "status": "fail"
         },
         {
           "indicator": "SE.ADT.LITR.ZS",
@@ -3174,14 +3174,14 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2022,
-          "median_lag_years": 3,
+          "median_lag_years": 4,
           "countries_by_status": {
-            "pass": 14,
-            "warn": 16,
-            "fail": 23
+            "pass": 3,
+            "warn": 18,
+            "fail": 32
           },
-          "score": 70,
-          "status": "warn"
+          "score": 60,
+          "status": "fail"
         },
         {
           "indicator": "SE.COM.DURS",
@@ -3193,13 +3193,13 @@
           "countries_without_observation": 4,
           "coverage_pct": 92.6,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 50,
             "warn": 0,
             "fail": 0
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -3212,13 +3212,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2019,
-          "median_lag_years": 6,
+          "median_lag_years": 7,
           "countries_by_status": {
             "pass": 0,
             "warn": 0,
             "fail": 53
           },
-          "score": 40,
+          "score": 30,
           "status": "fail"
         },
         {
@@ -3231,13 +3231,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2019,
-          "median_lag_years": 6,
+          "median_lag_years": 7,
           "countries_by_status": {
             "pass": 0,
-            "warn": 2,
-            "fail": 51
+            "warn": 0,
+            "fail": 53
           },
-          "score": 40,
+          "score": 30,
           "status": "fail"
         },
         {
@@ -3250,14 +3250,14 @@
           "countries_without_observation": 3,
           "coverage_pct": 94.4,
           "median_latest_observed_year": 2024,
-          "median_lag_years": 1,
+          "median_lag_years": 2,
           "countries_by_status": {
-            "pass": 28,
-            "warn": 12,
-            "fail": 11
+            "pass": 19,
+            "warn": 17,
+            "fail": 15
           },
-          "score": 90,
-          "status": "pass"
+          "score": 80,
+          "status": "warn"
         },
         {
           "indicator": "SE.PRM.ENRL.TC.ZS",
@@ -3269,14 +3269,14 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2024,
-          "median_lag_years": 1,
+          "median_lag_years": 2,
           "countries_by_status": {
-            "pass": 37,
-            "warn": 11,
-            "fail": 5
+            "pass": 24,
+            "warn": 21,
+            "fail": 8
           },
-          "score": 90,
-          "status": "pass"
+          "score": 80,
+          "status": "warn"
         },
         {
           "indicator": "SE.PRM.ENRR",
@@ -3288,14 +3288,14 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2024,
-          "median_lag_years": 1,
+          "median_lag_years": 2,
           "countries_by_status": {
-            "pass": 37,
-            "warn": 12,
-            "fail": 4
+            "pass": 25,
+            "warn": 21,
+            "fail": 7
           },
-          "score": 90,
-          "status": "pass"
+          "score": 80,
+          "status": "warn"
         },
         {
           "indicator": "SE.PRM.NENR",
@@ -3307,13 +3307,13 @@
           "countries_without_observation": 4,
           "coverage_pct": 92.6,
           "median_latest_observed_year": 2017.0,
-          "median_lag_years": 8.0,
+          "median_lag_years": 9.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 0,
             "fail": 50
           },
-          "score": 20.0,
+          "score": 10.0,
           "status": "fail"
         },
         {
@@ -3326,14 +3326,14 @@
           "countries_without_observation": 2,
           "coverage_pct": 96.3,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 28,
-            "warn": 13,
-            "fail": 11
+            "pass": 21,
+            "warn": 15,
+            "fail": 16
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SE.SEC.ENRR",
@@ -3345,13 +3345,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2023,
-          "median_lag_years": 2,
+          "median_lag_years": 3,
           "countries_by_status": {
-            "pass": 17,
-            "warn": 14,
-            "fail": 22
+            "pass": 11,
+            "warn": 16,
+            "fail": 26
           },
-          "score": 80,
+          "score": 70,
           "status": "warn"
         },
         {
@@ -3364,13 +3364,13 @@
           "countries_without_observation": 5,
           "coverage_pct": 90.7,
           "median_latest_observed_year": 2016,
-          "median_lag_years": 9,
+          "median_lag_years": 10,
           "countries_by_status": {
             "pass": 0,
             "warn": 0,
             "fail": 49
           },
-          "score": 10,
+          "score": 0,
           "status": "fail"
         },
         {
@@ -3383,13 +3383,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2023,
-          "median_lag_years": 2,
+          "median_lag_years": 3,
           "countries_by_status": {
-            "pass": 26,
-            "warn": 3,
-            "fail": 24
+            "pass": 14,
+            "warn": 13,
+            "fail": 26
           },
-          "score": 80,
+          "score": 70,
           "status": "warn"
         },
         {
@@ -3402,7 +3402,7 @@
           "countries_without_observation": 6,
           "coverage_pct": 88.9,
           "median_latest_observed_year": 2015.0,
-          "median_lag_years": 10.0,
+          "median_lag_years": 11.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 0,
@@ -3421,14 +3421,14 @@
           "countries_without_observation": 3,
           "coverage_pct": 94.4,
           "median_latest_observed_year": 2024,
-          "median_lag_years": 1,
+          "median_lag_years": 2,
           "countries_by_status": {
-            "pass": 37,
-            "warn": 6,
-            "fail": 8
+            "pass": 23,
+            "warn": 18,
+            "fail": 10
           },
-          "score": 90,
-          "status": "pass"
+          "score": 80,
+          "status": "warn"
         },
         {
           "indicator": "SH.DYN.AIDS.ZS",
@@ -3440,13 +3440,13 @@
           "countries_without_observation": 3,
           "coverage_pct": 94.4,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
             "warn": 0,
             "fail": 0
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3459,14 +3459,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SH.H2O.BASW.ZS",
@@ -3478,14 +3478,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 51,
-            "warn": 0,
+            "pass": 0,
+            "warn": 51,
             "fail": 3
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SH.H2O.SMDW.ZS",
@@ -3497,14 +3497,14 @@
           "countries_without_observation": 24,
           "coverage_pct": 55.6,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 29,
-            "warn": 0,
+            "pass": 0,
+            "warn": 29,
             "fail": 1
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SH.IMM.IDPT",
@@ -3516,14 +3516,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SH.IMM.MEAS",
@@ -3535,14 +3535,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SH.MED.BEDS.ZS",
@@ -3554,13 +3554,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2018,
-          "median_lag_years": 7,
+          "median_lag_years": 8,
           "countries_by_status": {
             "pass": 0,
-            "warn": 12,
-            "fail": 41
+            "warn": 7,
+            "fail": 46
           },
-          "score": 30,
+          "score": 20,
           "status": "fail"
         },
         {
@@ -3573,14 +3573,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2022.0,
-          "median_lag_years": 3.0,
+          "median_lag_years": 4.0,
           "countries_by_status": {
             "pass": 0,
-            "warn": 48,
-            "fail": 6
+            "warn": 16,
+            "fail": 38
           },
-          "score": 70.0,
-          "status": "warn"
+          "score": 60.0,
+          "status": "fail"
         },
         {
           "indicator": "SH.STA.BASS.ZS",
@@ -3592,14 +3592,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 49,
-            "warn": 2,
-            "fail": 3
+            "pass": 0,
+            "warn": 50,
+            "fail": 4
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SH.STA.MMRT",
@@ -3611,13 +3611,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2023.0,
-          "median_lag_years": 2.0,
+          "median_lag_years": 3.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 54,
             "fail": 0
           },
-          "score": 80.0,
+          "score": 70.0,
           "status": "warn"
         },
         {
@@ -3630,13 +3630,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2021,
-          "median_lag_years": 4,
+          "median_lag_years": 5,
           "countries_by_status": {
-            "pass": 4,
-            "warn": 15,
-            "fail": 34
+            "pass": 0,
+            "warn": 7,
+            "fail": 46
           },
-          "score": 60,
+          "score": 50,
           "status": "fail"
         },
         {
@@ -3649,14 +3649,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SH.XPD.CHEX.GD.ZS",
@@ -3668,13 +3668,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2023.0,
-          "median_lag_years": 2.0,
+          "median_lag_years": 3.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 54,
             "fail": 0
           },
-          "score": 80.0,
+          "score": 70.0,
           "status": "warn"
         },
         {
@@ -3687,13 +3687,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2023.0,
-          "median_lag_years": 2.0,
+          "median_lag_years": 3.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 54,
             "fail": 0
           },
-          "score": 80.0,
+          "score": 70.0,
           "status": "warn"
         },
         {
@@ -3706,13 +3706,13 @@
           "countries_without_observation": 3,
           "coverage_pct": 94.4,
           "median_latest_observed_year": 2020,
-          "median_lag_years": 5,
+          "median_lag_years": 6,
           "countries_by_status": {
-            "pass": 1,
-            "warn": 9,
-            "fail": 41
+            "pass": 0,
+            "warn": 3,
+            "fail": 48
           },
-          "score": 50,
+          "score": 40,
           "status": "fail"
         },
         {
@@ -3725,13 +3725,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
-            "warn": 2,
-            "fail": 0
+            "warn": 1,
+            "fail": 1
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3744,13 +3744,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
-            "warn": 2,
-            "fail": 0
+            "warn": 1,
+            "fail": 1
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3763,13 +3763,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
-            "warn": 2,
-            "fail": 0
+            "warn": 1,
+            "fail": 1
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3782,13 +3782,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
-            "warn": 2,
-            "fail": 0
+            "warn": 1,
+            "fail": 1
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3801,13 +3801,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
-            "warn": 2,
-            "fail": 0
+            "warn": 1,
+            "fail": 1
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3820,13 +3820,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
-            "warn": 2,
-            "fail": 0
+            "warn": 1,
+            "fail": 1
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3839,13 +3839,13 @@
           "countries_without_observation": 1,
           "coverage_pct": 98.1,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
-            "warn": 2,
-            "fail": 0
+            "warn": 1,
+            "fail": 1
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -3858,14 +3858,14 @@
           "countries_without_observation": 4,
           "coverage_pct": 92.6,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 49,
-            "warn": 0,
+            "pass": 0,
+            "warn": 49,
             "fail": 1
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SP.DYN.CBRT.IN",
@@ -3877,14 +3877,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SP.DYN.IMRT.IN",
@@ -3896,14 +3896,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SP.DYN.LE00.IN",
@@ -3915,14 +3915,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SP.DYN.TFRT.IN",
@@ -3934,14 +3934,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "SP.POP.0014.TO.ZS",
@@ -3953,13 +3953,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 54,
             "warn": 0,
             "fail": 0
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -3972,13 +3972,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 54,
             "warn": 0,
             "fail": 0
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -3991,13 +3991,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 54,
             "warn": 0,
             "fail": 0
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -4010,13 +4010,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 54,
             "warn": 0,
             "fail": 0
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -4029,13 +4029,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 54,
             "warn": 0,
             "fail": 0
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -4048,13 +4048,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2025.0,
-          "median_lag_years": 0.0,
+          "median_lag_years": 1.0,
           "countries_by_status": {
             "pass": 54,
             "warn": 0,
             "fail": 0
           },
-          "score": 100.0,
+          "score": 90.0,
           "status": "pass"
         },
         {
@@ -4067,14 +4067,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2022.0,
-          "median_lag_years": 3.0,
+          "median_lag_years": 4.0,
           "countries_by_status": {
-            "pass": 16,
-            "warn": 15,
-            "fail": 23
+            "pass": 4,
+            "warn": 18,
+            "fail": 32
           },
-          "score": 70.0,
-          "status": "warn"
+          "score": 60.0,
+          "status": "fail"
         },
         {
           "indicator": "WHO_HIV_0000000001",
@@ -4086,13 +4086,13 @@
           "countries_without_observation": 3,
           "coverage_pct": 94.4,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 51,
             "warn": 0,
             "fail": 0
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -4105,13 +4105,13 @@
           "countries_without_observation": 5,
           "coverage_pct": 90.7,
           "median_latest_observed_year": 2025,
-          "median_lag_years": 0,
+          "median_lag_years": 1,
           "countries_by_status": {
             "pass": 49,
             "warn": 0,
             "fail": 0
           },
-          "score": 100,
+          "score": 90,
           "status": "pass"
         },
         {
@@ -4124,14 +4124,14 @@
           "countries_without_observation": 4,
           "coverage_pct": 92.6,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 47,
-            "warn": 0,
+            "pass": 0,
+            "warn": 47,
             "fail": 3
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "ITU_BBD_SUB",
@@ -4143,14 +4143,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 37,
-            "warn": 16,
-            "fail": 1
+            "pass": 0,
+            "warn": 44,
+            "fail": 10
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "ITU_INT_USERS",
@@ -4162,14 +4162,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 51,
-            "warn": 0,
+            "pass": 0,
+            "warn": 51,
             "fail": 3
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "UNICEF_CME_MRY0",
@@ -4181,14 +4181,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "UNICEF_CME_MRY0T4",
@@ -4200,14 +4200,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "UNICEF_NT_SNT_ST_MOD",
@@ -4219,13 +4219,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2020.0,
-          "median_lag_years": 5.0,
+          "median_lag_years": 6.0,
           "countries_by_status": {
-            "pass": 4,
-            "warn": 15,
-            "fail": 35
+            "pass": 0,
+            "warn": 7,
+            "fail": 47
           },
-          "score": 50.0,
+          "score": 40.0,
           "status": "fail"
         },
         {
@@ -4238,14 +4238,14 @@
           "countries_without_observation": 24,
           "coverage_pct": 55.6,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 29,
-            "warn": 0,
+            "pass": 0,
+            "warn": 29,
             "fail": 1
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "WHO_GHED_CHE_GDP_SHA2011",
@@ -4257,14 +4257,14 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2024.0,
-          "median_lag_years": 1.0,
+          "median_lag_years": 2.0,
           "countries_by_status": {
-            "pass": 54,
-            "warn": 0,
+            "pass": 0,
+            "warn": 54,
             "fail": 0
           },
-          "score": 90.0,
-          "status": "pass"
+          "score": 80.0,
+          "status": "warn"
         },
         {
           "indicator": "WHO_WHOSIS_000001",
@@ -4276,13 +4276,13 @@
           "countries_without_observation": 0,
           "coverage_pct": 100.0,
           "median_latest_observed_year": 2023.0,
-          "median_lag_years": 2.0,
+          "median_lag_years": 3.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 54,
             "fail": 0
           },
-          "score": 80.0,
+          "score": 70.0,
           "status": "warn"
         },
         {
@@ -4295,7 +4295,7 @@
           "countries_without_observation": 2,
           "coverage_pct": 96.3,
           "median_latest_observed_year": 2004.0,
-          "median_lag_years": 21.0,
+          "median_lag_years": 22.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 0,
@@ -4314,7 +4314,7 @@
           "countries_without_observation": 8,
           "coverage_pct": 85.2,
           "median_latest_observed_year": 2007.0,
-          "median_lag_years": 18.0,
+          "median_lag_years": 19.0,
           "countries_by_status": {
             "pass": 0,
             "warn": 0,
@@ -4326,20 +4326,19 @@
       ]
     }
   },
-  "overall_score": 87.6,
-  "total_records": 172370,
-  "non_null_records": 172370,
+  "overall_score": 85.0,
+  "total_records": 172228,
+  "non_null_records": 172228,
   "countries_covered": 54,
   "indicators_checked": 124,
   "year_range": "1932-2026",
   "imputation": {
-    "non_null_records": 172370,
-    "imputed_records": 38534,
-    "observed_records": 133836,
-    "imputed_pct": 22.4,
+    "non_null_records": 172228,
+    "imputed_records": 38204,
+    "observed_records": 134024,
+    "imputed_pct": 22.2,
     "by_method": {
-      "imf": 317,
-      "knn": 38217
+      "knn": 38204
     }
   }
 }
